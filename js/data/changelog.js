@@ -6,13 +6,6 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
-  { d: '2026-11-28', title: ["Cooperativo: pausa al elegir", "Co-op: pause while choosing"], fix: [
-    ["Cooperativo: mientras alguien elige en el templo de vitaminas, en Kecleon, Smeargle, Porygon, Chansey o el santuario maldito, la partida se para para todos (como ya pasaba con las cartas, los objetos y los vínculos). Antes seguía: el que elegía se quedaba quieto y lo mataban.",
-     "Co-op: while someone is choosing at the vitamin temple, Kecleon, Smeargle, Porygon, Chansey or the cursed shrine, the run pauses for everyone (as it already did for cards, items and bonds). It used to keep going: the player choosing stood still and got knocked out."],
-    ["Cooperativo: el aviso «Pausa: … está eligiendo…» ya se ve en la pantalla de los que esperan (no aparecía).",
-     "Co-op: the “Paused: … is choosing…” notice now shows on the screen of those waiting (it didn't appear)."],
-    ["Cooperativo: si alguien tarda más de 1 minuto en elegir, los demás siguen jugando; él sigue eligiendo a salvo y vuelve a la partida al terminar.",
-     "Co-op: if someone takes more than 1 minute to choose, the others carry on playing; they keep choosing safely and rejoin the run when done."]] },
   { d: '2026-12-02', title: ["Filtros por cualquier cosa", "Filter by anything"], new: [
     ["Filtros para buscar lo que quieras: en la Pokédex, el Compendio y al elegir Pokémon en Mejoras, el botón «Filtros» abre una hoja con tipos (con dos, los que tienen los dos), región, rareza, tengo / me faltan, favoritos, shiny, legendario o singular, con mega, inicial, fases de evolución, si ataca con físico o especial y total de estadísticas. Se combinan entre sí.",
      "Filters to find whatever you want: in the Pokédex, the Compendium and when choosing a Pokémon in Upgrades, the «Filters» button opens a sheet with types (with two, those that have both), region, rarity, owned / missing, favourites, shiny, legendary or mythical, has a mega, starter, evolution stages, physical or special attacker and base stat total. They all combine."],
@@ -29,6 +22,13 @@ G.CHANGELOG = [
      "Upgrades: you choose the Pokémon in a window with all of yours, a search box, sorting (most upgraded first) and filters, instead of a dropdown."],
     ["En el móvil, los filtros ya no tapan media lista: van en su propia hoja.",
      "On mobile, filters no longer cover half the list: they have their own sheet."]] },
+  { d: '2026-11-28', title: ["Cooperativo: pausa al elegir", "Co-op: pause while choosing"], fix: [
+    ["Cooperativo: mientras alguien elige en el templo de vitaminas, en Kecleon, Smeargle, Porygon, Chansey o el santuario maldito, la partida se para para todos (como ya pasaba con las cartas, los objetos y los vínculos). Antes seguía: el que elegía se quedaba quieto y lo mataban.",
+     "Co-op: while someone is choosing at the vitamin temple, Kecleon, Smeargle, Porygon, Chansey or the cursed shrine, the run pauses for everyone (as it already did for cards, items and bonds). It used to keep going: the player choosing stood still and got knocked out."],
+    ["Cooperativo: el aviso «Pausa: … está eligiendo…» ya se ve en la pantalla de los que esperan (no aparecía).",
+     "Co-op: the “Paused: … is choosing…” notice now shows on the screen of those waiting (it didn't appear)."],
+    ["Cooperativo: si alguien tarda más de 1 minuto en elegir, los demás siguen jugando; él sigue eligiendo a salvo y vuelve a la partida al terminar.",
+     "Co-op: if someone takes more than 1 minute to choose, the others carry on playing; they keep choosing safely and rejoin the run when done."]] },
   { d: '2026-11-28', title: ["Templos y santuarios más bonitos", "Nicer temples and shrines"], chg: [
     ["Templos y santuarios con un diseño nuevo en 3D (ordenador, calidad Alta o más): ahora son como sus dibujos, con piedra clara y limpia que ya no se ensucia con el color del mapa, la fachada iluminada, tejados de pagoda curvos en el templo, el farol del reto con su sombrero y sus ventanas encendidas y la estela maldita con su ojo que brilla. Ya usados se ven grises y sin luz.",
      "Temples and shrines have a new 3D design (computer, High quality or above): they now look like their drawings, with clean light stone that no longer gets muddied by the map colour, a lit front, curved pagoda roofs on the temple, the challenge lantern with its hat and lit windows, and the cursed stele with its glowing eye. Once used they look grey and unlit."],
