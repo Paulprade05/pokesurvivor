@@ -94,18 +94,21 @@ sprite("shrine", { w: 34, h: 62, outline: "k" }, (c) => {
   for (const x of [11, 19, 26]) c.px(x, 55, "s")
 })
 
-/** Piedra del borde de la zona: un menhir con su runa (q claro, Q brillo) y la losa de arriba a la luz. */
-const stone = (name, q, Q) => sprite(name, { w: 12, h: 20, outline: "k" }, (c) => {
-  rect(c, 3, 0, 4, 1, "W"); rect(c, 2, 1, 7, 1, "S"); rect(c, 2, 1, 3, 1, "W"); rect(c, 2, 2, 8, 1, "S"); rect(c, 2, 2, 2, 1, "W")   // arriba, en punta
-  rect(c, 2, 3, 8, 13, "S"); rect(c, 2, 3, 2, 13, "W"); rect(c, 8, 3, 2, 13, "s"); rect(c, 9, 3, 1, 13, "a")
-  // La runa: un rombo con su brillo y una raya debajo.
-  rect(c, 5, 5, 2, 1, q); rect(c, 4, 6, 4, 1, q); rect(c, 4, 7, 4, 1, q); rect(c, 5, 7, 2, 1, Q); rect(c, 4, 8, 4, 1, q); rect(c, 5, 9, 2, 1, q)
-  rect(c, 4, 11, 4, 1, q)
+/** Piedra del borde de la zona: un menhir bajo y gordo (Edificios 3D, 28-11-2026, el dueño: «menhires bajos y gordos»; antes
+ *  alto y fino, parecía un palillo), con la runa en la cara de delante (q claro, Q brillo), como su modelo 3D (props3d.js). */
+const stone = (name, q, Q) => sprite(name, { w: 14, h: 14, outline: "k" }, (c) => {
+  // Se estrecha hacia una punta tosca, algo a la derecha (recta, redonda y con raya parecía una lápida).
+  for (const [y, a, b] of [[0, 6, 8], [1, 5, 9], [2, 4, 10], [3, 3, 10], [4, 3, 11], [5, 2, 11], [6, 1, 12], [7, 1, 12], [8, 1, 12], [9, 1, 12], [10, 1, 12]]) {
+    rect(c, a, y, b - a + 1, 1, "S"); rect(c, a, y, 2, 1, "W"); rect(c, b - 1, y, 2, 1, "s"); if (y > 3) c.px(b, y, "a")
+  }
+  c.px(9, 3, "s"); c.px(4, 8, "s"); c.px(5, 9, "s")                 // una grieta y una mella
+  // La runa: un rombo con su brillo, en la cara de delante.
+  rect(c, 6, 4, 2, 1, q); rect(c, 5, 5, 4, 1, q); rect(c, 5, 6, 4, 1, q); rect(c, 6, 6, 2, 1, Q); rect(c, 5, 7, 4, 1, q); rect(c, 6, 8, 2, 1, q)
   // Pie hundido en el suelo y la piedra suelta de al lado.
-  rect(c, 1, 16, 10, 2, "s"); rect(c, 1, 16, 3, 1, "S"); rect(c, 1, 18, 10, 1, "a"); rect(c, 0, 17, 1, 2, "a")
-  rect(c, 9, 18, 3, 2, "s"); c.px(9, 18, "S")
+  rect(c, 0, 11, 13, 2, "s"); rect(c, 0, 11, 3, 1, "S"); rect(c, 0, 13, 13, 1, "a")
+  rect(c, 11, 12, 3, 2, "s"); c.px(11, 12, "S")
 })
 stone("zst_t", "O", "Y")      // templo: dorada
 stone("zst_c", "R", "O")      // reto: roja
 stone("zst_k", "V", "L")      // maldito: morada
-stone("zst_u", "a", "s")      // apagada (ya usado)
+stone("zst_u", "s", "S")      // apagada (ya usado): la runa, apenas marcada
