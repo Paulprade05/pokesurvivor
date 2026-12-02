@@ -33,10 +33,17 @@ G.PadUI = (() => {
       lb: { fn: () => G.MenuUI.dexRegion(-1), when: () => !G.MenuUI.dexIn, label: 'Región' },
       rb: { fn: () => G.MenuUI.dexRegion(1), when: () => !G.MenuUI.dexIn, label: 'Región' }
     },
+    // (28-11-2026, js/ui/filters.js) La hoja de filtros y «Elige Pokémon».
+    'scr-filt': { first: '#flt-body', x: { sel: '#flt-clear', label: 'Limpiar' }, y: { sel: '#flt-ok', label: 'Ver' } },
+    'scr-mpick': {
+      first: '#mpk-grid .mpk-cell.on; #mpk-grid',
+      x: { sel: '#mpk-more', label: 'Filtros' },
+      y: { sel: '#mpk-sort', label: 'Orden' }
+    },
     'scr-compendium': {
       first: '#cmp-rows .cmp-row.on; #cmp-rows',
-      x: { sel: '#cmp-tools select[data-f="type"]', label: 'Tipo' },
-      y: { sel: '#cmp-tools select[data-f="fam"]', label: 'Familia' }
+      x: { sel: '#cmp-more', label: 'Filtros' },
+      y: { sel: '#cmp-sort', label: 'Orden' }
     },
     'scr-gacha': {
       first: '#pull-1; #pull-10; #pull-10b',

@@ -6,6 +6,22 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-02', title: ["Filtros por cualquier cosa", "Filter by anything"], new: [
+    ["Filtros para buscar lo que quieras: en la Pokédex, el Compendio y al elegir Pokémon en Mejoras, el botón «Filtros» abre una hoja con tipos (con dos, los que tienen los dos), región, rareza, tengo / me faltan, favoritos, shiny, legendario o singular, con mega, inicial, fases de evolución, si ataca con físico o especial y total de estadísticas. Se combinan entre sí.",
+     "Filters to find whatever you want: in the Pokédex, the Compendium and when choosing a Pokémon in Upgrades, the «Filters» button opens a sheet with types (with two, those that have both), region, rarity, owned / missing, favourites, shiny, legendary or mythical, has a mega, starter, evolution stages, physical or special attacker and base stat total. They all combine."],
+    ["El buscador entiende de todo: nombre, número, tipo, región, rareza, habilidad o un ataque que pueda llevar (por ejemplo «fuego lanzallamas»). Debajo salen los filtros puestos, cada uno con su ✕, y cuántos hay.",
+     "The search box understands everything: name, number, type, region, rarity, ability or a move it can learn (for example «fire flamethrower»). Below it you see the filters in use, each with its ✕, and how many results there are."],
+    ["Ordenar por estadísticas: más fuertes, vida, ataque, defensa, defensa especial y velocidad (el número sale en cada Pokémon).",
+     "Sort by stats: strongest, HP, attack, defense, special defense and speed (the number shows on each Pokémon)."],
+    ["Compendio: filtros de ataques por tipo, familia, Z, si hacen daño y si evolucionan (y orden por daño o recarga); de objetos, por lo que mejoran; y la lista de Pokémon con su sprite.",
+     "Compendium: move filters by type, family, Z, whether they deal damage and whether they evolve (and sorting by damage or cooldown); item filters by what they improve; and the Pokémon list now shows their sprite."]],
+  chg: [
+    ["La Pokédex se abre siempre en «Todas» (los demás filtros se recuerdan hasta que recargas).",
+     "The Pokédex always opens on «All» (the other filters are kept until you reload)."],
+    ["Mejoras: el Pokémon se elige en una ventana con todos tus Pokémon, buscador, orden (más mejorados primero) y filtros, en vez de un desplegable.",
+     "Upgrades: you choose the Pokémon in a window with all of yours, a search box, sorting (most upgraded first) and filters, instead of a dropdown."],
+    ["En el móvil, los filtros ya no tapan media lista: van en su propia hoja.",
+     "On mobile, filters no longer cover half the list: they have their own sheet."]] },
   { d: '2026-11-28', title: ["Rareza de los ataques más a la vista", "Move rarity easier to see"], chg: [
     ["Cartas de subir de nivel un ataque: la carta sale teñida del color de su rareza y con un marco grueso, y arriba una chapa con rombos y el nombre (1 rombo raro, 2 épico, 3 legendario; la común lo dice en gris). Los rombos ayudan si no distingues bien los colores.",
      "Move level-up cards: the card is tinted in its rarity colour with a thick frame, and a badge at the top shows diamonds and the name (1 diamond rare, 2 epic, 3 legendary; common says so in grey). The diamonds help if you can't tell the colours apart."],
