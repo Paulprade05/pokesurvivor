@@ -488,7 +488,7 @@ G.Encounters = (() => {
   function startChallenge(e) {
     if (ch || e.used) return;
     e.used = true;
-    ch = { e, t: 0, away: 0, wave: 0 };
+    ch = { e, t: 0, away: 0, wave: 0, inT: 0 };
     G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' });
     G.Audio.sfx('boss');
     if (G.Coop.isHost) G.Coop.broadcast(['enc', 'cs', e.id]);
@@ -496,6 +496,10 @@ G.Encounters = (() => {
   function challengeTick(dt) {
     ch.t += dt;
     const e = ch.e;
+    // (1.5, bloque A) En cada ordenador, cuánto rato está dentro tu jugador: el premio mira la mayor parte del reto,
+    //  no el último instante (las élites salen en el borde y esquivándolas era fácil acabar fuera).
+    const me = G.Game.player;
+    if (me && !me.dead && G.U.dist2(me.x, me.y, e.x, e.y) < (CHALLENGE_R + 40) ** 2) ch.inT += dt;
     if (!authority()) return;                 // el invitado sólo lo ve; manda el anfitrión
     const in2 = CHALLENGE_R * CHALLENGE_R, all = G.Game.everyone();
     const someone = all.some(p => !p.dead && G.U.dist2(p.x, p.y, e.x, e.y) < in2);
@@ -505,23 +509,28 @@ G.Encounters = (() => {
     if (ch.t >= CHALLENGE_T) endChallenge(true);
   }
   function endChallenge(ok) {
-    const e = ch.e;
+    const e = ch.e, share = ch.t > 0 ? ch.inT / ch.t : null;
     ch = null;
     e.done = true;
     if (G.Coop.isHost) G.Coop.broadcast(['enc', 'ce', e.id, ok ? 1 : 0]);
-    reward(e, ok);
+    reward(e, ok, share);
   }
   /** En cada ordenador: si estabas en el círculo, el premio es tuyo. */
-  function reward(e, ok) {
+  // share: la parte del reto que estuviste dentro (null si no se sabe: entraste a la partida a mitad; entonces, el final).
+  function reward(e, ok, share = null) {
     const pl = G.Game.player;
     if (!pl) return;
-    const inside = !pl.dead && G.U.dist2(pl.x, pl.y, e.x, e.y) < (CHALLENGE_R + 40) ** 2;
+    const inside = !pl.dead && (share != null ? share >= 0.5 : G.U.dist2(pl.x, pl.y, e.x, e.y) < (CHALLENGE_R + 40) ** 2);
     if (!ok || !inside) { G.Spawner.say(G.T(ok ? 'Reto superado, pero estabas fuera del círculo' : 'Reto fallido'), 2.6, true); return; }
     G.Audio.sfx('legend');
     G.FX.ring(e.x, e.y - 20, 10, CHALLENGE_R, '#ffd23f', 0.6, 5);
     G.Fortune.add(pl, LUCK.challenge);
     G.Spawner.say(G.I18n.f('¡Reto superado! +{x} % de suerte', Math.round(LUCK.challenge * 100)), 3, true, { col: '#ffd23f' });
-    G.Game.giveItem(G.Items.key(G.U.pick(G.Items.LIST).id, Math.random() < 0.7 ? 2 : 3, true));
+    // (1.5, bloque A) Un objeto que no llevas (antes, uno cualquiera: si ya lo llevabas, «Ya llevas…» y te quedabas sin nada).
+    //  Si los llevas todos, uno que lleves con menos rareza (sube); si no queda ninguno, cualquiera.
+    const r = Math.random() < 0.7 ? 2 : 3, ids = G.Items.LIST.map(i => i.id);
+    const free = ids.filter(id => !pl.items.some(i => i.id === id)), up = ids.filter(id => pl.items.some(i => i.id === id && i.r < r));
+    G.Game.giveItem(G.Items.key(G.U.pick(free.length ? free : up.length ? up : ids), r, true));
   }
 
   // ---------------- red ----------------
@@ -531,8 +540,8 @@ G.Encounters = (() => {
       case 'a': if (!byId(ev[2])) { make({ id: ev[2], type: ev[3], x: ev[4], y: ev[5] }); nextId = Math.max(nextId, ev[2] + 1); } break;
       case 'm': { const e = byId(ev[2]); if (e && !e.used && !e.done) moveTo(e, ev[3], ev[4]); break; }   // (recolocado: relocate)
       case 'c': { const e = byId(ev[2]); if (e && G.Coop.isHost) startChallenge(e); break; }            // (de un invitado)
-      case 'cs': { const e = byId(ev[2]); if (e && !ch) { e.used = true; ch = { e, t: 0, away: 0, wave: 0 }; G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' }); } break; }
-      case 'ce': { const e = byId(ev[2]); if (e) { ch = null; e.done = true; reward(e, !!ev[3]); } break; }
+      case 'cs': { const e = byId(ev[2]); if (e && !ch) { e.used = true; ch = { e, t: 0, away: 0, wave: 0, inT: 0 }; G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' }); } break; }
+      case 'ce': { const e = byId(ev[2]); if (e) { const share = ch && ch.e === e && ch.t > 0 ? ch.inT / ch.t : null; ch = null; e.done = true; reward(e, !!ev[3], share); } break; }
       // (Bloque F) La maldición: un invitado la acepta (k, al anfitrión) y el anfitrión dice el nivel nuevo a todos (ku).
       case 'k': if (G.Coop.isHost && G.Curse.level < G.Curse.MAX) { const e = byId(ev[2]); if (e) e.used = true; G.Curse.setLevel(G.Curse.level + 1); G.Coop.broadcast(['enc', 'ku', G.Curse.level, ev[2] | 0]); } break;
       case 'ku': { const e = byId(ev[3]); if (e) e.used = true; G.Curse.setLevel(ev[2]); break; }

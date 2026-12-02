@@ -421,9 +421,11 @@ G.Judgment = (() => {
   // ---------------- dibujo ----------------
 
   /** Arceus, ordenado por Y con el resto de la escena. */
+  // (1.5, bloque A: parpadeo) Con su x y su tamaño: el dibujo con perspectiva (game.js, place) los usa para ponerlo en la
+  //  pantalla; sin x daba NaN, setTransform no hacía nada y salía con la colocación de lo dibujado antes (o no se veía).
   function drawable() {
     if (!A || !ported) return null;
-    return { y: A.y, draw: drawArceus };
+    return { x: A.x, y: A.y, r: A.r, draw: drawArceus };
   }
 
   function drawArceus(ctx) {

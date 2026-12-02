@@ -262,8 +262,11 @@ G.Events = (() => {
     if (!lost) return [];
     const L = lost;
     const now = performance.now() / 1000;
+    // (1.5, bloque A: parpadeo) Los dos, con su x y su y de verdad: el dibujo con perspectiva (game.js, place) los usa para
+    //  ponerlos en la pantalla; sin x salían con la colocación de lo dibujado antes (o no se veían). La marca va «flat»:
+    //  game.js la ordena debajo de todo (antes con y - 4000, que en 3D la ponía 4000 más arriba, fuera de la pantalla).
     const goal = {
-      y: L.ty - 4000,          // en el suelo, debajo de todo
+      x: L.tx, y: L.ty, flat: true,      // en el suelo, debajo de todo
       draw(ctx) {
         const k = 0.5 + Math.sin(now * 4) * 0.5;
         ctx.save();
@@ -278,7 +281,7 @@ G.Events = (() => {
       }
     };
     const mon = {
-      y: L.y,
+      x: L.x, y: L.y, r: L.r,
       draw(ctx) {
         ctx.save();
         ctx.globalAlpha = 0.3;
