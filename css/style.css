@@ -2221,8 +2221,6 @@ img.ico-sm { transform: scale(1.3); }
 .dx-pick > select.pad-focus { outline: none !important; box-shadow: none !important; }
 .dx-pick:has(> select:focus-visible) { outline: var(--focus); outline-offset: 2px; }
 .dx-pick:has(> select.pad-focus) { outline: 3px solid var(--c-yellow); outline-offset: 3px; box-shadow: 0 0 0 7px rgba(var(--hl-rgb), .25); }
-/* Región en desplegable: sólo en el móvil (en el ordenador y la tableta, las pestañas de arriba). */
-.dx-pick-gen { display: none; }
 /* «Filtros»: con cuántos hay puestos. */
 .dx-more { flex: none; min-height: 38px; }
 .dx-more > .ui-svg { width: 16px; height: 16px; }
@@ -2231,20 +2229,6 @@ img.ico-sm { transform: scale(1.3); }
   background: var(--leaf-bg); color: var(--c-on-yellow); font: 600 11px/1 var(--font-display);
 }
 body.touch :is(.dx-pick, .dx-more, .dx-q > .field) { min-height: var(--tap); }
-/* Panel de filtros: grupos con su nombre; abajo, cuántos salen, Limpiar y Listo. */
-.dx-panel {
-  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
-  padding: 10px var(--dx-pad) 12px; border-bottom: 1px solid var(--line-1); background: rgba(1, 6, 3, .22);
-  animation: drop-in .16s var(--ease);
-}
-.dx-panel.hidden { display: none; }
-.dx-pg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
-.dx-pl { font: 600 var(--fs-xs)/1.3 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.dx-pc { display: flex; flex-wrap: wrap; gap: 6px; }
-.dx-pc .chip > img.pix { margin: -7px -3px -7px -7px; }
-.dx-pf { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; }
-.dx-pf .dx-count { margin-right: auto; }
-.dx-count { font: 600 var(--fs-s)/1.2 var(--font-display); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* La rejilla. */
 .dx-grid {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -2503,18 +2487,14 @@ body.touch .dx-tab { min-height: var(--tap); }
   #scr-dex .sheet-head > .sheet-row { display: none; }
   .dx-total { height: 30px; margin-left: 4px; }
   .dx-total b { font-size: var(--fs-s); }
-  /* Herramientas en una fila de 36 px (la región, en desplegable). */
+  /* Herramientas en una fila de 36 px. */
   .dx-tools { gap: 6px; padding: 6px max(var(--dx-pad), var(--sa-r)) 6px max(var(--dx-pad), var(--sa-l)); }
-  .dx-pick-gen { display: inline-flex; }
   .dx-q { flex: 1 1 120px; min-width: 88px; }
   .dx-q > .field, #scr-dex .dx-q > .field { min-height: 34px; padding: 4px 10px 4px 32px; font-size: 14px; }
   .dx-q > .ui-svg { left: 10px; width: 16px; height: 16px; margin-top: -8px; }
   .dx-pick, body.touch .dx-pick, .dx-more, body.touch #scr-dex .dx-more { min-height: 34px; }
   .dx-pick > select { max-width: 132px; padding-right: 24px; background-position: right 7px center; }
   .dx-pick.no-ico > select { padding-left: 11px; }
-  .dx-panel { gap: 6px 14px; padding: 6px max(var(--dx-pad), var(--sa-r)) 8px max(var(--dx-pad), var(--sa-l)); }
-  body.touch #scr-dex .dx-panel .chip { min-height: 32px; }
-  body.touch #scr-dex .dx-panel .btn.small { padding-top: 5px; padding-bottom: 5px; }
   .dx-grid { gap: 5px; padding: 6px max(var(--dx-pad), var(--sa-r)) max(14px, var(--sa-b)) max(var(--dx-pad), var(--sa-l)); }
   .dx-cell { padding: 3px 2px 5px; }
   /* Ficha: el Pokémon a la izquierda y las pestañas a la derecha, cada uno con su desplazamiento. */
@@ -6261,30 +6241,9 @@ body:has(> .scr:not(.hidden)) .evo-toast.on { opacity: 0; visibility: hidden; tr
 .cmp-q > .ui-svg { position: absolute; left: 13px; top: 50%; width: 18px; height: 18px; margin-top: -9px; color: var(--faint); pointer-events: none; }
 /* (appearance: none: Safari no deja poner relleno ni radio a un campo de búsqueda nativo.) */
 .cmp-q > .field { -webkit-appearance: none; appearance: none; min-height: 40px; padding: 8px 14px 8px 40px; border-radius: var(--rad-pill); font-size: 15px; }
-.cmp-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.cmp-pick {
-  position: relative; flex: 0 1 auto; display: inline-flex; align-items: stretch; min-width: 0; max-width: 100%; margin: 0;
-  min-height: 32px; padding: 0; border-radius: var(--rad-pill);
-  background: var(--card); border: 1px solid var(--line-2); color: var(--ink); font: 600 var(--fs-s)/1.2 var(--font-display);
-  transition: border-color var(--t-fast), background-color var(--t-fast), color var(--t-fast);
-}
-.cmp-pick:hover { border-color: var(--line-3); background: var(--card-hi); }
-.cmp-pick.on { border-color: var(--c-yellow); color: var(--c-yellow); background: rgba(var(--hl-rgb), .13); }
-.cmp-pick > .ui-svg { position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: var(--muted); pointer-events: none; }
-.cmp-pick.on > .ui-svg { color: inherit; }
-.cmp-pick > select {
-  appearance: none; -webkit-appearance: none; min-width: 0; max-width: 100%; margin: 0;
-  padding: 0 28px 0 32px; border: 0; border-radius: inherit; outline: none; cursor: pointer;
-  color: inherit; font: inherit; text-overflow: ellipsis;
-  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b6c8a6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center / 14px;
-}
-.cmp-pick > select:focus-visible { outline: none; }
-.cmp-pick:has(> select:focus-visible) { outline: var(--focus); outline-offset: 2px; }
-.cmp-pick:has(> select.pad-focus) { outline: 3px solid var(--c-yellow); outline-offset: 3px; }
 .cmp-tools .chip > img { width: 24px; height: 24px; margin: -4px -2px -4px -6px; }
 .cmp-count { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font: 600 var(--fs-s)/1 var(--font-display); color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 .cmp-q > .field { padding-right: 50px; }
-body.touch .cmp-pick { min-height: 36px; }
 
 /* ---- Lista ---- */
 .cmp-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 12px; }
@@ -6436,10 +6395,6 @@ button.ico-tile:hover { filter: brightness(1.2); }
   .cmp-q > .field { min-height: 34px; padding: 5px 46px 5px 36px; font-size: 14px; }
   .cmp-count { right: 12px; font-size: 12px; }
   .cmp-q > .ui-svg { left: 11px; width: 16px; height: 16px; margin-top: -8px; }
-  .cmp-pick { min-height: 30px; font-size: 12px; }
-  body.touch .cmp-pick { min-height: 32px; }
-  .cmp-pick > select { padding: 0 24px 0 28px; background-position: right 7px center; }
-  .cmp-pick > .ui-svg { left: 9px; width: 14px; height: 14px; margin-top: -7px; }
   .cmp-tools .chip { min-height: 30px; padding: 2px 9px; font-size: 12px; }
   .cmp-rows { gap: 2px; padding: 4px 6px max(8px, var(--sa-b)) max(6px, var(--sa-l)); }
   .cmp-row { min-height: 40px; gap: 8px; padding: 3px 6px 3px 3px; border-radius: 10px; }
@@ -6724,3 +6679,103 @@ body.touch :is(.bld-opt, .bld-slot) { min-height: var(--tap); }
   .bld-opt { min-height: 48px; padding: 6px 30px 6px 6px; }
   .bld-ot > b { font-size: 15px; }
 }
+
+/* ---- Filtros (28-11-2026, js/ui/filters.js): la hoja #scr-filt, la fila de lo puesto y «Elige Pokémon» (#scr-mpick) ----
+ * La hoja: un grupo por fila (su nombre a la izquierda en el ordenador, encima en el móvil) y abajo, fijo,
+ * «Limpiar» y «Ver N». Los tipos van teñidos de su color. Encima de las listas, lo puesto en píldoras con su ✕. */
+.flt-box.sheet-box { width: min(880px, 100%); }
+.flt-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.flt-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 20px 14px; }
+.flt-g { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 16px; align-items: start; padding: 12px 0; }
+.flt-g + .flt-g { border-top: 1px solid var(--line-1); }
+.flt-h { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0; font: 600 var(--fs-xs)/1.3 var(--font-display);
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.flt-h > small { font: 500 11px/1.3 var(--font); letter-spacing: 0; text-transform: none; color: var(--faint); }
+.flt-c { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.flt-c.flt-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
+.flt-c .chip { min-height: 36px; }
+.flt-c .chip > img.pix { margin: -7px -3px -7px -7px; }
+.flt-types .chip { justify-content: flex-start; }
+.flt-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); }
+.chip.flt-ty.on { border-color: var(--c); color: var(--ink); background: color-mix(in srgb, var(--c) 30%, rgba(1, 6, 3, .5));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 45%, transparent); }
+.chip.flt-o:focus-visible, .chip.flt-a:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.flt-foot { flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 10px;
+  padding: 12px 20px max(12px, var(--sa-b)); border-top: 1px solid var(--line-1); background: rgba(1, 6, 3, .3); }
+#flt-ok { min-width: 190px; }
+#flt-ok.none { filter: saturate(.4); }
+#flt-clear:disabled { opacity: .45; cursor: default; }
+/* Lo puesto, encima de la lista (Pokédex, Compendio, Elige Pokémon). */
+.flt-act { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px var(--dx-pad, 16px); border-bottom: 1px solid var(--line-1); }
+.flt-act.hidden { display: none; }
+.flt-act .chip { min-height: 30px; padding: 3px 8px 3px 10px; font-size: 13px; }
+.flt-act .chip > .ui-svg { width: 14px; height: 14px; opacity: .8; }
+.flt-act .chip.flt-ty.on { color: var(--ink); }
+.flt-act .flt-clr { border-style: dashed; color: var(--muted); }
+/* Cuántos salen, dentro del buscador (como en el Compendio). */
+.dx-q > .cmp-count { right: 14px; }
+.dx-q > .field { padding-right: 50px; }
+/* Ordenando por una estadística: su número en la casilla. */
+.dx-sv { position: absolute; right: 6px; bottom: 26px; z-index: 1; padding: 2px 7px; border-radius: var(--rad-pill);
+  background: rgba(2, 8, 4, .72); border: 1px solid var(--line-2); font: 600 11px/1.2 var(--font-display); color: var(--c-yellow);
+  font-variant-numeric: tabular-nums; }
+/* Elige Pokémon. */
+.mpk-box.sheet-box { width: min(980px, 100%); height: min(820px, 100%); }
+.mpk-main { --dx-pad: 16px; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.mpk-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.mpk-cell { appearance: none; border: 1px solid var(--line-1); font: inherit; }
+.mpk-cell > small { display: block; margin-top: 1px; font: 600 11px/1.2 var(--font); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Móvil: la hoja a pantalla completa, nombre del grupo encima y botones más bajos. */
+@media (max-width: 640px), (max-height: 520px) {
+  .flt-body { padding: 2px max(12px, var(--sa-r)) 10px max(12px, var(--sa-l)); }
+  .flt-g { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 9px 0; }
+  .flt-h { flex-direction: row; align-items: baseline; gap: 8px; margin: 0; }
+  .flt-c .chip { min-height: 34px; padding: 3px 10px; }
+  .flt-c.flt-types { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .flt-foot { padding: 8px max(12px, var(--sa-r)) max(8px, var(--sa-b)) max(12px, var(--sa-l)); }
+  .flt-foot .btn { min-height: 40px; }
+  #flt-ok { flex: 1 1 auto; min-width: 0; }
+  .flt-act { padding: 6px max(var(--dx-pad, 12px), var(--sa-r)) 6px max(var(--dx-pad, 12px), var(--sa-l)); }
+  .mpk-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+  .dx-sv { bottom: 22px; font-size: 10px; }
+}
+/* Móvil tumbado: dos grupos por fila cuando caben (la hoja es baja). */
+@media (max-height: 520px) and (min-width: 700px) {
+  .flt-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; align-content: start; }
+  .flt-g + .flt-g { border-top: 0; }
+  .flt-g { border-bottom: 1px solid var(--line-1); }
+  .flt-g:has(.flt-types) { grid-column: 1 / -1; }
+  .flt-c.flt-types { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+}
+
+@media (max-width: 640px), (max-height: 520px) {
+  :is(#scr-dex, #scr-mpick) .dx-q > .field { padding-right: 44px; }
+  .dx-q > .cmp-count { right: 12px; font-size: 12px; }
+}
+
+/* Compendio (28-11-2026): orden y «Filtros» como en la Pokédex; la lista de Pokémon con su sprite. */
+.cmp-picks .dx-pick, .cmp-picks .dx-more { min-height: 34px; }
+.cmp-picks .dx-pick { flex: 1 1 auto; }
+.cmp-picks .dx-pick > select { max-width: none; width: 100%; }
+#scr-compendium .flt-act { padding: 6px 14px; }
+.cmp-mini { flex: none; width: 40px; height: 34px; display: grid; place-items: center; margin: -2px -4px -2px -2px; }
+.cmp-mini > canvas { display: block; }
+.cmp-rt .cmp-sv { color: var(--c-yellow); font-variant-numeric: tabular-nums; }
+@media (max-height: 520px) {
+  .cmp-picks .dx-pick, .cmp-picks .dx-more, body.touch .cmp-picks :is(.dx-pick, .dx-more) { min-height: 30px; font-size: 12px; }
+  .cmp-picks .dx-pick > select { padding: 0 22px 0 28px; background-position: right 7px center; }
+  .cmp-picks .dx-pick > .ui-svg { left: 9px; width: 14px; height: 14px; margin-top: -7px; }
+  #scr-compendium .flt-act { padding: 4px 8px 4px max(8px, var(--sa-l)); }
+  .cmp-mini { width: 34px; height: 30px; }
+}
+/* Mejoras (28-11-2026): el Pokémon se elige en «Elige Pokémon»; el botón cubre la cara del selector. */
+#scr-upgrades .upg-sel > #upg-mon[hidden] { display: none; }
+.upg-pick { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--rad-m);
+  background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.upg-pick:focus-visible { outline: var(--focus); outline-offset: 2px; }
+/* Mochila (28-11-2026): «cómo se usa» en un aviso con borde de hoja, no una línea suelta. */
+#scr-bag .box .bag-hint { position: relative; margin: 0 0 4px; padding: 9px 12px 9px 40px; border-radius: var(--rad-m);
+  background: rgba(var(--hl-rgb), .07); border: 1px solid rgba(var(--hl-rgb), .28); color: var(--ink); line-height: 1.4; }
+#scr-bag .box .bag-hint::before { content: 'i'; position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; margin-top: -9px;
+  display: grid; place-items: center; border-radius: 50%; background: var(--leaf-bg); color: var(--c-on-yellow); font: 700 12px/1 var(--font-display); }
+@media (max-height: 520px) { #scr-bag .box .bag-hint { padding: 6px 10px 6px 34px; } #scr-bag .box .bag-hint::before { left: 9px; } }

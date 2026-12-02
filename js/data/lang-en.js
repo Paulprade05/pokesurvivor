@@ -3319,3 +3319,18 @@ G.I18n.add({
   "Descargando la actualización…": "Downloading the update…",
   "Guardando tu partida e instalando… El juego se cierra y vuelve a abrirse.": "Saving your game and installing… The game closes and opens again."
 });
+
+// ---------------- filtros de las listas (28-11-2026, js/ui/filters.js) ----------------
+G.I18n.add({
+  'Nombre, nº, tipo, ataque, habilidad…': 'Name, no., type, move, ability…', 'Nombre, tipo, ataque, habilidad…': 'Name, type, move, ability…',
+  'Nombre, tipo o familia…': 'Name, type or family…', 'Buscar': 'Search',
+  'Filtros de la Pokédex': 'Pokédex filters', 'Filtros de ataques': 'Move filters', 'Filtros de objetos': 'Item filters', 'Filtros de Pokémon': 'Pokémon filters',
+  'Ver {x}': 'Show {x}', 'Ver': 'Show', 'Con dos, los que tienen los dos': 'With two, those that have both', 'Legendario o singular': 'Legendary or mythical',
+  'Inicial': 'Starter', 'Llegó a la Sentencia': 'Reached the Judgment', 'Cualquiera': 'Any', '2 fases': '2 stages', '3 fases': '3 stages',
+  'Ataca con': 'Attacks with', 'La suma de todas': 'All of them added up', 'Total 400 o más': 'Total 400 or more', 'Total 500 o más': 'Total 500 or more',
+  'Total 600 o más': 'Total 600 or more', 'Más fuertes': 'Strongest', 'Elige Pokémon': 'Choose a Pokémon', 'Elegir Pokémon': 'Choose Pokémon',
+  'Más mejorados': 'Most upgraded', 'Singular': 'Mythical', 'Mega': 'Mega', 'Cualquiera de los elegidos': 'Any of the chosen ones', 'Clase': 'Class',
+  'Hacen daño': 'Deal damage', 'No hacen daño': 'No damage', 'Evolucionan': 'Can evolve', 'Qué mejora': 'What it improves',
+  'Defensa y vida': 'Defense and HP', 'Botín y experiencia': 'Loot and experience', 'Estados': 'Status effects', 'Más daño': 'Most damage',
+  'Menos recarga': 'Shortest cooldown', 'Orden del juego': 'Game order'
+});
