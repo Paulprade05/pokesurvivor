@@ -1,7 +1,9 @@
-// Actualizar con un clic (1.0, bloque I, 24-11-2026).
+// Actualizar con un clic (1.0, bloque I, 24-11-2026; sólo lo que cambia: src/parche.rs, 28-11-2026).
 //
-// - Mira la última release de GitHub (api.github.com) como mucho una vez cada 20 h.
-// - Si su etiqueta win-vX.Y.Z es más nueva y trae el instalador, el juego lo avisa (con mando).
+// - Mira la última release de GitHub (api.github.com) al abrir y cada 30 min (antes, una vez cada 20 h).
+// - Si su etiqueta win-vX.Y.Z es más nueva, el juego lo avisa (con mando). Si la release trae la lista de
+//   archivos (PokeSurvivor-Archivos.json) y el programa suelto, se baja sólo lo que ha cambiado
+//   (src/parche.rs); si no, o no se puede, el instalador entero como hasta ahora (abajo).
 // - Con un clic baja el instalador SÓLO de la release oficial de Paulprade05/pokesurvivor (la
 //   dirección la arma la app con la etiqueta, no se fía de ninguna que le den), comprueba su
 //   SHA-256 con el que da GitHub para ese archivo (campo `digest` del API) y lo abre en modo
@@ -25,6 +27,10 @@ use windows::{
 
 pub const REPO: &str = "Paulprade05/pokesurvivor";
 pub const INSTALADOR: &str = "PokeSurvivor-Windows-Setup.exe";
+/// La lista de archivos de la app de la release (con su SHA-256), para bajar sólo lo que cambia.
+pub const MANIFIESTO: &str = "PokeSurvivor-Archivos.json";
+/// El programa suelto (también va en la release, para no bajar el instalador entero).
+pub const EXE: &str = "PokeSurvivor.exe";
 
 /// De dónde se mira y se baja: GitHub, o (sólo para probar, con --actualizaciones=) un servidor en 127.0.0.1.
 #[derive(Clone, Debug)]
@@ -49,8 +55,25 @@ impl Fuente {
     pub fn url_api(&self) -> String {
         format!("{}/repos/{REPO}/releases/latest", self.api)
     }
+    /// Un archivo de la release `etiqueta` (la dirección la arma la app, no usa la que dé el API).
+    pub fn url_descarga(&self, etiqueta: &str, nombre: &str) -> String {
+        format!("{}/{REPO}/releases/download/{etiqueta}/{nombre}", self.descargas)
+    }
     pub fn url_instalador(&self, etiqueta: &str) -> String {
-        format!("{}/{REPO}/releases/download/{etiqueta}/{INSTALADOR}", self.descargas)
+        self.url_descarga(etiqueta, INSTALADOR)
+    }
+    /// Un archivo del juego tal cual está en el repositorio oficial en el commit de la release (es lo que lleva
+    /// su www/: copiar-web.cjs sólo copia archivos de git).
+    pub fn url_archivo(&self, commit: &str, ruta: &str) -> String {
+        let r: String = ruta
+            .bytes()
+            .map(|b| if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+            .collect();
+        if self.api.starts_with("https://") {
+            format!("https://raw.githubusercontent.com/{REPO}/{commit}/{r}")
+        } else {
+            format!("{}/raw/{REPO}/{commit}/{r}", self.api)
+        }
     }
 }
 
@@ -84,6 +107,18 @@ pub struct Nueva {
     /// SHA-256 del instalador que da GitHub (en minúsculas). Sin él no se instala con un clic.
     pub sha256: Option<String>,
     pub bytes: u64,
+    /// La lista de archivos y el programa suelto (SHA-256 de GitHub, bytes): sin los dos, sólo el instalador.
+    pub manifiesto: Option<(String, u64)>,
+    pub exe: Option<(String, u64)>,
+}
+
+/// El SHA-256 que da GitHub para un archivo de la release (campo `digest`), en minúsculas.
+fn huella(a: &Value) -> Option<String> {
+    a["digest"]
+        .as_str()
+        .and_then(|d| d.strip_prefix("sha256:"))
+        .filter(|h| h.len() == 64 && h.bytes().all(|c| c.is_ascii_hexdigit()))
+        .map(str::to_ascii_lowercase)
 }
 
 /// De la respuesta del API: la release nueva, si es más nueva que `actual` y trae el instalador.
@@ -95,17 +130,17 @@ pub fn leer_release(v: &Value, actual: &str) -> Option<Nueva> {
     if !etiqueta_valida(etiqueta) || !mas_nueva(etiqueta, actual) {
         return None;
     }
-    let a = v["assets"].as_array()?.iter().find(|a| a["name"].as_str() == Some(INSTALADOR))?;
-    let sha256 = a["digest"]
-        .as_str()
-        .and_then(|d| d.strip_prefix("sha256:"))
-        .filter(|h| h.len() == 64 && h.bytes().all(|c| c.is_ascii_hexdigit()))
-        .map(str::to_ascii_lowercase);
+    let assets = v["assets"].as_array()?;
+    let de = |nombre: &str| assets.iter().find(|a| a["name"].as_str() == Some(nombre));
+    let a = de(INSTALADOR)?;
+    let con_huella = |nombre: &str| de(nombre).and_then(|a| Some((huella(a)?, a["size"].as_u64().filter(|&n| n > 0)?)));
     Some(Nueva {
         etiqueta: etiqueta.to_owned(),
         version: etiqueta["win-v".len()..].to_owned(),
-        sha256,
+        sha256: huella(a),
         bytes: a["size"].as_u64().unwrap_or(0),
+        manifiesto: con_huella(MANIFIESTO),
+        exe: con_huella(EXE),
     })
 }
 
@@ -145,7 +180,7 @@ fn partes(url: &str) -> Option<(bool, String, u16, String)> {
 
 /// GET a `url` (sigue las redirecciones de GitHub a su almacén). Llama a `trozo` con cada parte y lo
 /// que ocupa todo (0 si no se sabe). Error si no responde 200.
-fn pedir(url: &str, aceptar: &str, mut trozo: impl FnMut(&[u8], u64) -> Result<(), String>) -> Result<(), String> {
+pub fn pedir(url: &str, aceptar: &str, mut trozo: impl FnMut(&[u8], u64) -> Result<(), String>) -> Result<(), String> {
     let (seguro, host, puerto, ruta) = partes(url).ok_or_else(|| format!("dirección no válida: {url}"))?;
     unsafe {
         let agente = HSTRING::from(format!("PokeSurvivor-Windows/{}", env!("CARGO_PKG_VERSION")));
@@ -246,38 +281,51 @@ pub fn carpeta() -> PathBuf {
     std::env::temp_dir().join("PokeSurvivor-actualizacion")
 }
 
-/// Baja el instalador de `n` a `dir` y comprueba su SHA-256. `progreso(bajado, total)`.
-pub fn bajar_instalador(f: &Fuente, n: &Nueva, dir: &Path, mut progreso: impl FnMut(u64, u64)) -> Result<PathBuf, String> {
-    let esperado = n.sha256.clone().ok_or("la release no trae la huella SHA-256 del instalador")?;
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let parcial = dir.join(format!("PokeSurvivor-Windows-Setup-{}.exe.part", n.version));
-    let final_ = dir.join(format!("PokeSurvivor-Windows-Setup-{}.exe", n.version));
+/// Baja `url` a `destino` (pasando por `destino.part`) y comprueba el tamaño (si `bytes` > 0) y el SHA-256.
+/// Si algo falla, no deja nada. `progreso(bajado, total)`.
+pub fn bajar_verificado(url: &str, destino: &Path, sha256: &str, bytes: u64, mut progreso: impl FnMut(u64, u64)) -> Result<(), String> {
+    if let Some(d) = destino.parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    let mut parcial = destino.as_os_str().to_owned();
+    parcial.push(".part");
+    let parcial = PathBuf::from(parcial);
     let mut archivo = std::fs::File::create(&parcial).map_err(|e| e.to_string())?;
     let mut sha = Sha256::new()?;
     let mut bajado = 0u64;
-    let r = pedir(&f.url_instalador(&n.etiqueta), "application/octet-stream", |t, total| {
+    let r = pedir(url, "application/octet-stream", |t, total| {
+        bajado += t.len() as u64;
+        if bytes > 0 && bajado > bytes {
+            return Err(format!("más grande de lo que dice la release ({bytes} bytes)"));
+        }
         archivo.write_all(t).map_err(|e| e.to_string())?;
         sha.update(t);
-        bajado += t.len() as u64;
-        progreso(bajado, if total > 0 { total } else { n.bytes });
+        progreso(bajado, if total > 0 { total } else { bytes });
         Ok(())
     });
     drop(archivo);
     let r = r.and_then(|_| {
-        if n.bytes > 0 && bajado != n.bytes {
-            return Err(format!("tamaño distinto ({bajado} de {} bytes)", n.bytes));
+        if bytes > 0 && bajado != bytes {
+            return Err(format!("tamaño distinto ({bajado} de {bytes} bytes)"));
         }
         let hecho = sha.hex();
-        if hecho != esperado {
+        if hecho != sha256 {
             return Err(format!("la huella SHA-256 no coincide ({hecho})"));
         }
-        let _ = std::fs::remove_file(&final_);
-        std::fs::rename(&parcial, &final_).map_err(|e| e.to_string())
+        let _ = std::fs::remove_file(destino);
+        std::fs::rename(&parcial, destino).map_err(|e| e.to_string())
     });
     if r.is_err() {
         let _ = std::fs::remove_file(&parcial);
     }
-    r.map(|_| final_)
+    r
+}
+
+/// Baja el instalador de `n` a `dir` y comprueba su SHA-256. `progreso(bajado, total)`.
+pub fn bajar_instalador(f: &Fuente, n: &Nueva, dir: &Path, progreso: impl FnMut(u64, u64)) -> Result<PathBuf, String> {
+    let esperado = n.sha256.clone().ok_or("la release no trae la huella SHA-256 del instalador")?;
+    let final_ = dir.join(format!("PokeSurvivor-Windows-Setup-{}.exe", n.version));
+    bajar_verificado(&f.url_instalador(&n.etiqueta), &final_, &esperado, n.bytes, progreso).map(|_| final_)
 }
 
 /// Parámetros del instalador (Inno Setup) para ponerse encima de esta copia sin preguntar nada y
@@ -338,6 +386,16 @@ mod pruebas {
         assert_eq!(n.version, "0.11.0");
         assert_eq!(n.sha256.as_deref(), Some("ab".repeat(32).as_str()));
         assert_eq!(n.bytes, 1234);
+        assert_eq!((n.manifiesto.clone(), n.exe.clone()), (None, None));
+        // Con la lista de archivos y el programa suelto (con huella y tamaño): se puede bajar sólo lo que cambia.
+        let mut m = rel("win-v0.11.0", Some(&format!("sha256:{h}")));
+        m["assets"].as_array_mut().unwrap().push(json!({ "name": MANIFIESTO, "size": 50, "digest": format!("sha256:{}", "cd".repeat(32)) }));
+        m["assets"].as_array_mut().unwrap().push(json!({ "name": EXE, "size": 70, "digest": format!("sha256:{}", "EF".repeat(32)) }));
+        let n = leer_release(&m, "0.10.0").unwrap();
+        assert_eq!(n.manifiesto, Some(("cd".repeat(32), 50)));
+        assert_eq!(n.exe, Some(("ef".repeat(32), 70)));
+        m["assets"][3]["digest"] = json!("md5:x");
+        assert_eq!(leer_release(&m, "0.10.0").unwrap().exe, None);
         // Igual o más vieja, borrador, prerelease o sin instalador: nada.
         assert!(leer_release(&rel("win-v0.10.0", None), "0.10.0").is_none());
         assert!(leer_release(&rel("win-v0.9.9", None), "0.10.0").is_none());
@@ -363,6 +421,14 @@ mod pruebas {
         assert_eq!(
             f.url_instalador("win-v0.11.0"),
             "https://github.com/Paulprade05/pokesurvivor/releases/download/win-v0.11.0/PokeSurvivor-Windows-Setup.exe"
+        );
+        assert_eq!(f.url_descarga("win-v0.11.0", EXE), "https://github.com/Paulprade05/pokesurvivor/releases/download/win-v0.11.0/PokeSurvivor.exe");
+        let c = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(f.url_archivo(c, "js/app.min.js"), format!("https://raw.githubusercontent.com/Paulprade05/pokesurvivor/{c}/js/app.min.js"));
+        assert_eq!(f.url_archivo(c, "assets/a b+é.png"), format!("https://raw.githubusercontent.com/Paulprade05/pokesurvivor/{c}/assets/a%20b%2B%C3%A9.png"));
+        assert_eq!(
+            Fuente::prueba("http://127.0.0.1:8765").unwrap().url_archivo(c, "index.html"),
+            format!("http://127.0.0.1:8765/raw/Paulprade05/pokesurvivor/{c}/index.html")
         );
         assert!(Fuente::prueba("http://127.0.0.1:8765").is_some());
         assert!(Fuente::prueba("http://127.0.0.1:8765/").is_some());

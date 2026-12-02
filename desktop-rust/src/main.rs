@@ -14,8 +14,9 @@
 //   - Siempre a pantalla completa (sin modo ventana; 21-11-2026, pedido del dueño).
 //   - Copia de la partida en disco (%APPDATA%\PokeSurvivor\guardado\, la misma
 //     carpeta que usaba la app Electron), que se recupera sola si se vacía el navegador.
-//   - Al abrir, mira si hay una versión nueva en GitHub Releases, avisa en el juego y, con un
-//     clic, la baja, comprueba su SHA-256, la instala encima y vuelve a abrirse (src/actualizar.rs).
+//   - Al abrir y cada 30 min mira si hay una versión nueva en GitHub Releases, avisa en el juego y,
+//     con un clic, baja sólo lo que ha cambiado (src/parche.rs; si no se puede, el instalador entero:
+//     src/actualizar.rs), comprueba su SHA-256, lo pone en su sitio y vuelve a abrirse.
 //   - Mando primero (1.0): si al abrir hay un mando conectado, el juego empieza en modo mando; y
 //     «Salir del juego» (window.pokeEscritorio.salir) cierra la app guardando como al cerrar la ventana.
 //   - Sin conexión: lleva dentro también el SDK de Firebase (www/firebasejs/, copiar-web.cjs), así
@@ -24,14 +25,16 @@
 #![windows_subsystem = "windows"]
 
 mod actualizar;
+mod parche;
 
 use std::{
     path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 use actualizar::{Fuente, Nueva};
+use parche::Plan;
 
 use serde_json::{Value, json};
 use tao::{
@@ -53,8 +56,8 @@ use windows::{
         System::Threading::{
             ABOVE_NORMAL_PRIORITY_CLASS, CreateMutexW, GetCurrentProcess, OpenProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
             PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, PROCESS_POWER_THROTTLING_STATE,
-            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, ProcessPowerThrottling, ReleaseMutex, SetPriorityClass,
-            SetProcessInformation,
+            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, PROCESS_SYNCHRONIZE, ProcessPowerThrottling, ReleaseMutex,
+            SetPriorityClass, SetProcessInformation, WaitForSingleObject,
         },
         UI::{
             Input::{
@@ -94,11 +97,14 @@ enum Evento {
     /// La página pide cerrar el juego («Salir del juego»).
     Cerrar,
     // ---- Actualizar con un clic (src/actualizar.rs) ----
-    Nueva(Nueva),
+    /// Versión nueva y, si se puede, lo que cambia (src/parche.rs); si no, se usa el instalador.
+    Nueva(Nueva, Option<Plan>),
     /// El jugador ha dicho que sí: a bajarla.
     Actualizar,
     Progreso(u64, u64),
     Descargado(PathBuf),
+    /// Lo que cambia, ya bajado y comprobado en .actualizacion/: se pone en su sitio al cerrar.
+    Bajado(Plan),
     Fallo(String),
     /// La página ya ha subido lo pendiente a la nube: cerrar e instalar.
     Instalar,
@@ -117,6 +123,11 @@ struct Opciones {
     actualizaciones: Fuente,
     /// Sólo para probar el modo mando sin mando: --con-mando hace como si hubiera uno conectado al abrir.
     con_mando: bool,
+    /// La carpeta del programa (la que se actualiza) y el programa.
+    dir: PathBuf,
+    exe: PathBuf,
+    /// Vuelta a abrir tras actualizar: --tras-actualizar=<pid> espera a que se cierre la versión vieja.
+    tras_actualizar: Option<u32>,
 }
 
 fn opciones() -> Opciones {
@@ -128,7 +139,8 @@ fn opciones() -> Opciones {
     let base = perfil_prueba.clone().map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from(std::env::var_os("APPDATA").unwrap_or_else(|| ".".into())).join("PokeSurvivor")
     });
-    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
+    let exe = std::env::current_exe().unwrap_or_default();
+    let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
     let www = valor("--www=").map(PathBuf::from).unwrap_or_else(|| exe_dir.join("www"));
     // %APPDATA%\PokeSurvivor\escritorio.json (el mismo que la antigua app Electron), p. ej. {"sinTope": true}
     let mut gpu_dedicada = true;
@@ -154,6 +166,9 @@ fn opciones() -> Opciones {
         depuracion: valor("--depuracion=").and_then(|p| p.parse().ok()),
         actualizaciones: prueba.unwrap_or_else(Fuente::oficial),
         con_mando: tiene("--con-mando"),
+        dir: exe_dir,
+        exe,
+        tras_actualizar: valor("--tras-actualizar=").and_then(|p| p.parse().ok()),
     }
 }
 
@@ -521,35 +536,49 @@ fn procesos_a_toda_maquina(env: &ICoreWebView2Environment) {
     }
 }
 
-// ---- ¿Hay versión nueva? (actualizar con un clic: src/actualizar.rs) ----------------------
-fn ahora() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
-}
+// ---- ¿Hay versión nueva? (actualizar con un clic: src/actualizar.rs y src/parche.rs) ----------
 
-fn toca_comprobar(o: &Opciones) -> bool {
-    if o.sin_avisos {
-        return false;
-    }
-    let marca = std::fs::read_to_string(o.base.join("ultima-comprobacion.txt")).ok().and_then(|t| t.trim().parse::<u64>().ok());
-    marca.is_none_or(|m| ahora().saturating_sub(m) >= 20 * 3600 * 1000)
-}
+/// Cada cuánto se mira si hay versión nueva con la app abierta (2 consultas por hora: el API de GitHub deja 60).
+const CADA: Duration = Duration::from_secs(30 * 60);
 
-/// A los 8 s de abrir (que el juego cargue antes), en otro hilo: ¿hay release nueva? Sin conexión no
-/// pasa nada y se vuelve a mirar la próxima vez que se abra (sólo se apunta la hora si GitHub contesta).
+/// A los 8 s de abrir (que el juego cargue antes) y luego cada 30 min, en otro hilo: ¿hay release nueva?
+/// (Antes sólo al abrir y como mucho una vez cada 20 h: con dos versiones el mismo día no se enteraba.)
+/// Si la hay, mira aquí mismo qué archivos cambian (src/parche.rs). Sin conexión no pasa nada: se vuelve a mirar.
+/// Cada versión se avisa una vez por sesión (si dice «Más tarde», hasta que se vuelva a abrir el juego).
 fn comprobar_version(o: &Opciones, proxy: EventLoopProxy<Evento>) {
-    let (base, fuente) = (o.base.clone(), o.actualizaciones.clone());
+    let fuente = o.actualizaciones.clone();
+    // Con otra copia del juego (--www=, sólo pruebas) no se tocan archivos: sólo el instalador.
+    let dir = (o.www == o.dir.join("www")).then(|| o.dir.clone());
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(8));
-        match actualizar::ultima_release(&fuente) {
-            Ok(v) => {
-                let _ = std::fs::write(base.join("ultima-comprobacion.txt"), ahora().to_string());
-                if let Some(n) = actualizar::leer_release(&v, VERSION) {
-                    let _ = proxy.send_event(Evento::Nueva(n));
+        let mut avisada = String::new();
+        loop {
+            match actualizar::ultima_release(&fuente) {
+                Ok(v) => {
+                    if let Some(n) = actualizar::leer_release(&v, VERSION).filter(|n| n.version != avisada) {
+                        let plan = dir.as_deref().and_then(|d| {
+                            parche::preparar(&fuente, &n, d).map_err(|e| eprintln!("[parche] {e}: con el instalador")).ok()
+                        });
+                        avisada = n.version.clone();
+                        let _ = proxy.send_event(Evento::Nueva(n, plan));
+                    }
                 }
+                Err(e) => eprintln!("[version] {e}"),
             }
-            Err(e) => eprintln!("[version] {e}"),
+            std::thread::sleep(CADA);
         }
     });
+}
+
+/// Tras actualizar, la versión nueva espera a que la vieja se haya cerrado del todo (y su WebView2 con ella).
+fn esperar_a(pid: u32) {
+    unsafe {
+        if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+            WaitForSingleObject(h, 20_000);
+            let _ = CloseHandle(h);
+        }
+    }
+    std::thread::sleep(Duration::from_millis(800));
 }
 
 /// Llama a una función del puente (src/puente.js) con un dato en JSON.
@@ -570,11 +599,16 @@ fn es_emergente_permitida(url: &str) -> bool {
 
 fn main() {
     let o = opciones();
+    if let Some(pid) = o.tras_actualizar {
+        esperar_a(pid);
+    }
     if !soy_la_unica(&nombre_candado(o.perfil_prueba.as_deref())) {
         return;
     }
-    // El instalador de la actualización anterior ya no hace falta.
+    // El instalador y los archivos de la actualización anterior ya no hacen falta.
     let _ = std::fs::remove_dir_all(actualizar::carpeta());
+    let dir = o.dir.clone();
+    std::thread::spawn(move || parche::limpiar(&dir));
     if !o.www.join("index.html").is_file() {
         aviso(&format!("No encuentro el juego en {}.\nVuelve a instalarlo con PokeSurvivor-Windows-Setup.exe (o descomprime otra vez el .zip entero).", o.www.display()), false);
         return;
@@ -700,21 +734,23 @@ fn main() {
     procesos_a_toda_maquina(&webview.environment());
     let _ = webview.load_url(&format!("{ORIGEN}/index.html"));
 
-    if toca_comprobar(&o) {
+    if !o.sin_avisos {
         comprobar_version(&o, proxy.clone());
     }
 
     let base = o.base.clone();
     let fuente = o.actualizaciones.clone();
+    let dir = o.dir.clone();
     let mut cerrando = false;
     let mut nueva: Option<Nueva> = None;
+    let mut plan: Option<Plan> = None;
     let mut descargando = false;
     let mut listo: Option<PathBuf> = None;
-    let mut instalar: Option<PathBuf> = None;
+    let mut instalar = Despues { dir: o.dir.clone(), exe: o.exe.clone(), ..Default::default() };
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         let _ = (&contexto, &window); // el contexto de WebView2 y la ventana viven lo que la app
-        let cerrar = |cerrando: &mut bool, control_flow: &mut ControlFlow, instalar: &mut Option<PathBuf>| {
+        let cerrar = |cerrando: &mut bool, control_flow: &mut ControlFlow, instalar: &mut Despues| {
             if *cerrando {
                 return;
             }
@@ -750,16 +786,44 @@ fn main() {
                 }
                 Evento::Salir => terminar(control_flow, &mut instalar),
                 Evento::Cerrar => cerrar(&mut cerrando, control_flow, &mut instalar),
-                Evento::Nueva(n) => {
-                    let mb = (n.bytes as f64 / 1_048_576.0).round();
-                    al_juego(&webview, "__psNueva", &json!({ "version": n.version, "actual": VERSION, "clic": n.sha256.is_some(), "mb": mb }));
-                    nueva = Some(n);
-                }
-                Evento::Actualizar => {
-                    let Some(n) = nueva.clone().filter(|n| n.sha256.is_some()) else { return };
-                    if descargando || listo.is_some() {
+                Evento::Nueva(n, p) => {
+                    if descargando || listo.is_some() || instalar.parche.is_some() {
                         return;
                     }
+                    // Sólo lo que cambia: con un decimal (suele ser poco); el instalador, en MB enteros.
+                    let mb = match &p {
+                        Some(p) => ((p.bytes as f64 / 1_048_576.0) * 10.0).ceil() / 10.0,
+                        None => (n.bytes as f64 / 1_048_576.0).round(),
+                    };
+                    let clic = n.sha256.is_some() || p.is_some();
+                    al_juego(&webview, "__psNueva", &json!({ "version": n.version, "actual": VERSION, "clic": clic, "parcial": p.is_some(), "mb": mb }));
+                    nueva = Some(n);
+                    plan = p;
+                }
+                Evento::Actualizar => {
+                    if descargando || listo.is_some() || instalar.parche.is_some() {
+                        return;
+                    }
+                    if let Some(pl) = plan.clone() {
+                        descargando = true;
+                        let (p, f, d) = (proxy.clone(), fuente.clone(), dir.clone());
+                        std::thread::spawn(move || {
+                            let mut visto = u64::MAX;
+                            let r = parche::bajar(&f, &pl, &d, |hecho, total| {
+                                let pct = if total > 0 { hecho * 100 / total } else { 0 };
+                                if pct != visto {
+                                    visto = pct;
+                                    let _ = p.send_event(Evento::Progreso(hecho, total));
+                                }
+                            });
+                            let _ = p.send_event(match r {
+                                Ok(()) => Evento::Bajado(pl),
+                                Err(e) => Evento::Fallo(e),
+                            });
+                        });
+                        return;
+                    }
+                    let Some(n) = nueva.clone().filter(|n| n.sha256.is_some()) else { return };
                     descargando = true;
                     let (p, f) = (proxy.clone(), fuente.clone());
                     std::thread::spawn(move || {
@@ -784,6 +848,12 @@ fn main() {
                     // La página sube a la nube lo pendiente y contesta «instalar».
                     al_juego(&webview, "__psInstalar", &json!(nueva.as_ref().map(|n| n.version.clone())));
                 }
+                Evento::Bajado(p) => {
+                    descargando = false;
+                    // Se pone en su sitio al cerrar (también si el jugador cierra él antes); con «instalar», se vuelve a abrir.
+                    al_juego(&webview, "__psInstalar", &json!(p.version));
+                    instalar.parche = Some(p);
+                }
                 Evento::Fallo(e) => {
                     descargando = false;
                     eprintln!("[actualizar] {e}");
@@ -791,7 +861,10 @@ fn main() {
                 }
                 Evento::Instalar => {
                     if let Some(f) = listo.take() {
-                        instalar = Some(f);
+                        instalar.instalador = Some(f);
+                        cerrar(&mut cerrando, control_flow, &mut instalar);
+                    } else if instalar.parche.is_some() {
+                        instalar.relanzar = true;
                         cerrar(&mut cerrando, control_flow, &mut instalar);
                     }
                 }
@@ -802,10 +875,48 @@ fn main() {
     });
 }
 
-/// Salir de la app. Si hay una actualización bajada, antes se suelta el candado de una sola copia y se
-/// abre su instalador (silencioso, en la misma carpeta; al acabar vuelve a abrir el juego).
-fn terminar(control_flow: &mut ControlFlow, instalar: &mut Option<PathBuf>) {
-    if let Some(f) = instalar.take() {
+/// Lo que queda por hacer al salir de la app (actualizar).
+#[derive(Default)]
+struct Despues {
+    dir: PathBuf,
+    exe: PathBuf,
+    /// El instalador bajado (con «instalar»).
+    instalador: Option<PathBuf>,
+    /// Lo que cambia, bajado y comprobado (src/parche.rs): se pone en su sitio al cerrar, pase lo que pase.
+    parche: Option<Plan>,
+    /// Volver a abrir el juego después («instalar»).
+    relanzar: bool,
+}
+
+/// Salir de la app. Con lo que cambia ya bajado, se pone en su sitio (si falla, todo vuelve a como estaba y se
+/// dice) y, si el jugador lo ha pedido, se vuelve a abrir. Con el instalador bajado, antes se suelta el candado de
+/// una sola copia y se abre (silencioso, en la misma carpeta; al acabar vuelve a abrir el juego).
+fn terminar(control_flow: &mut ControlFlow, instalar: &mut Despues) {
+    if let Some(p) = instalar.parche.take() {
+        match parche::aplicar(&instalar.dir, &p) {
+            Ok(()) => parche::apuntar_version(&instalar.dir, &p.version),
+            Err(e) => {
+                eprintln!("[parche] {e}");
+                aviso(
+                    &if en_espanol() {
+                        format!("No se pudo actualizar a la {} ({e}).\n\nSigues con la {VERSION}: tu partida está bien.", p.version)
+                    } else {
+                        format!("The update to {} failed ({e}).\n\nYou still have {VERSION}: your save is fine.", p.version)
+                    },
+                    false,
+                );
+            }
+        }
+        if instalar.relanzar {
+            soltar_candado();
+            let mut args: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("--tras-actualizar=")).collect();
+            args.push(format!("--tras-actualizar={}", std::process::id()));
+            if let Err(e) = std::process::Command::new(&instalar.exe).args(args).current_dir(&instalar.dir).spawn() {
+                aviso(&format!("{e}: {}", instalar.exe.display()), false);
+            }
+        }
+    }
+    if let Some(f) = instalar.instalador.take() {
         soltar_candado();
         let dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
         let r = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(f.as_os_str()), &HSTRING::from(actualizar::parametros(&dir)), None, SW_SHOWNORMAL) };
