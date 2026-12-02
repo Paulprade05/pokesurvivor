@@ -237,7 +237,6 @@ async function version() {
     ok('si la huella SHA-256 no coincide, no instala y lo dice', /No se pudo actualizar/.test(fallo) && /SHA-256/.test(fallo) && proc.exitCode === null, fallo.slice(0, 160));
     const queda = fs.existsSync(path.join(os.tmpdir(), 'PokeSurvivor-actualizacion')) ? fs.readdirSync(path.join(os.tmpdir(), 'PokeSurvivor-actualizacion')) : [];
     ok('y no deja el archivo bajado', queda.length === 0, queda.join(', ') || 'carpeta vacía');
-    ok('sólo se apunta la hora si GitHub (aquí el falso) contesta', fs.existsSync(path.join(perfil, 'ultima-comprobacion.txt')));
   } finally { await cerrar(proc); s.close(); }
 }
 

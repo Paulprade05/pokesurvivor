@@ -5,6 +5,9 @@
 #     desktop-rust/instalador.iss). Es la descarga principal: la buscan
 #     js/ui/windows-dl.js (Ajustes › Acerca de) y el aviso de versión nueva de la app.
 #   - PokeSurvivor-Windows-Rust.zip: la misma app sin instalar (portátil).
+#   - PokeSurvivor.exe y PokeSurvivor-Archivos.json (28-11-2026): el programa suelto y la lista de todos
+#     los archivos con su SHA-256, para que la app se actualice bajando sólo lo que cambia
+#     (desktop-rust/src/parche.rs, desktop-rust/manifiesto.cjs).
 #
 # Se lanza al empujar una etiqueta win-vX.Y.Z (X.Y.Z = "version" de
 # desktop-rust/Cargo.toml) o a mano desde la pestaña Actions con esa etiqueta.
@@ -42,6 +45,11 @@ jobs:
       ZIP_RUST: PokeSurvivor-Windows-Rust.zip
       GH_TOKEN: ${{ github.token }}
     steps:
+      # Los archivos del juego tal cual están en git (sin pasar los finales de línea a CRLF de Windows): la app
+      # los baja del repositorio en ese commit y comprueba su SHA-256 (manifiesto.cjs lo comprueba).
+      - name: Finales de línea como en git
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -97,12 +105,17 @@ jobs:
           if [ -f "$ISCC_DIR/ISCC.exe" ]; then export PATH="$ISCC_DIR:$PATH"; fi
           node instalador.cjs
 
+      - name: Lista de archivos (actualizar sólo lo que cambia)
+        working-directory: desktop-rust
+        run: node manifiesto.cjs
+
       - name: Comprobar los paquetes
         run: |
           set -euo pipefail
           test -f desktop-rust/dist/PokeSurvivor/PokeSurvivor.exe
           test -f desktop-rust/dist/PokeSurvivor/www/index.html
           test -f desktop-rust/dist/PokeSurvivor-Windows-Setup.exe
+          test -f desktop-rust/dist/PokeSurvivor-Archivos.json
           ls -l desktop-rust/dist/PokeSurvivor-Windows-Setup.exe "desktop-rust/dist/$ZIP_RUST"
 
       - name: Notas de la release
@@ -115,7 +128,7 @@ jobs:
           2. Windows avisará porque el instalador no va firmado (la firma cuesta dinero y este juego es gratis): en «Windows protegió su PC» pulsa **«Más información»** y luego **«Ejecutar de todas formas»**.
           3. El asistente te deja elegir la carpeta (por defecto la tuya, sin pedir administrador, o para todos los usuarios), los accesos directos del Escritorio y del menú Inicio, y abrir el juego al acabar.
 
-          El juego se abre siempre a pantalla completa. Para **actualizar**, abre el instalador nuevo: se pone encima de la versión anterior. Para **desinstalar**: Configuración › Aplicaciones › Aplicaciones instaladas › PokéSurvivor. Tu partida (\`%APPDATA%\PokeSurvivor\`) no se borra nunca.
+          El juego se abre siempre a pantalla completa. Para **actualizar**, la app avisa sola fuera de partida y baja sólo lo que ha cambiado; también puedes abrir el instalador nuevo: se pone encima de la versión anterior. Para **desinstalar**: Configuración › Aplicaciones › Aplicaciones instaladas › PokéSurvivor. Tu partida (\`%APPDATA%\PokeSurvivor\`) no se borra nunca.
           Hace falta Windows 10 u 11 de 64 bits con WebView2 (Windows 11 ya lo trae).
 
           ### English
@@ -123,7 +136,7 @@ jobs:
           2. Windows will warn you because the installer isn't signed (signing costs money and this game is free): in “Windows protected your PC” click **“More info”** and then **“Run anyway”**.
           3. The wizard lets you pick the folder (your user folder by default, no admin needed, or for all users), Desktop and Start menu shortcuts, and opening the game when it finishes.
 
-          The game always opens full screen. To **update**, open the new installer: it installs over the previous version. To **uninstall**: Settings › Apps › Installed apps › PokéSurvivor. Your save (\`%APPDATA%\PokeSurvivor\`) is never deleted.
+          The game always opens full screen. To **update**, the app tells you by itself outside a run and downloads only what changed; you can also open the new installer: it installs over the previous version. To **uninstall**: Settings › Apps › Installed apps › PokéSurvivor. Your save (\`%APPDATA%\PokeSurvivor\`) is never deleted.
           Requires 64-bit Windows 10 or 11 with WebView2 (Windows 11 already has it).
 
           ### Portátil / Portable
@@ -136,7 +149,8 @@ jobs:
         run: |
           set -euo pipefail
           TITULO="PokéSurvivor para Windows $VERSION"
-          ARCHIVOS=("desktop-rust/dist/PokeSurvivor-Windows-Setup.exe" "desktop-rust/dist/$ZIP_RUST")
+          ARCHIVOS=("desktop-rust/dist/PokeSurvivor-Windows-Setup.exe" "desktop-rust/dist/$ZIP_RUST"
+            "desktop-rust/dist/PokeSurvivor/PokeSurvivor.exe" "desktop-rust/dist/PokeSurvivor-Archivos.json")
           if gh release view "$ETIQUETA" >/dev/null 2>&1; then
             gh release upload "$ETIQUETA" "${ARCHIVOS[@]}" --clobber
             gh release edit "$ETIQUETA" --title "$TITULO" --notes-file notas.md --draft=false --prerelease=false --latest

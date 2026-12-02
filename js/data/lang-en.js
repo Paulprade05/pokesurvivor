@@ -1098,6 +1098,7 @@ G.I18n.add({
   "No se pudo conectar": "Could not connect",
   "Este navegador no permite jugar en grupo (WebRTC está desactivado o bloqueado). Prueba con otro navegador.": "This browser can't play co-op (WebRTC is disabled or blocked). Try another browser.",
   "{name} no responde: seguimos sin esperar": "{name} isn't responding: carrying on without waiting",
+  "{name} tarda mucho: seguimos sin esperar": "{name} is taking too long: carrying on without waiting",
   "Tu marca no se ha podido guardar en el ranking: el servidor la ha rechazado.": "Your record couldn't be saved on the leaderboard: the server rejected it.",
   "Tu marca no se ha podido guardar en el ranking: no hay conexión.": "Your record couldn't be saved on the leaderboard: no connection.",
   "Tu marca no se ha podido guardar en el ranking: el servidor estaba ocupado.": "Your record couldn't be saved on the leaderboard: the server was busy.",
@@ -3308,6 +3309,8 @@ G.I18n.add({
   "Seguir jugando": "Keep playing",
   "Hay una versión nueva de PokéSurvivor para PC: la {x} (tienes la {x}). Se descarga ({x} MB), se instala sola y el juego vuelve a abrirse. Tu partida se queda.":
     "A new PokéSurvivor PC version is out: {x} (you have {x}). It downloads ({x} MB), installs by itself and the game opens again. Your save stays.",
+  "Hay una versión nueva de PokéSurvivor para PC: la {x} (tienes la {x}). Sólo se descarga lo que ha cambiado ({x} MB) y el juego se reinicia en unos segundos. Tu partida se queda.":
+    "A new PokéSurvivor PC version is out: {x} (you have {x}). Only what changed is downloaded ({x} MB) and the game restarts in a few seconds. Your save stays.",
   "Hay una versión nueva de PokéSurvivor para PC ({x}). Descárgala de la página del juego e instálala encima: tu partida se queda.":
     "A new PokéSurvivor PC version is out ({x}). Download it from the game page and install it over this one: your save stays.",
   "No se pudo actualizar ({x}). Puedes bajar el instalador de la página del juego.": "The update failed ({x}). You can get the installer from the game page.",
@@ -3317,4 +3320,19 @@ G.I18n.add({
   "Preparando la descarga…": "Getting the download ready…",
   "Descargando la actualización…": "Downloading the update…",
   "Guardando tu partida e instalando… El juego se cierra y vuelve a abrirse.": "Saving your game and installing… The game closes and opens again."
+});
+
+// ---------------- filtros de las listas (28-11-2026, js/ui/filters.js) ----------------
+G.I18n.add({
+  'Nombre, nº, tipo, ataque, habilidad…': 'Name, no., type, move, ability…', 'Nombre, tipo, ataque, habilidad…': 'Name, type, move, ability…',
+  'Nombre, tipo o familia…': 'Name, type or family…', 'Buscar': 'Search',
+  'Filtros de la Pokédex': 'Pokédex filters', 'Filtros de ataques': 'Move filters', 'Filtros de objetos': 'Item filters', 'Filtros de Pokémon': 'Pokémon filters',
+  'Ver {x}': 'Show {x}', 'Ver': 'Show', 'Con dos, los que tienen los dos': 'With two, those that have both', 'Legendario o singular': 'Legendary or mythical',
+  'Inicial': 'Starter', 'Llegó a la Sentencia': 'Reached the Judgment', 'Cualquiera': 'Any', '2 fases': '2 stages', '3 fases': '3 stages',
+  'Ataca con': 'Attacks with', 'La suma de todas': 'All of them added up', 'Total 400 o más': 'Total 400 or more', 'Total 500 o más': 'Total 500 or more',
+  'Total 600 o más': 'Total 600 or more', 'Más fuertes': 'Strongest', 'Elige Pokémon': 'Choose a Pokémon', 'Elegir Pokémon': 'Choose Pokémon',
+  'Más mejorados': 'Most upgraded', 'Singular': 'Mythical', 'Mega': 'Mega', 'Cualquiera de los elegidos': 'Any of the chosen ones', 'Clase': 'Class',
+  'Hacen daño': 'Deal damage', 'No hacen daño': 'No damage', 'Evolucionan': 'Can evolve', 'Qué mejora': 'What it improves',
+  'Defensa y vida': 'Defense and HP', 'Botín y experiencia': 'Loot and experience', 'Estados': 'Status effects', 'Más daño': 'Most damage',
+  'Menos recarga': 'Shortest cooldown', 'Orden del juego': 'Game order'
 });

@@ -85,10 +85,11 @@
     }),
   });
 
-  // 5. Versión nueva (la mira la app al abrir, como mucho una vez cada 20 h: src/actualizar.rs).
-  //    Se pregunta fuera de partida, con la ventana del juego (se maneja con mando). Con un clic la app la
-  //    baja de la release oficial, comprueba su SHA-256, sube a la nube lo pendiente, cierra guardando,
-  //    instala encima y el juego vuelve a abrirse.
+  // 5. Versión nueva (la mira la app al abrir y cada 30 min: src/actualizar.rs).
+  //    Se pregunta fuera de partida, con la ventana del juego (se maneja con mando). Con un clic la app baja
+  //    sólo lo que ha cambiado (src/parche.rs; si no se puede, el instalador) de la release oficial, comprueba
+  //    su SHA-256, y cuando no se está en partida sube a la nube lo pendiente, cierra guardando, lo pone en su
+  //    sitio y el juego vuelve a abrirse.
   //    Los textos van en español, como en el juego: G.UI.ask y T() los traducen (js/data/lang-en.js).
   var T = function (s) { try { return juego ? juego.T(s) : s; } catch (e) { return s; } };
   // Fuera de partida y sin nada a medias (ni tienda, ni gacha, ni otra pregunta): lo mismo que para recargar la web.
@@ -126,9 +127,11 @@
       abrirDescarga('Hay una versión nueva de PokéSurvivor para PC (' + d.version + '). Descárgala de la página del juego e instálala encima: tu partida se queda.');
       return;
     }
+    var texto = d.parcial
+      ? 'Hay una versión nueva de PokéSurvivor para PC: la ' + d.version + ' (tienes la ' + d.actual + '). Sólo se descarga lo que ha cambiado (' + d.mb + ' MB) y el juego se reinicia en unos segundos. Tu partida se queda.'
+      : 'Hay una versión nueva de PokéSurvivor para PC: la ' + d.version + ' (tienes la ' + d.actual + '). Se descarga (' + d.mb + ' MB), se instala sola y el juego vuelve a abrirse. Tu partida se queda.';
     cuandoSePueda(function (j) {
-      j.preguntar('Hay una versión nueva de PokéSurvivor para PC: la ' + d.version + ' (tienes la ' + d.actual + '). Se descarga (' + d.mb + ' MB), se instala sola y el juego vuelve a abrirse. Tu partida se queda.',
-        { yes: 'Actualizar ahora', no: 'Más tarde' })
+      j.preguntar(texto, { yes: 'Actualizar ahora', no: 'Más tarde' })
         .then(function (si) {
           if (!si) return;
           barra(T('Preparando la descarga…'), 0);
@@ -140,14 +143,16 @@
     var pct = p[1] > 0 ? Math.floor(p[0] * 100 / p[1]) : 0;
     barra(T('Descargando la actualización…') + ' ' + pct + ' % · ' + (p[0] / 1048576).toFixed(0) + ' / ' + (p[1] / 1048576).toFixed(0) + ' MB', pct);
   } });
+  // Bajada y comprobada: se cierra sólo fuera de partida (si mientras bajaba ha empezado una, al volver al menú).
   Object.defineProperty(window, '__psInstalar', { value: function () {
-    barra(T('Guardando tu partida e instalando… El juego se cierra y vuelve a abrirse.'), 100);
-    var hecho = false, listo = function () { if (!hecho) { hecho = true; mandar({ t: 'instalar' }); } };
-    // Lo pendiente, a la nube antes de cerrar (como antes de recargar por una versión nueva de la web).
-    try {
-      if (juego) { juego.subir().then(function () { setTimeout(listo, 300); }, listo); setTimeout(listo, 30000); return; }
-    } catch (e) { /* queda en la copia del disco */ }
-    setTimeout(listo, 800);
+    quitarBarra();
+    cuandoSePueda(function (j) {
+      barra(T('Guardando tu partida e instalando… El juego se cierra y vuelve a abrirse.'), 100);
+      var hecho = false, listo = function () { if (!hecho) { hecho = true; mandar({ t: 'instalar' }); } };
+      // Lo pendiente, a la nube antes de cerrar (como antes de recargar por una versión nueva de la web).
+      try { j.subir().then(function () { setTimeout(listo, 300); }, listo); } catch (e) { setTimeout(listo, 800); }
+      setTimeout(listo, 30000);
+    });
   } });
   Object.defineProperty(window, '__psFallo', { value: function (msg) {
     quitarBarra();

@@ -2,12 +2,11 @@
 G.MenuUI = (() => {
   const $ = G.UI.$;
   const GEN_NAMES = ['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Teselia', 'Kalos', 'Alola', 'Galar', 'Paldea'];
-  let dexGen = 1, dexSel = null;
-  // Filtros de la Pokédex (se combinan): tengo / me faltan, rarezas (varias),
-  // shiny, favoritos, tipo y búsqueda; y el orden. Duran mientras no recargas.
-  const DEX0 = () => ({ status: 'all', rar: new Set(), shiny: false, fav: false, type: '', q: '', sort: 'num' });
-  let dexF = DEX0();
-  const SORTS = [['num', 'Nº'], ['name', 'Nombre'], ['rar', 'Rareza'], ['new', 'Recién conseguidos'], ['used', 'Más usados']];
+  let dexSel = null;
+  // Filtros de la Pokédex (js/ui/filters.js, G.Filt): búsqueda, región, tipos, rarezas, marcas, evolución...
+  // y el orden. Se combinan y duran mientras no recargas; la región vuelve a «Todas» al abrirla.
+  const DEX0 = () => G.Filt.mon0();
+  let dexF = null;
 
   function init() {
     const ICON = { play: 'ball', dex: 'book', upgrades: 'up', shop: 'shop', bag: 'bag', gacha: 'ball4', goals: 'medal3', friends: 'friends', rank: 'trophy', settings: 'gear',
@@ -226,7 +225,7 @@ G.MenuUI = (() => {
   // Móvil (de pie y tumbado, modo compacto de style.css): casillas más pequeñas (su lienzo, no estirado con CSS).
   const COMPACT = mq('(max-width: 599px), (max-height: 520px)');
   const TABS = [['info', 'Resumen'], ['evo', 'Evolución'], ['moves', 'Ataques'], ['recs', 'Récords']];
-  let dexTab = 'info', panelOn = false, listTop = 0;
+  let dexTab = 'info', listTop = 0;
   const sheetOn = () => NARROW.matches && $('scr-dex').classList.contains('detail-open');
   const pad3 = d => String(d).padStart(3, '0');
   const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -272,16 +271,15 @@ G.MenuUI = (() => {
   /** LB / RB en la lista: la región de al lado. */
   function dexRegion(d) {
     const n = GEN_NAMES.length + 1;
-    dexGen = ((dexGen + d) % n + n) % n; dexF.q = '';
+    dexF.gen = ((dexF.gen + d) % n + n) % n;
     G.Audio.sfx('select');
     openDex();
     keepInView($('dex-gens'), $('dex-gens').querySelector('.on'));
   }
 
-  /** «Volver» (y Esc): sale de la ficha (con mando), cierra el panel de filtros, luego la ficha (móvil) y luego la Pokédex. */
+  /** «Volver» (y Esc): sale de la ficha (con mando), luego la ficha (móvil) y luego la Pokédex. */
   function back() {
     if (dexIn) { if (sheetOn()) sheet(false); detailMode(false); return; }
-    if (panelOn) { panel(false); return; }
     if (sheetOn()) { sheet(false); return; }
     $('scr-dex').classList.remove('detail-open');
     open();
@@ -291,25 +289,30 @@ G.MenuUI = (() => {
   function openPartner() {
     const s = G.DB.save;
     if (!s || !G.DEX_BY[s.partner]) return;
-    dexSel = entryOf(s.partner); dexGen = G.DEX_BY[dexSel].gen; dexF = DEX0();
+    dexSel = entryOf(s.partner); if (!dexF) dexF = DEX0();
     openDex();
     sheet(true);            // en el móvil, la ficha a pantalla completa
     showDetail(dexSel);
   }
 
+  /** Los grupos de la hoja de filtros de la Pokédex (G.Filt). */
+  const dexGroups = () => G.Filt.MON_GROUPS();
+  const dexUnit = n => (n === 1 ? G.T('1 Pokémon') : G.I18n.f('{x} Pokémon', n));
+
   function openDex() {
     const first = !G.UI.isOpen('scr-dex');
-    if (first) { $('scr-dex').classList.remove('detail-open'); panelOn = false; if (dexIn) detailMode(false); }
-    $('dex-panel').classList.toggle('hidden', !panelOn);
+    if (!dexF) dexF = DEX0();
+    // (28-11-2026) Pedido del dueño: se abre SIEMPRE en «Todas» (el resto de filtros se recuerda hasta recargar).
+    if (first) { $('scr-dex').classList.remove('detail-open'); dexF.gen = 0; if (dexIn) detailMode(false); }
     G.UI.show('scr-dex', true);
     const s = G.DB.save;
-    if (dexSel == null || !G.DEX_BY[dexSel]) { dexSel = s.partner; dexGen = G.DEX_BY[s.partner].gen; }
+    if (dexSel == null || !G.DEX_BY[dexSel]) dexSel = s.partner;
     dexSel = entryOf(dexSel);
     const total = fam() ? G.Fam.total() : G.DEX.length, have = fam() ? G.Fam.owned(s) : Object.keys(s.owned).length;
     $('dex-total').innerHTML = `${G.Icons.html('ball', 30)}<b>${have}</b><span>/ ${total}</span>`;
     $('dex-total').title = G.I18n.f('Tienes {x} de {x}', have, total);
 
-    // Regiones: pestañas (ordenador y tableta) y desplegable (móvil), con cuántos tienes de cada una.
+    // Regiones: pestañas (ordenador y tableta; en el móvil, en «Filtros»), con cuántos tienes de cada una.
     const regions = ['Todas', ...GEN_NAMES].map((name, g) => ({ g, name,
       tot: fam() ? G.Fam.total(g) : (g ? G.DEX.filter(p => p.gen === g).length : G.DEX.length),
       have: fam() ? G.Fam.owned(s, g) : 0 }));
@@ -317,138 +320,59 @@ G.MenuUI = (() => {
     tabs.innerHTML = '';
     for (const r of regions) {
       const b = document.createElement('button');
-      const on = r.g === dexGen && !dexF.q;
+      const on = r.g === +dexF.gen;
       b.type = 'button';
       b.className = 'gen-tab' + (on ? ' on' : '') + (r.tot && r.have >= r.tot ? ' done' : '');
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       b.innerHTML = `<b>${r.name}</b><small>${r.have}/${r.tot}</small><span class="dx-gbar"><i style="width:${r.tot ? Math.round(r.have / r.tot * 100) : 0}%"></i></span>`;
-      b.onclick = () => { dexGen = r.g; dexF.q = ''; openDex(); };
+      b.onclick = () => { dexF.gen = r.g; openDex(); };
       tabs.appendChild(b);
     }
-    tabs.scrollLeft = tabsX;
-    if (first) keepInView(tabs, tabs.querySelector('.on'));
-    const gs = $('dex-gen');
-    gs.innerHTML = regions.map(r => `<option value="${r.g}">${esc(G.T(r.name))} · ${r.have}/${r.tot}</option>`).join('');
-    gs.value = String(dexGen);
-    gs.onchange = () => { dexGen = +gs.value; dexF.q = ''; openDex(); };
-    gs.parentElement.classList.toggle('on', dexGen !== 0);
+    tabs.scrollLeft = first ? 0 : tabsX;
 
-    // Orden y tipo: desplegables en píldora.
+    // Orden: desplegable en píldora (también por cada estadística).
     const so = $('dex-sort');
-    so.innerHTML = SORTS.map(([k, label]) => `<option value="${k}">${label}</option>`).join('');
+    so.innerHTML = G.Filt.SORTS.map(([k, label]) => `<option value="${k}">${label}</option>`).join('');
     so.value = dexF.sort;
     so.onchange = () => { dexF.sort = so.value; openDex(); };
     so.parentElement.classList.toggle('on', dexF.sort !== 'num');
-    const ts = $('dex-type');
-    ts.innerHTML = `<option value="">Todos los tipos</option>` +
-      Object.keys(G.U.TYPE_NAME).map(t => `<option value="${t}">${G.U.TYPE_NAME[t]}</option>`).join('');
-    ts.value = dexF.type;
-    ts.onchange = () => { dexF.type = ts.value; openDex(); };
-    ts.parentElement.classList.toggle('on', !!dexF.type);
 
-    // «Filtros»: tengo / me faltan, shiny, favoritos y rarezas, en un panel debajo (con cuántos hay puestos).
-    const n = (dexF.status !== 'all') + dexF.shiny + dexF.fav + dexF.rar.size;
-    const more = $('dex-more');
-    more.innerHTML = `${G.UI.svg('filter', 16)}<span>Filtros</span>${n ? `<b class="dx-badge">${n}</b>` : ''}`;
-    more.classList.toggle('on', n > 0 || panelOn);
-    more.setAttribute('aria-expanded', panelOn ? 'true' : 'false');
-    more.onclick = () => { G.Audio.sfx('select'); panel(!panelOn); };
+    // «Filtros»: la hoja (G.Filt.sheet); se aplica al cerrarla.
+    $('dex-more').onclick = () => {
+      G.Audio.sfx('select');
+      G.Filt.sheet({ title: 'Filtros de la Pokédex', groups: dexGroups(), f: dexF, unit: dexUnit,
+                     count: f => G.Filt.monFilter(dexAll(), f, { names: 'own' }).length, onDone: () => openDex() });
+    };
 
-    // Búsqueda (mira en todas las regiones, también por el nombre de sus preevoluciones).
+    // Búsqueda: por palabras (nombre, número, tipo, región, ataque, habilidad...; ver js/ui/filters.js).
     const q = $('dex-q');
     if (q.value !== dexF.q) q.value = dexF.q;
     q.oninput = () => {
       clearTimeout(qT);
-      qT = setTimeout(() => {
-        dexF.q = q.value; renderGrid();
-        $('dex-gens').querySelectorAll('.gen-tab').forEach((b, g) => b.classList.toggle('on', g === dexGen && !dexF.q));
-      }, 150);
+      qT = setTimeout(() => { dexF.q = q.value; renderGrid(); }, 150);
     };
-    q.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); q.blur(); } };
-    renderPanel();
+    q.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); if (q.value) { q.value = ''; dexF.q = ''; renderGrid(); } else q.blur(); } };
     renderGrid();
     showDetail(dexSel);
   }
 
-  /** Abre o cierra el panel de filtros. */
-  function panel(on) {
-    panelOn = !!on;
-    $('dex-panel').classList.toggle('hidden', !panelOn);
-    const more = $('dex-more');
-    more.setAttribute('aria-expanded', panelOn ? 'true' : 'false');
-    const n = (dexF.status !== 'all') + dexF.shiny + dexF.fav + dexF.rar.size;
-    more.classList.toggle('on', n > 0 || panelOn);
-    if (panelOn) renderPanel();
-  }
-
-  /** El panel de filtros: qué mostrar, marcas y rarezas; abajo, cuántos salen y «Limpiar». */
-  function renderPanel() {
-    const box = $('dex-panel');
-    if (!panelOn) { box.innerHTML = ''; return; }
-    const f = dexF;
-    const chip = (key, html, on) => `<button class="chip${on ? ' on' : ''}" type="button" data-f="${key}" aria-pressed="${on}">${html}</button>`;
-    box.innerHTML = `
-      <div class="dx-pg" data-nav-row><span class="dx-pl">Mostrar</span><div class="dx-pc">
-        ${[['all', 'Todos'], ['own', 'Tengo'], ['miss', 'Me faltan']].map(([k, l]) => chip('s:' + k, `<span>${l}</span>`, f.status === k)).join('')}</div></div>
-      <div class="dx-pg" data-nav-row><span class="dx-pl">Marcas</span><div class="dx-pc">
-        ${chip('shiny', G.Icons.html('shiny', 16) + '<span>Shiny</span>', f.shiny)}${chip('fav', G.Icons.html('star', 30) + '<span>Favoritos</span>', f.fav)}</div></div>
-      <div class="dx-pg" data-nav-row><span class="dx-pl">Rareza</span><div class="dx-pc">
-        ${[5, 4, 3, 2, 1].map(r => chip('r:' + r, G.Icons.html(G.Icons.RARITY_BALL[r], 30) + `<span>${G.Gacha.RARITY_NAME[r]}</span>`, f.rar.has(r))).join('')}</div></div>
-      <div class="dx-pf" data-nav-row><span id="dex-count" class="dx-count"></span>
-        <button class="btn small ghost" type="button" data-f="clear">Limpiar</button>
-        <button class="btn small" type="button" data-f="close">Listo</button></div>`;
-    box.querySelectorAll('[data-f]').forEach(b => {
-      b.onclick = () => {
-        const k = b.dataset.f;
-        G.Audio.sfx('select');
-        if (k === 'close') { panel(false); return; }
-        if (k === 'clear') { const t = dexF.type, so = dexF.sort; dexF = DEX0(); dexF.type = t; dexF.sort = so; }
-        else if (k.startsWith('s:')) dexF.status = k.slice(2);
-        else if (k === 'shiny') dexF.shiny = !dexF.shiny;
-        else if (k === 'fav') dexF.fav = !dexF.fav;
-        else if (k.startsWith('r:')) { const r = +k.slice(2); dexF.rar.has(r) ? dexF.rar.delete(r) : dexF.rar.add(r); }
-        openDex();
-      };
-    });
-    countLine();
-  }
+  /** Lo puesto: el número de «Filtros», la fila de lo puesto (con su ✕) y cuántos salen. */
   function countLine() {
-    const c = $('dex-count');
-    if (c) c.textContent = gridList.length === 1 ? '1 Pokémon' : gridList.length + ' Pokémon';
+    const n = G.Filt.active(dexGroups(), dexF).length, more = $('dex-more');
+    more.innerHTML = `${G.UI.svg('filter', 16)}<span>${G.T('Filtros')}</span>${n ? `<b class="dx-badge">${n}</b>` : ''}`;
+    more.classList.toggle('on', n > 0);
+    G.Filt.chips($('dex-act'), dexGroups(), dexF, () => openDex());
+    $('dex-count').textContent = gridList.length;
+    $('dex-count').title = dexUnit(gridList.length);
   }
 
   /** Lo que se ve con la región, los filtros y el orden de ahora. */
-  const norm = v => String(v).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   function dexList() {
-    const s = G.DB.save, f = dexF;
-    const q = norm(f.q.trim());
-    const num = /^#?\d+$/.test(q) ? +q.replace('#', '') : null;
-    const line = d => (fam() ? G.Fam.lineOf(d) : [d]);
-    const list = dexAll().filter(p => {
-      const own = !!s.owned[p.dex];
-      if (q) {
-        // Por número o por nombre (sin tildes), también el de sus preevoluciones: «charmander» encuentra a
-        // Charizard. De los que no tienes no se busca el nombre.
-        if (num != null) { if (!line(p.dex).includes(num)) return false; }
-        else if (!own || !line(p.dex).some(d => [G.DEX_BY[d].name, G.T(G.DEX_BY[d].name)].some(nm => norm(nm).includes(q)))) return false;
-      } else if (dexGen && p.gen !== dexGen) return false;
-      if (f.status === 'own' && !own) return false;
-      if (f.status === 'miss' && own) return false;
-      if (f.shiny && !(s.shiny && s.shiny[p.dex])) return false;
-      if (f.fav && !G.DB.isFav(p.dex)) return false;
-      if (f.rar.size && !f.rar.has(p.rarity)) return false;
-      // Por tipo también los que te faltan (siguen en silueta y sin nombre): «Me faltan» + tipo.
-      if (f.type && !p.types.includes(f.type)) return false;
-      return true;
-    });
-    const at = p => (s.owned[p.dex] && s.owned[p.dex].at) || 0, used = p => +(s.pused || {})[p.dex] || 0;
-    const by = { num: (a, b) => a.dex - b.dex, name: (a, b) => G.T(a.name).localeCompare(G.T(b.name), G.I18n.locale),
-                 rar: (a, b) => b.rarity - a.rarity || a.dex - b.dex, new: (a, b) => at(b) - at(a) || a.dex - b.dex,
-                 used: (a, b) => used(b) - used(a) || a.dex - b.dex }[f.sort] || ((a, b) => a.dex - b.dex);
+    // De los que no tienes no se busca el nombre (siguen en silueta y sin nombre); sí su tipo, sus ataques...
+    const list = G.Filt.monFilter(dexAll(), dexF, { names: 'own' });
     // Los que no tienes no tienen nombre a la vista: al ordenar por nombre van al final.
-    if (f.sort === 'name') list.sort((a, b) => (!s.owned[a.dex]) - (!s.owned[b.dex]) || by(a, b)); else list.sort(by);
-    return list;
+    return G.Filt.monSort(list, dexF.sort, { ownFirst: true });
   }
 
   /*
@@ -468,13 +392,13 @@ G.MenuUI = (() => {
     grid.innerHTML = '';
     gridList = dexList();
     gridShown = 0;
-    const f = dexF, busy = f.q || f.status !== 'all' || f.shiny || f.fav || f.rar.size || f.type;
+    const busy = dexF.q || G.Filt.active(dexGroups(), dexF).length;
     countLine();
     if (!gridList.length) {
       grid.innerHTML = `<div class="empty-state dx-empty"><span class="ico-tile l">${G.Icons.html('book', 60)}</span>
         <b>Ninguno con estos filtros.</b>${busy ? '<button class="btn small ghost" type="button" data-clear>Limpiar</button>' : ''}</div>`;
       const c = grid.querySelector('[data-clear]');
-      if (c) c.onclick = () => { dexF = DEX0(); openDex(); };
+      if (c) c.onclick = () => { const so = dexF.sort; dexF = DEX0(); dexF.sort = so; $('dex-q').value = ''; openDex(); };
       return;
     }
     moreCells(want);
@@ -521,7 +445,9 @@ G.MenuUI = (() => {
     else if (sh) marks.push(['Tienes su shiny', G.Icons.html('shiny', 16)]);
     if (G.DB.isFav(p.dex)) marks.push(['Favorito', G.Icons.html('star', 30)]);
     if (judged(p.dex)) marks.push(['Llegó a la Sentencia de Arceus', G.Icons.html('trophy', 30)]);
-    cell.innerHTML = `<span class="no">${pad3(p.dex)}</span><span class="dx-ball">${G.Icons.rarity(p.rarity, 30)}</span>` +
+    // (28-11-2026) Ordenando por una estadística, su número abajo a la derecha.
+    const sv = G.Filt.statOf(p, dexF.sort);
+    cell.innerHTML = `<span class="no">${pad3(p.dex)}</span><span class="dx-ball">${G.Icons.rarity(p.rarity, 30)}</span>` + (sv ? `<span class="dx-sv">${sv}</span>` : '') +
       (marks.length ? `<span class="dx-marks">${marks.map(([t, h]) => `<span title="${t}">${h}</span>`).join('')}</span>` : '');
     const useShiny = sh && p.dex === s.partner && s.partnerShiny;
     const [w, h] = COMPACT.matches ? [76, 60] : [92, 76];
@@ -674,7 +600,7 @@ G.MenuUI = (() => {
         const d = +b.dataset.dexGo;
         if (!G.DEX_BY[d]) return;
         G.Audio.sfx('select');
-        if (!gridList.some(x => x.dex === d)) { dexF = DEX0(); dexGen = G.DEX_BY[d].gen; openDex(); }
+        if (!gridList.some(x => x.dex === d)) { const so = dexF.sort; dexF = DEX0(); dexF.sort = so; $('dex-q').value = ''; openDex(); }
         select(d, false);
       };
     });
@@ -961,6 +887,24 @@ G.MenuUI = (() => {
     face.innerHTML = `<span class="upg-face" aria-hidden="true"><span class="upg-fn"><b id="upg-name"></b><small id="upg-tag"></small></span>${G.UI.svg('down', 18)}</span>`;
     sel.parentNode.insertBefore(face, sel);
     face.appendChild(sel);
+    // (28-11-2026) Con muchos Pokémon el desplegable no servía: abre «Elige Pokémon» (js/ui/filters.js), con buscador,
+    // orden y filtros. El <select> se queda escondido: lleva la lista para LT / RT (upgStep).
+    sel.hidden = true;
+    face.insertAdjacentHTML('beforeend', '<button type="button" class="upg-pick" id="upg-pick"></button>');
+    $('upg-pick').setAttribute('aria-label', G.T('Elegir Pokémon'));
+    $('upg-pick').onclick = () => {
+      G.Audio.sfx('select');
+      const s = G.DB.save;
+      G.Filt.pickMon({
+        title: 'Elige Pokémon', cur: upgDex,
+        dexes: Object.keys(s.owned).map(Number).filter(d => G.DEX_BY[d]),
+        sub: d => (d === s.partner ? G.T('Compañero') : upgLv(d) ? G.I18n.f('{x} niveles', upgLv(d)) : ''),
+        sorts: [['lv', 'Más mejorados']],
+        sortBy: { lv: (a, b) => (b.dex === s.partner) - (a.dex === s.partner) || upgLv(b.dex) - upgLv(a.dex) || a.dex - b.dex },
+        onPick: d => { if (d === upgDex) return; upgDex = d; upgInfo = null; sel.value = d; G.Audio.sfx('select'); renderUpgrades(); },
+        onClose: () => { if (G.Pad && G.Pad.refocus) G.Pad.refocus(); }
+      });
+    };
     who.insertAdjacentHTML('beforeend', `
       <div class="upg-mode" data-nav-row><span class="eyebrow" id="upg-mode-lbl">Comprar</span>
         <div class="seg" role="group" aria-labelledby="upg-mode-lbl">

@@ -178,11 +178,51 @@ test('3D: los modelos de templos, santuarios y piedras se hacen con sus atributo
   G.Props3D.free(false);
 });
 
+test('3D (edificios, 28-11-2026): piedra fija (no la del mapa), tejados hacia fuera, fachada con luz de relleno, apagado gris', async () => {
+  const THREE = await import(pathToFileURL(path.join(root, 'js/vendor/three/three.module.min.js')).href);
+  const g2 = { fillRect() {}, drawImage() {}, getContext() { return this; } };
+  const B = { trunk: ['#5b3a22', '#87582f'], leaf: ['#1d5a2c', '#2e7d36'], rock: ['#7a818b', '#a1a8b2'], grass: ['#1f7434'], ground: 'grass', prop: 'tree' };
+  const B2 = { ...B, rock: ['#4a2a1a', '#6a3a22'], ground: 'ash', prop: 'dead' };
+  const G = { U: { freeCanvas() {} }, Tileset: { pal: () => null }, Tiles: { BIOMES: [B, B2] } };
+  const ctx = vm.createContext({ G, Math, document: { createElement: () => ({ width: 1, height: 1, getContext: () => g2 }) } });
+  vm.runInContext(source('js/world/props3d.js'), ctx, { filename: 'props3d.js' });
+  G.Props3D.init(THREE, false, () => new THREE.Texture(), { time: { value: 0 } });
+  for (const k of ['temple', 'shrine', 'curse', 'zst_t', 'templeU']) {
+    assert.deepEqual([...G.Props3D.geo(0, k).g.attributes.color.array], [...G.Props3D.geo(1, k).g.attributes.color.array], k + ': mismos colores en otro mapa');
+  }
+  // Lo de arriba (tejados de pagoda, sombrero del farol) mira hacia arriba: con las caras al revés se veía el contorno negro.
+  const upNz = (k, z0, z1) => {
+    const g = G.Props3D.geo(0, k).g, p = g.attributes.position, n = g.attributes.normal;
+    let s = 0, c = 0;
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > z0 && p.getZ(i) < z1) { s += n.getZ(i); c++; }
+    return s / c;
+  };
+  assert.ok(upNz('temple', 86, 100) > 0.3, 'tejado de arriba del templo: ' + upNz('temple', 86, 100).toFixed(2));
+  assert.ok(upNz('temple', 59, 74) > 0.3, 'tejado de abajo del templo: ' + upNz('temple', 59, 74).toFixed(2));
+  assert.ok(upNz('shrine', 70, 82) > 0.3, 'sombrero del farol: ' + upNz('shrine', 70, 82).toFixed(2));
+  // La fachada (lo que mira al sur, a la cámara) lleva luz de relleno: la luz viene del norte y quedaba negra.
+  for (const k of ['temple', 'shrine', 'curse', 'zst_t']) {
+    const g = G.Props3D.geo(0, k).g, n = g.attributes.normal, gl = g.attributes.glow.array;
+    let lo = 0, all = 0;
+    for (let i = 0; i < n.count; i++) if (n.getY(i) > 0.9) { all++; if (gl[i] < 0.1) lo++; }
+    assert.ok(all > 0 && lo / all < 0.2, k + ': fachada sin relleno ' + lo + '/' + all);
+  }
+  // Apagado: gris (sin color) y sin brillo de más.
+  for (const k of ['templeU', 'shrineU', 'curseU', 'zst_u']) {
+    const c = G.Props3D.geo(0, k).g.attributes.color.array;
+    let worst = 0;
+    for (let i = 0; i < c.length; i += 3) worst = Math.max(worst, Math.max(c[i], c[i + 1], c[i + 2]) - Math.min(c[i], c[i + 1], c[i + 2]));
+    assert.ok(worst < 0.07, k + ': gris (' + worst.toFixed(3) + ')');
+  }
+  G.Props3D.free(false);
+});
+
 test('arte: pixel art con volumen, más grande que antes (templo ≥ 50 px de arte de ancho), y las 4 piedras', () => {
   const size = f => { const b = fs.readFileSync(path.join(root, 'assets/pxl', f + '.png')); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
   assert.ok(size('temple')[0] >= 50 && size('temple')[1] >= 64, 'templo ' + size('temple'));
   for (const f of ['shrine', 'curse']) assert.ok(size(f)[1] >= 60, f + ' ' + size(f));
-  for (const f of ['zst_t', 'zst_c', 'zst_k', 'zst_u']) assert.deepEqual(size(f), [14, 22], f);
+  // (Edificios 3D, 28-11-2026) Menhires bajos y gordos: 14×14 de arte + contorno (antes 12×20, parecían palillos).
+  for (const f of ['zst_t', 'zst_c', 'zst_k', 'zst_u']) assert.deepEqual(size(f), [16, 16], f);
   const px = source('tools/pxl/encuentros.px.js');
   for (const f of ['zst_t', 'zst_c', 'zst_k', 'zst_u']) assert.match(px, new RegExp('stone\\("' + f + '"'), f + ' en su fuente pxl');
 });

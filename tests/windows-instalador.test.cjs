@@ -57,7 +57,9 @@ test('desinstalador con icono, compresión fuerte y juego cerrado antes de tocar
 });
 
 test('la partida nunca se borra: sólo se toca la carpeta del programa', () => {
-  assert.doesNotMatch(iss, /^\[UninstallDelete\]/m);
+  // Al desinstalar, sólo lo que la app pone al actualizarse sola (src/parche.rs), dentro de la carpeta del programa.
+  const fuera = iss.slice(iss.indexOf('[UninstallDelete]'), iss.indexOf('[Icons]'));
+  assert.deepEqual(fuera.match(/^Type:.*$/gm), ['Type: filesandordirs; Name: "{app}\\www"', 'Type: filesandordirs; Name: "{app}\\.actualizacion"', 'Type: filesandordirs; Name: "{app}\\.anterior"']);
   assert.doesNotMatch(iss, /\{(userappdata|commonappdata|localappdata|app\}\\\.\.)/i);
   // Al actualizar sólo se vacía el juego viejo de dentro de la carpeta del programa.
   const borrar = iss.slice(iss.indexOf('[InstallDelete]'), iss.indexOf('[Files]'));
@@ -73,7 +75,8 @@ test('actualizar con un clic: la app baja el instalador de la release oficial y 
   assert.match(rs, /pub const INSTALADOR: &str = "PokeSurvivor-Windows-Setup\.exe";/);
   assert.match(rs, /pub const REPO: &str = "Paulprade05\/pokesurvivor";/);
   // La dirección la arma la app con la etiqueta (no usa la que da el API) y comprueba el SHA-256 de GitHub.
-  assert.match(rs, /"\{\}\/\{REPO\}\/releases\/download\/\{etiqueta\}\/\{INSTALADOR\}"/);
+  assert.match(rs, /"\{\}\/\{REPO\}\/releases\/download\/\{etiqueta\}\/\{nombre\}"/);
+  assert.match(rs, /self\.url_descarga\(etiqueta, INSTALADOR\)/);
   assert.doesNotMatch(rs, /browser_download_url"\]/);
   assert.match(rs, /strip_prefix\("sha256:"\)/);
   // Silencioso, en la misma carpeta y que vuelva a abrir el juego (/RELANZAR=1 → [Run] con Check: Relanzar).

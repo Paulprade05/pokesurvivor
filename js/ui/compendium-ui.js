@@ -78,12 +78,14 @@ G.CompendiumUI = (() => {
   // ---------------- estado ----------------
   let tab = 'moves', ready = false;
   let inPause = false;                         // abierto encima de la pausa de la partida
-  const F = {                                  // filtros de cada pestaña
-    moves: { q: '', type: '', fam: '' },
-    passives: { q: '' },
-    items: { q: '' },
-    mons: { q: '', type: '', mine: false }
+  // Filtros de cada pestaña (28-11-2026: con la hoja de js/ui/filters.js; los de Pokémon, los mismos que la Pokédex).
+  const F0 = {
+    moves: () => ({ q: '', sort: 'type', types: new Set(), fam: new Set(), z: '', dmg: '', evo: '' }),
+    passives: () => ({ q: '' }),
+    items: () => ({ q: '', sort: 'list', cat: new Set() }),
+    mons: () => G.Filt.mon0()
   };
+  const F = { moves: F0.moves(), passives: F0.passives(), items: F0.items(), mons: null };
   const SEL = { moves: null, passives: null, items: null, mons: null };   // lo elegido en cada una
 
   // ---------------- datos (en vivo) ----------------
@@ -225,6 +227,7 @@ G.CompendiumUI = (() => {
   /** Abre el compendio (t: pestaña; id: lo que se enseña en ella). */
   function open(t, id) {
     init();
+    if (!F.mons) F.mons = F0.mons();
     if (inPause) closePause();
     if (t && F[t]) tab = t;
     G.UI.show('scr-compendium', true);
@@ -239,6 +242,7 @@ G.CompendiumUI = (() => {
   function openInPause() {
     if (!G.UI.isOpen('scr-pause')) return;
     init();
+    if (!F.mons) F.mons = F0.mons();
     inPause = true;
     const scr = $('scr-compendium');
     scr.classList.remove('under-bar');
@@ -261,12 +265,12 @@ G.CompendiumUI = (() => {
   /** De la ficha a otra: m:ataque, p:pasiva, i:objeto, d:Pokémon, t:tipo (Pokémon de ese tipo), f:familia. */
   function go(ref) {
     const i = ref.indexOf(':'), k = ref.slice(0, i), v = ref.slice(i + 1);
-    if (k === 'm') { tab = 'moves'; SEL.moves = v; Object.assign(F.moves, { q: '', type: '', fam: '' }); }
+    if (k === 'm') { tab = 'moves'; SEL.moves = v; F.moves = F0.moves(); }
     else if (k === 'p') { tab = 'passives'; SEL.passives = v; F.passives.q = ''; }
-    else if (k === 'i') { tab = 'items'; SEL.items = v; F.items.q = ''; }
-    else if (k === 'd') { tab = 'mons'; SEL.mons = String(entryOf(+v)); Object.assign(F.mons, { q: '', type: '', mine: false }); }
-    else if (k === 't') { tab = 'mons'; Object.assign(F.mons, { q: '', type: v === 'normal' ? '' : v, mine: false }); SEL.mons = null; }
-    else if (k === 'f') { tab = 'moves'; Object.assign(F.moves, { q: '', type: '', fam: v }); SEL.moves = null; }
+    else if (k === 'i') { tab = 'items'; SEL.items = v; F.items = F0.items(); }
+    else if (k === 'd') { tab = 'mons'; SEL.mons = String(entryOf(+v)); F.mons = F0.mons(); }
+    else if (k === 't') { tab = 'mons'; F.mons = F0.mons(); if (v !== 'normal') F.mons.types.add(v); SEL.mons = null; }
+    else if (k === 'f') { tab = 'moves'; F.moves = F0.moves(); F.moves.fam.add(v); SEL.moves = null; }
     else return;
     G.Audio.sfx('click');
     render();
@@ -289,52 +293,109 @@ G.CompendiumUI = (() => {
     renderDetail();
   }
 
-  /** Buscador y filtros de la pestaña. */
+  /*
+   * (28-11-2026) Buscador, orden y «Filtros» (la hoja de js/ui/filters.js) de cada pestaña; debajo, lo puesto con su ✕.
+   * Pasivas: sólo el buscador (son pocas).
+   */
+  const ITEM_CAT = [
+    ['dmg', 'Daño', ['atk', 'pow', 'crit', 'critD', 'stab', 'vsP', 'boss', 'low', 'buff']],
+    ['def', 'Defensa y vida', ['red', 'hp', 'regen', 'heal', 'shield', 'dodge', 'thorn', 'sup']],
+    ['spd', 'Velocidad', ['spd']],
+    ['cd', 'Recarga', ['cd', 'cdXp', 'cdSash', 'cdNow', 'cdBerry']],
+    ['loot', 'Botín y experiencia', ['xp', 'coin', 'magnet', 'steal', 'cap']],
+    ['ctl', 'Estados', ['slow', 'psn']]
+  ];
+  /** Qué mejora un objeto (claves de ITEM_CAT). */
+  const itemCats = it => {
+    const ks = new Set([it.st, it.ex, it.x, it.p].flatMap(o => Object.keys(o || {})));
+    return ITEM_CAT.filter(c => c[2].some(k => ks.has(k))).map(c => c[0]);
+  };
+  const evoDone = id => !!(G.DB.save && G.DB.save.evoMoves && G.DB.save.evoMoves[id]);
+  /** Daño y recarga de un ataque a nivel 1 (para ordenar). */
+  const lv1 = m => { if (!lv1.c[m.id]) { const s = G.Moves.instance(m.id, 1) || {}; lv1.c[m.id] = { dmg: +s.dmg || 0, cd: +s.cd || 0 }; } return lv1.c[m.id]; };
+  lv1.c = {};
+  function GROUPS(t) {
+    if (t === 'moves') {
+      const kinds = [...new Set(G.Moves.ALL.map(m => m.kind))].sort((a, b) => G.T(famName(a)).localeCompare(G.T(famName(b)), G.I18n.locale));
+      return [
+        { k: 'types', label: 'Tipo', hint: 'Cualquiera de los elegidos', kind: 'many', opts: TYPES().map(x => [x, G.U.TYPE_NAME[x], { c: typeCol(x) }]) },
+        { k: 'fam', label: 'Familia', kind: 'many', opts: kinds.map(k => [k, famName(k)]) },
+        { k: 'z', label: 'Clase', kind: 'one', def: '', opts: [['', 'Todos'], ['norm', 'Ataques'], ['z', 'Movimientos Z']] },
+        { k: 'dmg', label: 'Daño', kind: 'one', def: '', opts: [['', 'Todos'], ['yes', 'Hacen daño'], ['no', 'No hacen daño']] },
+        { k: 'evo', label: 'Evolución', kind: 'one', def: '', opts: [['', 'Todos'], ['can', 'Evolucionan'], ['done', '¡Conseguido!'], ['todo', 'Aún no']] }
+      ];
+    }
+    if (t === 'items') return [{ k: 'cat', label: 'Qué mejora', hint: 'Cualquiera de los elegidos', kind: 'many', opts: ITEM_CAT.map(c => [c[0], c[1]]) }];
+    if (t === 'mons') return G.Filt.MON_GROUPS();
+    return [];
+  }
+  const SORT = {
+    moves: [['type', 'Tipo'], ['name', 'Nombre'], ['dmg', 'Más daño'], ['cd', 'Menos recarga']],
+    items: [['list', 'Orden del juego'], ['name', 'Nombre']],
+    mons: () => G.Filt.SORTS.filter(([k]) => k !== 'new' && k !== 'used')
+  };
+  const sortsOf = t => (typeof SORT[t] === 'function' ? SORT[t]() : SORT[t] || []);
+
   function renderTools() {
     const f = F[tab], box = $('cmp-tools');
-    const ph = { moves: 'Buscar ataque', passives: 'Buscar pasiva', items: 'Buscar objeto', mons: 'Buscar por nombre o número' }[tab];
-    const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
+    const ph = { moves: 'Nombre, tipo o familia…', passives: 'Buscar pasiva', items: 'Buscar objeto', mons: 'Nombre, nº, tipo, ataque, habilidad…' }[tab];
+    const sorts = sortsOf(tab), groups = GROUPS(tab);
     let picks = '';
-    if (tab === 'moves' || tab === 'mons') {
-      picks += `<label class="cmp-pick${f.type ? ' on' : ''}" data-ico="filter" data-ico-size="16"><select data-f="type" aria-label="Tipo">`
-        + opt('', 'Tipo', f.type) + TYPES().map(t => opt(t, G.U.TYPE_NAME[t], f.type)).join('') + '</select></label>';
+    if (sorts.length) {
+      picks += `<label class="dx-pick${f.sort !== sorts[0][0] ? ' on' : ''}" title="Orden" data-ico="sort" data-ico-size="16"><select id="cmp-sort" aria-label="Orden">`
+        + sorts.map(([k, l]) => `<option value="${k}"${k === f.sort ? ' selected' : ''}>${esc(G.T(l))}</option>`).join('') + '</select></label>';
     }
-    if (tab === 'moves') {
-      const kinds = [...new Set(G.Moves.ALL.map(m => m.kind))].sort((a, b) => G.T(famName(a)).localeCompare(G.T(famName(b)), G.I18n.locale));
-      picks += `<label class="cmp-pick${f.fam ? ' on' : ''}" data-ico="sort" data-ico-size="16"><select data-f="fam" aria-label="Familia">`
-        + opt('', 'Familia', f.fam) + kinds.map(k => opt(k, famName(k), f.fam)).join('') + opt('z', 'Movimientos Z', f.fam) + '</select></label>';
+    if (groups.length) {
+      const n = G.Filt.active(groups, f).length;
+      picks += `<button type="button" class="chip dx-more${n ? ' on' : ''}" id="cmp-more">${G.UI.svg('filter', 16)}<span>${esc(G.T('Filtros'))}</span>${n ? `<b class="dx-badge">${n}</b>` : ''}</button>`;
     }
-    if (tab === 'mons') picks += `<button type="button" class="chip${f.mega ? ' on' : ''}" data-f="mega" aria-pressed="${!!f.mega}">${G.Icons.html('mring', 30)}<span>Con mega</span></button>`;
-    if (tab === 'mons') picks += `<button type="button" class="chip${f.mine ? ' on' : ''}" data-f="mine" aria-pressed="${f.mine}">${G.Icons.html('ball', 30)}<span>Tus Pokémon</span></button>`;
     // (Cuántos salen: dentro del buscador, a la derecha, para no gastar otra línea.)
     box.innerHTML = `<label class="cmp-q" data-ico="search" data-ico-size="18"><input class="field" type="search" id="cmp-q" placeholder="${esc(ph)}" `
       + `aria-label="${esc(ph)}" autocomplete="off" spellcheck="false" value="${esc(f.q)}"><span class="cmp-count" id="cmp-count" aria-hidden="true"></span></label>`
       + (picks ? `<div class="cmp-picks">${picks}</div>` : '');
     G.UI.icons(box);
     const q = $('cmp-q');
-    q.oninput = () => { f.q = q.value; renderList(); };
+    let qT = 0;
+    q.oninput = () => { clearTimeout(qT); qT = setTimeout(() => { f.q = q.value; renderList(); }, tab === 'mons' ? 120 : 0); };
     q.onkeydown = e => { if (e.key === 'Escape' && q.value) { e.stopPropagation(); q.value = ''; f.q = ''; renderList(); } };
-    box.querySelectorAll('select[data-f]').forEach(s => {
-      s.onchange = () => { f[s.dataset.f] = s.value; s.parentElement.classList.toggle('on', !!s.value); renderList(); renderDetail(); };
-    });
-    const mgc = box.querySelector('[data-f="mega"]');
-    if (mgc) mgc.onclick = () => { f.mega = !f.mega; mgc.classList.toggle('on', f.mega); mgc.setAttribute('aria-pressed', String(f.mega)); renderList(); renderDetail(); };
-    const mine = box.querySelector('[data-f="mine"]');
-    if (mine) mine.onclick = () => { f.mine = !f.mine; mine.classList.toggle('on', f.mine); mine.setAttribute('aria-pressed', String(f.mine)); renderList(); renderDetail(); };
+    const so = $('cmp-sort');
+    if (so) so.onchange = () => { f.sort = so.value; so.parentElement.classList.toggle('on', f.sort !== sorts[0][0]); renderList(); renderDetail(); };
+    const more = $('cmp-more');
+    if (more) more.onclick = () => {
+      G.Audio.sfx('select');
+      const t = tab;
+      G.Filt.sheet({ title: { moves: 'Filtros de ataques', items: 'Filtros de objetos', mons: 'Filtros de Pokémon' }[t], groups, f,
+        count: x => items(t, x).length,
+        unit: n => (t === 'mons' ? (n === 1 ? G.T('1 Pokémon') : G.I18n.f('{x} Pokémon', n)) : String(n)),
+        onDone: () => { if (tab === t) { renderTools(); renderList(); renderDetail(); } } });
+    };
+    G.Filt.chips($('cmp-act'), groups, f, () => { renderTools(); renderList(); renderDetail(); });
   }
 
-  /** Lo que sale en la lista con los filtros de ahora. */
-  function items() {
-    const f = F[tab], q = norm(f.q).trim();
-    if (tab === 'moves') {
-      return allMoves().filter(m => (!f.type || m.type === f.type) && (!f.fam || (f.fam === 'z' ? m.z : !m.z && m.kind === f.fam))
-        && (!q || norm(moveName(m)).includes(q) || norm(m.name).includes(q) || norm(G.T(famName(m.kind))).includes(q)));
+  /** Lo que sale en la lista con los filtros de ahora (t, f: otra pestaña u otros filtros, para contar en la hoja). */
+  function items(t = tab, f = F[t]) {
+    const q = norm(f.q).trim();
+    if (t === 'moves') {
+      const list = allMoves().filter(m => (!f.types.size || f.types.has(m.type)) && (!f.fam.size || (!m.z && f.fam.has(m.kind)))
+        && (!f.z || (f.z === 'z' ? m.z : !m.z))
+        && (!f.dmg || (f.dmg === 'yes') === (!!m.z || lv1(m).dmg > 0))
+        && (!f.evo || (!m.z && !!G.Moves.EVO[m.id] && (f.evo === 'can' || (f.evo === 'done') === evoDone(m.id))))
+        && (!q || norm(moveName(m)).includes(q) || norm(m.name).includes(q) || norm(G.T(famName(m.kind))).includes(q)
+          || norm(G.U.TYPE_NAME[m.type]).includes(q) || norm(G.T(G.U.TYPE_NAME[m.type] || '')).includes(q)));
+      const loc = G.I18n.locale;
+      if (f.sort === 'name') list.sort((a, b) => moveName(a).localeCompare(moveName(b), loc));
+      else if (f.sort === 'dmg') list.sort((a, b) => (b.z ? 0 : lv1(b).dmg) - (a.z ? 0 : lv1(a).dmg));
+      else if (f.sort === 'cd') list.sort((a, b) => ((a.z ? 99 : lv1(a).cd) || 99) - ((b.z ? 99 : lv1(b).cd) || 99));
+      return list;
     }
-    if (tab === 'passives') return STATS().filter(s => !q || norm(G.T(s.title)).includes(q) || norm(s.title).includes(q));
-    if (tab === 'items') return G.Items.LIST.filter(it => !q || norm(G.T(it.name)).includes(q) || norm(it.name).includes(q));
-    const n = q.replace(/^#/, '');
-    const hit = d => { const m = G.DEX_BY[d]; return !!m && (norm(G.T(m.name)).includes(q) || norm(m.name).includes(q) || (/^\d+$/.test(n) && String(d).startsWith(String(+n)))); };
-    return monList().filter(p => (!f.type || p.types.includes(f.type)) && (!f.mine || owned(p.dex)) && (!f.mega || G.Shop.megaId(p.dex)) && (!q || lineOf(p.dex).some(hit)));
+    if (t === 'passives') return STATS().filter(s => !q || norm(G.T(s.title)).includes(q) || norm(s.title).includes(q) || norm(G.T(s.desc || '')).includes(q));
+    if (t === 'items') {
+      const list = G.Items.LIST.filter(it => (!f.cat.size || itemCats(it).some(c => f.cat.has(c)))
+        && (!q || norm(G.T(it.name)).includes(q) || norm(it.name).includes(q) || norm(G.Items.lines(it.id, 0).join(' ')).includes(q)));
+      if (f.sort === 'name') list.sort((a, b) => G.T(a.name).localeCompare(G.T(b.name), G.I18n.locale));
+      return list;
+    }
+    return G.Filt.monSort(G.Filt.monFilter(monList(), f, { names: 'all' }), f.sort);
   }
   const idOf = x => String(tab === 'mons' ? x.dex : x.id);
 
@@ -359,8 +420,10 @@ G.CompendiumUI = (() => {
       return `<button ${a}><span class="ico-tile s t-gold">${G.Icons.html(x.id, 30)}</span>`
         + `<span class="cmp-rt"><b>${esc(x.name)}</b><small>${G.Items.lines(x.id, 0).map(l => `<span>${esc(l)}</span>`).join(' ')}</small></span></button>`;
     }
-    return `<button ${a} style="--c:${typeCol(x.types[0])}"><span class="cmp-num">#${String(x.dex).padStart(3, '0')}</span>`
-      + `<span class="cmp-rt"><b>${esc(x.name)}</b></span><span class="cmp-tys">${x.types.map(t => `<i style="background:${typeCol(t)}" title="${esc(G.U.TYPE_NAME[t])}"></i>`).join('')}</span>`
+    // (28-11-2026) Con su sprite (se pinta al acercarse a la vista: renderList) y, ordenando por una estadística, su número.
+    const sv = G.Filt.statOf(x, F.mons.sort);
+    return `<button ${a} style="--c:${typeCol(x.types[0])}"><span class="cmp-mini" data-spr="${x.dex}" aria-hidden="true"></span><span class="cmp-num">#${String(x.dex).padStart(3, '0')}</span>`
+      + `<span class="cmp-rt"><b>${esc(x.name)}</b>${sv ? `<small class="cmp-sv">${sv}</small>` : ''}</span><span class="cmp-tys">${x.types.map(t => `<i style="background:${typeCol(t)}" title="${esc(G.U.TYPE_NAME[t])}"></i>`).join('')}</span>`
       + (owned(x.dex) ? `<span class="cmp-own" title="Lo tienes">${G.Icons.html('ball', 30)}</span>` : '') + '</button>';
   }
 
@@ -371,11 +434,27 @@ G.CompendiumUI = (() => {
       const first = tab === 'mons' && !SEL.mons && G.DB.save && list.find(p => p.dex === G.DB.save.partner);
       SEL[tab] = first ? String(first.dex) : list.length ? idOf(list[0]) : null;
     }
+    if (sprIO) sprIO.disconnect();
     box.innerHTML = list.length ? list.map(rowHtml).join('')
       : `<div class="cmp-empty">${G.UI.svg('search', 28)}<b>Sin resultados</b></div>`;
     const c = $('cmp-count');
     if (c) c.textContent = list.length;
+    if (tab === 'mons') sprites(box);
     markSel(true);
+  }
+  /** Los sprites de la lista de Pokémon: sólo los que se acercan a la vista (son más de 500). */
+  let sprIO = null;
+  function sprites(box) {
+    const spots = box.querySelectorAll('.cmp-mini[data-spr]');
+    const paint = el => {
+      const d = +el.dataset.spr;
+      el.removeAttribute('data-spr');
+      if (G.DEX_BY[d]) el.appendChild(G.UI.spriteCanvas(d, 40, 34, { scale: 1, shadow: false }));
+    };
+    if (!('IntersectionObserver' in window)) { spots.forEach(paint); return; }
+    sprIO = sprIO || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { sprIO.unobserve(e.target); paint(e.target); } }),
+      { root: box, rootMargin: '200px' });
+    spots.forEach(el => sprIO.observe(el));
   }
 
   /** Marca lo elegido en la lista y (scroll) lo trae a la vista. */

@@ -29,6 +29,8 @@ node probar.cjs                     # prueba el .exe empaquetado como un jugador
 node probar-1-0.cjs                 # sin red, mando primero y aviso de versión (servidor falso)
 node prueba-instalador.cjs 0.10.0 A.exe   # instalador DE PRUEBA (otro AppId) para…
 node probar-actualizar.cjs A.exe B.exe 0.10.1   # …actualizar con un clic de punta a punta
+node probar-parche.cjs A.exe <exe B> 1.2.1       # …o bajando sólo lo que cambia (src/parche.rs)
+node manifiesto.cjs                 # dist/PokeSurvivor-Archivos.json (lista para sólo lo que cambia)
 node medir-perf.cjs                 # tools/perf.cjs en Rust, Edge y Chrome
 ```
 
@@ -112,8 +114,8 @@ Lo mismo que hacía la app Electron, con los mismos archivos de `%APPDATA%\PokeS
 - Los enlaces se abren en el navegador normal; sólo las ventanas de inicio de sesión de Google
   y Firebase se abren dentro (Google no deja entrar desde ventanas dentro de apps).
 - Sin service worker, sin menú contextual ni atajos del navegador (Ctrl+R, F5...).
-- **Actualizar con un clic** (1.0, bloque I; `src/actualizar.rs`): al abrir (como mucho una vez
-  cada 20 h; la hora sólo se apunta si GitHub contesta) mira la última release de
+- **Actualizar con un clic** (1.0, bloque I; `src/actualizar.rs`): al abrir (desde el 28-11-2026
+  también cada 30 min; antes, como mucho una vez cada 20 h) mira la última release de
   `Paulprade05/pokesurvivor` (WinHTTP). Si la etiqueta `win-vX.Y.Z` es más nueva que `Cargo.toml` y
   trae `PokeSurvivor-Windows-Setup.exe`, el juego pregunta fuera de partida con su propia ventana
   (se maneja con mando). «Actualizar ahora»: baja el instalador **de la dirección de la release**
@@ -126,6 +128,22 @@ Lo mismo que hacía la app Electron, con los mismos archivos de `%APPDATA%\PokeS
   ofrece abrir la descarga en el navegador. `--sin-avisos` lo apaga (y las compilaciones de depuración).
   Las apps 0.10.0 o anteriores aún avisan a la antigua (abrir la descarga); el clic llega a partir
   de la primera release con esto.
+- **Sólo lo que cambia** (28-11-2026, `src/parche.rs`; pedido del dueño: actualizarse «sin ir a GitHub y
+  volver a instalar todo desde cero»). Mira la release al abrir y **cada 30 min** (sin el límite de 20 h
+  de antes). Cada release trae además `PokeSurvivor.exe` suelto y `PokeSurvivor-Archivos.json`
+  (`manifiesto.cjs`: todos los archivos de la app con SHA-256 y tamaño, y el commit). La app baja esa lista
+  de la release (comprueba su `digest`), mira en segundo plano qué archivos suyos son distintos (los textos
+  con CRLF de las instalaciones hasta la 1.2.0 cuentan como iguales) y pregunta con el tamaño
+  (unos 7-9 MB por versión en vez de 80). Con «Actualizar ahora» baja sólo eso a `.actualizacion/` junto al
+  programa: el programa de la release y el juego de `raw.githubusercontent.com/Paulprade05/pokesurvivor/<commit>/`,
+  comprobando tamaño y SHA-256 de cada archivo. Fuera de partida (si mientras bajaba empezó una, al volver al
+  menú) sube lo pendiente a la nube, se cierra guardando, pone cada archivo en su sitio (los viejos a
+  `.anterior/`; si algo falla, todo vuelve atrás y lo dice), apunta la versión en «Aplicaciones instaladas» y se
+  vuelve a abrir (`--tras-actualizar=<pid>` espera a que la vieja se cierre). Al abrir borra `.anterior/`. Si no se
+  puede (instalada para todos en Archivos de programa, más de 800 archivos o 60 MB, otro SDK de Firebase, release
+  sin lista), el instalador entero como antes. El workflow saca el repositorio sin CRLF
+  (`core.autocrlf false`) y `manifiesto.cjs` comprueba que cada archivo de `www/` es el de git en ese commit.
+  Prueba: `node probar-parche.cjs <instalador A de prueba> <PokeSurvivor.exe B> <versión B>`.
 - **Mando primero** (1.0, bloque I): si al abrir hay un mando (XInput o un mando HID), el juego
   empieza en modo mando sin tener que pulsar nada (selección a la vista) y sin cursor; mover el
   ratón lo devuelve. En «Ir a…» está **«Salir del juego»** (sólo en la app): pregunta, guarda y cierra.
