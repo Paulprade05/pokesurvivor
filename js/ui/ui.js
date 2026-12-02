@@ -352,7 +352,7 @@ G.UI = (() => {
     // cada hoja, a su derecha (style.css, 4c); la cabecera les deja su ancho (--tb-w).
     const wal = document.querySelector('#topbar .tb-wallet');
     if (wal && window.ResizeObserver) {
-      new ResizeObserver(() => document.documentElement.style.setProperty('--tb-w', Math.ceil(wal.getBoundingClientRect().width) + 'px')).observe(wal);
+      new ResizeObserver(() => document.documentElement.style.setProperty('--tb-w', Math.ceil(wal.getBoundingClientRect().width / G.UIScale.k) + 'px')).observe(wal);
     }
     wireSounds();
     refreshSoundIcon();

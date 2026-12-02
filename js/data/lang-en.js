@@ -1128,6 +1128,8 @@ G.I18n.add({
   "Vida bajo tu Pokémon": "HP under your Pokémon",
   "Una barra pequeña bajo tu Pokémon (y bajo tus compañeros) con la vida que le queda.": "A small bar under your Pokémon (and your teammates) with the HP it has left.",
   "Tamaño del HUD": "HUD size",
+  "Tamaño de la interfaz": "Interface size",
+  "Menús, pausa, Pokédex, Mejoras y ventanas. Automático: crece con la pantalla (en 1080p, una vez y media). Normal: como en una pantalla de portátil. En el móvil no cambia.": "Menus, pause, Pokédex, Upgrades and pop-ups. Automatic: grows with the screen (one and a half times at 1080p). Normal: as on a laptop screen. No change on phones.",
   "Zoom de la cámara": "Camera zoom",
   "Lejos": "Far",
   "Cerca": "Close",

@@ -251,9 +251,9 @@ G.MenuUI = (() => {
   /** Desliza una fila de pestañas lo justo para que se vea el (sin mover nada más). */
   function keepInView(strip, el) {
     if (!el) return;
-    const r = el.getBoundingClientRect(), s = strip.getBoundingClientRect();
-    if (r.left < s.left) strip.scrollLeft -= s.left - r.left + 16;
-    else if (r.right > s.right) strip.scrollLeft += r.right - s.right + 16;
+    const r = el.getBoundingClientRect(), s = strip.getBoundingClientRect(), z = G.UIScale.k;   // (medidas de pantalla; el scroll va en las de la interfaz)
+    if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / z + 16;
+    else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / z + 16;
   }
 
   /**
@@ -829,7 +829,7 @@ G.MenuUI = (() => {
       const sc = box.querySelector('.dx-pane');
       const scroller = sc && sc.scrollHeight > sc.clientHeight ? sc : box;
       const r = host.getBoundingClientRect(), d = scroller.getBoundingClientRect();
-      if (r.bottom > d.bottom - 16) scroller.scrollTop += Math.max(0, Math.min(r.top - d.top - 12, r.bottom - d.bottom + 16));
+      if (r.bottom > d.bottom - 16) scroller.scrollTop += Math.max(0, Math.min(r.top - d.top - 12, r.bottom - d.bottom + 16)) / G.UIScale.k;
     };
     const done = msg => { extraOpen = ''; G.DB.commit(); G.Audio.sfx('buy'); G.UI.toast(msg, 2600); showDetail(dex); };
     if (extraOpen === 'nat' && G.Shop.count('mint')) {
