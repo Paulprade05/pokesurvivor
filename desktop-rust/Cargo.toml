@@ -27,6 +27,8 @@ windows = { version = "=0.62.2", features = [
   "Win32_Security",
   "Win32_Security_Cryptography",
   "Win32_System_Com",
+  # Actualizar sólo lo que cambia (src/parche.rs): la versión nueva en «Aplicaciones instaladas».
+  "Win32_System_Registry",
   "Win32_System_Threading",
   # ¿Hay un mando conectado al abrir? (XInput y los HID de juego: modo mando desde el principio)
   "Win32_UI_Input",

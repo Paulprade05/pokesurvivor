@@ -81,6 +81,13 @@ Type: filesandordirs; Name: "{app}\www"
 [Files]
 Source: "{#Origen}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[UninstallDelete]
+; La app se actualiza sola bajando sólo lo que cambia (src/parche.rs): los archivos nuevos que trae no los
+; conoce el desinstalador. Sólo el juego de dentro de la carpeta del programa (la partida está fuera).
+Type: filesandordirs; Name: "{app}\www"
+Type: filesandordirs; Name: "{app}\.actualizacion"
+Type: filesandordirs; Name: "{app}\.anterior"
+
 [Icons]
 Name: "{autoprograms}\PokéSurvivor"; Filename: "{app}\PokeSurvivor.exe"; Tasks: menuinicio
 Name: "{autodesktop}\PokéSurvivor"; Filename: "{app}\PokeSurvivor.exe"; Tasks: escritorio

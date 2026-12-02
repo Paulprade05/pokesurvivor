@@ -3309,6 +3309,8 @@ G.I18n.add({
   "Seguir jugando": "Keep playing",
   "Hay una versión nueva de PokéSurvivor para PC: la {x} (tienes la {x}). Se descarga ({x} MB), se instala sola y el juego vuelve a abrirse. Tu partida se queda.":
     "A new PokéSurvivor PC version is out: {x} (you have {x}). It downloads ({x} MB), installs by itself and the game opens again. Your save stays.",
+  "Hay una versión nueva de PokéSurvivor para PC: la {x} (tienes la {x}). Sólo se descarga lo que ha cambiado ({x} MB) y el juego se reinicia en unos segundos. Tu partida se queda.":
+    "A new PokéSurvivor PC version is out: {x} (you have {x}). Only what changed is downloaded ({x} MB) and the game restarts in a few seconds. Your save stays.",
   "Hay una versión nueva de PokéSurvivor para PC ({x}). Descárgala de la página del juego e instálala encima: tu partida se queda.":
     "A new PokéSurvivor PC version is out ({x}). Download it from the game page and install it over this one: your save stays.",
   "No se pudo actualizar ({x}). Puedes bajar el instalador de la página del juego.": "The update failed ({x}). You can get the installer from the game page.",

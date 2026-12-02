@@ -130,13 +130,16 @@ test('pantallaCompleta(), F11 y Alt+Intro no hacen nada; la copia en disco pasa 
   assert.deepEqual(foto.datos, { a: '1' });
 });
 
-test('el workflow compila la app de Rust y sube sólo el instalador y su .zip', () => {
+test('el workflow compila la app de Rust y sube el instalador, su .zip, el programa suelto y la lista de archivos', () => {
   const y = source('.github/workflows/windows-release.yml');
   assert.match(y, /cargo test --locked/);
   assert.match(y, /desktop-rust\/Cargo\.toml/);
   assert.match(y, /node empaquetar\.cjs "\$ZIP_RUST"/);
   assert.match(y, /ZIP_RUST: PokeSurvivor-Windows-Rust\.zip/);
-  assert.match(y, /ARCHIVOS=\("desktop-rust\/dist\/PokeSurvivor-Windows-Setup\.exe" "desktop-rust\/dist\/\$ZIP_RUST"\)/);
+  assert.match(y, /ARCHIVOS=\("desktop-rust\/dist\/PokeSurvivor-Windows-Setup\.exe" "desktop-rust\/dist\/\$ZIP_RUST"\s+"desktop-rust\/dist\/PokeSurvivor\/PokeSurvivor\.exe" "desktop-rust\/dist\/PokeSurvivor-Archivos\.json"\)/);
+  // Los archivos del juego, idénticos a los de git (la app los baja de ahí): sin CRLF y comprobado.
+  assert.ok(y.indexOf('git config --global core.autocrlf false') < y.indexOf('actions/checkout@v4'));
+  assert.match(y, /run: node manifiesto\.cjs/);
   assert.doesNotMatch(y, /npm ci|ZIP_ELECTRON|app\.asar|desktop\//);
   assert.match(source('desktop-rust/empaquetar.cjs'), /PokeSurvivor-Windows-Rust\.zip/);
 });
@@ -206,6 +209,40 @@ test('versión nueva: se pregunta fuera de partida y «Actualizar ahora» lo pid
   // El juego se conecta desde updater.js, y la plantilla está traducida.
   assert.match(source('js/core/updater.js'), /window\.pokeEscritorio\.conectar\(\{\s+libre: \(\) => !!\(G\.UI && G\.DB\) && safe\(true\),/);
   assert.ok(source('js/data/lang-en.js').includes('"Hay una versión nueva de PokéSurvivor para PC: la {x} (tienes la {x}). Se descarga ({x} MB), se instala sola y el juego vuelve a abrirse. Tu partida se queda."'));
+});
+
+test('sólo lo que cambia: lo dice al preguntar y, ya bajado, no cierra el juego en plena partida', async () => {
+  const { ctx, enviados } = puente();
+  let pregunta = null, tick = null, libre = false;
+  ctx.setInterval = f => { tick = f; return 1; };
+  ctx.clearInterval = () => { tick = null; };
+  ctx.setTimeout = (f, ms) => { if (ms < 1000) f(); return 1; };
+  ctx.document = { querySelector: () => null, body: { appendChild() {} }, createElement: () => ({ setAttribute() {}, remove() {}, style: {}, firstChild: {}, querySelector: () => ({ style: {} }) }) };
+  ctx.pokeEscritorio.conectar({ libre: () => libre, preguntar: (t, o) => { pregunta = { t, o }; return Promise.resolve(true); }, T: s => s, subir: () => Promise.resolve() });
+  ctx.__psNueva({ version: '1.3.0', actual: '1.2.0', clic: true, parcial: true, mb: 7.4 });
+  libre = true;
+  tick();
+  assert.match(pregunta.t, /la 1\.3\.0 \(tienes la 1\.2\.0\)\. Sólo se descarga lo que ha cambiado \(7\.4 MB\) y el juego se reinicia en unos segundos/);
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(enviados, [{ t: 'actualizar' }]);
+  // Mientras bajaba ha empezado una partida: se espera a que vuelva al menú.
+  libre = false;
+  ctx.__psInstalar('1.3.0');
+  tick();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(enviados, [{ t: 'actualizar' }], 'en partida no se cierra');
+  libre = true;
+  tick();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(enviados, [{ t: 'actualizar' }, { t: 'instalar' }]);
+  assert.ok(source('js/data/lang-en.js').includes('"Hay una versión nueva de PokéSurvivor para PC: la {x} (tienes la {x}). Sólo se descarga lo que ha cambiado ({x} MB) y el juego se reinicia en unos segundos. Tu partida se queda."'));
+  // La app: cada 30 min (sin el límite de 20 h), el plan de lo que cambia y, al cerrar, a su sitio y otra vez abierta.
+  const main = source('desktop-rust/src/main.rs');
+  assert.match(main, /const CADA: Duration = Duration::from_secs\(30 \* 60\);/);
+  assert.doesNotMatch(main, /20 \* 3600/);
+  assert.match(main, /parche::preparar\(&fuente, &n, d\)/);
+  assert.match(main, /parche::aplicar\(&instalar\.dir, &p\)/);
+  assert.match(main, /--tras-actualizar=\{\}", std::process::id\(\)/);
 });
 
 test('sin conexión: la app lleva el SDK de Firebase que usa el juego y sube lo pendiente al volver la red', () => {

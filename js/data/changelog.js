@@ -34,6 +34,12 @@ G.CHANGELOG = [
      "Temples and shrines have a new 3D design (computer, High quality or above): they now look like their drawings, with clean light stone that no longer gets muddied by the map colour, a lit front, curved pagoda roofs on the temple, the challenge lantern with its hat and lit windows, and the cursed stele with its glowing eye. Once used they look grey and unlit."],
     ["Las piedras con runa que marcan la zona de templos y santuarios ahora son menhires bajos y gordos con la runa delante (antes, altos y finos, parecían palillos), en 3D y en el móvil.",
      "The rune stones marking the zone of temples and shrines are now short, stout menhirs with the rune on the front (before, tall and thin, they looked like sticks), in 3D and on mobile."]] },
+  { d: '2026-11-28', title: ["App de Windows: se actualiza sola", "Windows app: updates itself"], new: [
+    ["La app de Windows mira si hay versión nueva al abrirse y cada media hora (antes, como mucho una vez al día). Si dices que sí, baja sólo lo que ha cambiado (unos pocos MB, no el instalador entero), comprueba cada archivo y se reinicia ya actualizada en unos segundos. Tu partida y tus ajustes se quedan. Si alguna vez no se puede así, usa el instalador como antes.",
+     "The Windows app checks for a new version when it opens and every half hour (it used to be once a day at most). If you say yes, it downloads only what changed (a few MB, not the whole installer), checks every file and restarts already updated in a few seconds. Your save and settings stay. If that ever isn't possible, it uses the installer as before."]],
+  fix: [
+    ["App de Windows: si empezabas una partida mientras se bajaba la actualización, ya no se cierra en plena partida; espera a que vuelvas al menú.",
+     "Windows app: if you start a run while the update is downloading, it no longer closes mid-run; it waits until you're back at the menu."]] },
   { d: '2026-11-28', title: ["Rareza de los ataques más a la vista", "Move rarity easier to see"], chg: [
     ["Cartas de subir de nivel un ataque: la carta sale teñida del color de su rareza y con un marco grueso, y arriba una chapa con rombos y el nombre (1 rombo raro, 2 épico, 3 legendario; la común lo dice en gris). Los rombos ayudan si no distingues bien los colores.",
      "Move level-up cards: the card is tinted in its rarity colour with a thick frame, and a badge at the top shows diamonds and the name (1 diamond rare, 2 epic, 3 legendary; common says so in grey). The diamonds help if you can't tell the colours apart."],
