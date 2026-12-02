@@ -6,6 +6,13 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-02', title: ["Arreglos: parpadeo, reto y aldea", "Fixes: flicker, challenge and village"], fix: [
+    ["Calidad Alta y Ultra: Arceus, el Pokémon perdido que escoltas (y su marca de llegada) y el portal de la grieta ya no parpadean ni salen encogidos o fuera de su sitio.",
+     "High and Ultra quality: Arceus, the lost Pokémon you escort (and its goal mark) and the rift portal no longer flicker or show up shrunk or out of place."],
+    ["Santuario de reto: el premio cuenta si estuviste dentro del círculo la mayor parte del reto (antes, sólo el último instante) y el objeto es uno que no llevas (antes podía tocarte uno que ya tenías y te quedabas sin nada).",
+     "Challenge shrine: the reward counts if you were inside the circle for most of the challenge (before, only the last instant) and the item is one you don't hold (before you could get one you already had and end up with nothing)."],
+    ["Ordenador: al volver de una partida, la aldea ya no se rehace entera y la salida por el portal va sin tirones.",
+     "Computer: when coming back from a run, the village is no longer rebuilt from scratch and the exit through the portal is smooth."]] },
   { d: '2026-12-02', title: ["Filtros por cualquier cosa", "Filter by anything"], new: [
     ["Filtros para buscar lo que quieras: en la Pokédex, el Compendio y al elegir Pokémon en Mejoras, el botón «Filtros» abre una hoja con tipos (con dos, los que tienen los dos), región, rareza, tengo / me faltan, favoritos, shiny, legendario o singular, con mega, inicial, fases de evolución, si ataca con físico o especial y total de estadísticas. Se combinan entre sí.",
      "Filters to find whatever you want: in the Pokédex, the Compendium and when choosing a Pokémon in Upgrades, the «Filters» button opens a sheet with types (with two, those that have both), region, rarity, owned / missing, favourites, shiny, legendary or mythical, has a mega, starter, evolution stages, physical or special attacker and base stat total. They all combine."],
