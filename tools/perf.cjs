@@ -256,6 +256,12 @@ const HELPERS = () => {
   window.__scene = async (k) => {
     const P = G.Game.player;
     if (k === 'tranquila') { await sleep(2500); return; }
+    // (Edificios 3D, 28-11-2026) Los tres encuentros con zona a la vista a la vez (el peor caso: 3 modelos y 36 piedras).
+    if (k === 'templos') {
+      const E = G.Encounters;
+      E.debugPlace('temple', -470); E.debugPlace('challenge', 0); E.debugPlace('curse', 470);
+      P.y += 110; await sleep(2500); return;
+    }
     if (k === 'jefe') {
       const B = G.Enemies.BOSSES, b = B[Math.min(4, B.length - 1)];
       G.Game.debugTime(b.at + 1); G.Spawner.debugBossesFrom(b.at + 2);

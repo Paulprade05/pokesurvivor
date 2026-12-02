@@ -29,6 +29,11 @@ G.CHANGELOG = [
      "Upgrades: you choose the Pokémon in a window with all of yours, a search box, sorting (most upgraded first) and filters, instead of a dropdown."],
     ["En el móvil, los filtros ya no tapan media lista: van en su propia hoja.",
      "On mobile, filters no longer cover half the list: they have their own sheet."]] },
+  { d: '2026-11-28', title: ["Templos y santuarios más bonitos", "Nicer temples and shrines"], chg: [
+    ["Templos y santuarios con un diseño nuevo en 3D (ordenador, calidad Alta o más): ahora son como sus dibujos, con piedra clara y limpia que ya no se ensucia con el color del mapa, la fachada iluminada, tejados de pagoda curvos en el templo, el farol del reto con su sombrero y sus ventanas encendidas y la estela maldita con su ojo que brilla. Ya usados se ven grises y sin luz.",
+     "Temples and shrines have a new 3D design (computer, High quality or above): they now look like their drawings, with clean light stone that no longer gets muddied by the map colour, a lit front, curved pagoda roofs on the temple, the challenge lantern with its hat and lit windows, and the cursed stele with its glowing eye. Once used they look grey and unlit."],
+    ["Las piedras con runa que marcan la zona de templos y santuarios ahora son menhires bajos y gordos con la runa delante (antes, altos y finos, parecían palillos), en 3D y en el móvil.",
+     "The rune stones marking the zone of temples and shrines are now short, stout menhirs with the rune on the front (before, tall and thin, they looked like sticks), in 3D and on mobile."]] },
   { d: '2026-11-28', title: ["Rareza de los ataques más a la vista", "Move rarity easier to see"], chg: [
     ["Cartas de subir de nivel un ataque: la carta sale teñida del color de su rareza y con un marco grueso, y arriba una chapa con rombos y el nombre (1 rombo raro, 2 épico, 3 legendario; la común lo dice en gris). Los rombos ayudan si no distingues bien los colores.",
      "Move level-up cards: the card is tinted in its rarity colour with a thick frame, and a badge at the top shows diamonds and the name (1 diamond rare, 2 epic, 3 legendary; common says so in grey). The diamonds help if you can't tell the colours apart."],
