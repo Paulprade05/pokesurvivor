@@ -9,6 +9,7 @@
  *   horda      minuto 14 con 4 ataques evolucionados y fusionados (muchos proyectiles) y oleadas seguidas
  *   grieta     entrar en una grieta: el viaje y la llegada (aquí se miran los tirones)
  *   arena      la arena de los legendarios, ya dentro
+ *   vuelta     salir de la partida y volver a la aldea (1.5, bloque A: el tirón al rehacerla)
  *
  * Medidas por escenario: FPS (sin tope de 60 en Chrome: lo que da de sí), ms de CPU por fotograma (media, p95, p99),
  * tirones (huecos de más de 50 ms entre fotogramas), memoria y basura (Chrome: lo que crece el montón por segundo y las
@@ -336,6 +337,9 @@ const HELPERS = () => {
       const r = G.Rift.rift; if (r) { P.x = r.x; P.y = r.y - 10; G.Camera.x = P.x; G.Camera.y = P.y; }
       return;    // se mide desde aquí: el viaje y la llegada
     }
+    // (1.5, bloque A) La vuelta a la aldea: se sale de la partida y, ya midiendo, se vuelve al menú (la aldea se rehace
+    // si se soltó al jugar: el tirón). Mirar peor ms CPU y peor hueco.
+    if (k === 'vuelta') { await sleep(1500); G.Game.quit(); await sleep(600); setTimeout(() => G.Flow.goMenu(), 400); return; }
     if (k === 'arena') { if (!G.Rift.inArena) { G.Rift.debugArena('fire', 2); } for (let i = 0; i < 40 && !G.Rift.inArena; i++) await sleep(250); await sleep(3000); return; }
   };
 };

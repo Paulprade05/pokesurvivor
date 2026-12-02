@@ -97,6 +97,7 @@ G.Game = (() => {
     D3.free();
     Bloom.free();
     G.Ultra3D.free();
+    if (G.Village && G.Village.release) G.Village.release();    // (1.5, bloque A: la aldea, si se quedó montada en PC)
     // (iPhone: ataques invisibles, 02-11-2026) También los sprites guardados de ataques y avisos.
     G.VFX.purge();
     G.Pickups.purge();

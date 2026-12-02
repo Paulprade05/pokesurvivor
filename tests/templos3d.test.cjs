@@ -226,3 +226,34 @@ test('arte: pixel art con volumen, más grande que antes (templo ≥ 50 px de ar
   const px = source('tools/pxl/encuentros.px.js');
   for (const f of ['zst_t', 'zst_c', 'zst_k', 'zst_u']) assert.match(px, new RegExp('stone\\("' + f + '"'), f + ' en su fuente pxl');
 });
+
+// (1.5, bloque A) Premio del reto: contaba sólo dónde estabas en el último instante (y las élites salen en el borde) y el objeto
+// era uno cualquiera: si ya lo llevabas, «Ya llevas…» y nada. Ahora cuenta si estuviste dentro la mayor parte y es uno que no llevas.
+function runChallenge(where) {
+  const w = load();
+  const { E, G } = w, given = [];
+  const pl = G.Game.player = player({ items: [{ id: 'a', r: 3 }, { id: 'b', r: 1 }] });
+  G.Game.everyone = () => [pl];
+  G.Game.giveItem = k => given.push(k);
+  G.Items = { LIST: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], key: (id, r) => id + ':' + r };
+  const e = E.debugPlace('challenge', 0);
+  E.press(e);
+  assert.ok(E.challenge, 'empieza');
+  for (let t = 0; E.challenge; t += 0.1) { pl.x = e.x + (where(t) ? 0 : E.CHALLENGE_R + 100); E.update(0.1, pl); }
+  return { given, said: w.said };
+}
+test('reto: dentro la mayor parte y fuera al final, premio; el objeto, uno que no llevas', () => {
+  const { given } = runChallenge(t => t < 27);
+  assert.equal(given.length, 1);
+  assert.match(given[0], /^c:[23]$/, 'ni «a» ni «b», que ya llevas');
+});
+test('reto: fuera casi todo el rato (sin pasar de 6 s seguidos) y dentro al final, sin premio', () => {
+  const { given, said } = runChallenge(t => t % 6 >= 5 || t > 29);
+  assert.equal(given.length, 0);
+  assert.ok(said.includes('Reto superado, pero estabas fuera del círculo'));
+});
+test('reto: si los llevas todos, uno con menos rareza (sube); en grupo, el invitado cuenta lo suyo', () => {
+  const src = source('js/systems/encounters.js');
+  assert.match(src, /up = ids\.filter\(id => pl\.items\.some\(i => i\.id === id && i\.r < r\)\)/);
+  assert.match(src, /case 'ce': \{ const e = byId\(ev\[2\]\); if \(e\) \{ const share = ch && ch\.e === e/);
+});

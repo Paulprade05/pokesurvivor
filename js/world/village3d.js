@@ -39,6 +39,7 @@ G.Village3D = (() => {
   let T = null, renderer = null, glcv = null, scene = null, cam3 = null, amb = null, sun = null, hemi = null;
   let built = false, lost = false, failed = '', dry = false;   // dry: sin pintar texturas (collect, en los tests)
   let Wl = 0, Hl = 0;
+  const SLACK = 32;                   // px de margen del lienzo (render: sin setSize en cada fotograma del zoom)
   const P = new Float64Array(16);
   let anim = [];                         // cosas que se mueven: { fn(t, dt) }
   let disposables = [];                  // geometrías, materiales y texturas para free()
@@ -2340,7 +2341,10 @@ G.Village3D = (() => {
     KL = Math.max(0.5, Math.round(k * 32) / 32);
     uni.px.value = KL;
     const wl = Math.ceil(view.w * KL) + 4, hl = Math.ceil(view.h * KL) + 4;
-    if (wl !== Wl || hl !== Hl) { Wl = wl; Hl = hl; renderer.setSize(Wl, Hl, false); }
+    // (1.5, bloque A: tirón al volver) Con margen: en el zoom de la entrada y de la salida por el portal el tamaño cambiaba
+    //  unos px en cada fotograma (KL va a saltos de 1/32) y setSize rehacía el lienzo cada vez (medido: 3,7 s de CPU en los
+    //  6 s de la vuelta). Ahora crece con SLACK de sobra y sólo encoge si sobra mucho; lo de más queda fuera de la pantalla.
+    if (wl > Wl || hl > Hl || wl + 3 * SLACK < Wl || hl + 3 * SLACK < Hl) { Wl = wl + SLACK; Hl = hl + SLACK; renderer.setSize(Wl, Hl, false); }
     const hw = view.w / 2, hh = view.h / 2, a = view.K / hh, b = a;
     const cxs = Math.round(view.cx * KL) / KL, czs = Math.round(view.cy * KL) / KL;
     const Cx = Math.round(Wl / 2), Cy = Math.round(Hl / 2);
