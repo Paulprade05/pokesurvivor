@@ -130,7 +130,7 @@
 }
 </script>
 
-<link rel="stylesheet" href="css/style.css?v=db67b30bd8">
+<link rel="stylesheet" href="css/style.css?v=0de08dff08">
 <script src="js/core/locales.js?v=0c3fd21e64"></script>
 <script src="js/noframe.js"></script>
 </head>
@@ -703,6 +703,7 @@
     <div class="cmp-main">
       <div class="cmp-list" data-nav>
         <div class="cmp-tools" id="cmp-tools" data-nav-row data-nav-auto></div>
+        <div class="flt-act hidden" id="cmp-act" data-nav-row data-nav-auto></div>
         <div class="cmp-rows" id="cmp-rows" role="listbox" aria-label="Compendio" data-nav-row data-nav-cols="1" data-pad-ok="Ver ficha"></div>
       </div>
       <!-- (Con la ficha tapando la lista, en el móvil, la zona del mando es la ficha.) -->
@@ -772,9 +773,10 @@
      en su ficha. Ordenador y tableta: la lista a la izquierda y la ficha a la derecha.
      Móvil (tumbado y de pie): la lista llena la hoja y, al tocar un Pokémon, su ficha
      la ocupa entera (#scr-dex.detail-open); «Volver» la cierra. Arriba de la lista, una
-     sola fila: buscador, región (en el móvil; en el ordenador, pestañas), tipo, orden
-     y «Filtros» (tengo / me faltan, shiny, favoritos y rarezas, en un panel que se
-     abre debajo). Lo de dentro lo pinta menu.js (openDex, dexCell, showDetail). -->
+     sola fila: buscador (nombre, número, tipo, región, ataque, habilidad...; con cuántos
+     salen), orden y «Filtros» (28-11-2026: la hoja #scr-filt de js/ui/filters.js); debajo,
+     lo puesto con su ✕. Se abre siempre en «Todas» (y recuerda el resto de filtros).
+     Lo de dentro lo pinta menu.js (openDex, dexCell, showDetail). -->
 <section id="scr-dex" class="scr dim fs-scr under-bar hidden">
   <div class="box fs sheet-box t-cat dex-box">
     <header class="sheet-head">
@@ -787,14 +789,13 @@
       <div class="dex-list" id="dex-list" data-nav>
         <div class="dx-tools" id="dex-tools" data-nav-row>
           <label class="dx-q" data-ico="search" data-ico-size="18">
-            <input id="dex-q" class="field" type="search" placeholder="Buscar por nombre o número" aria-label="Buscar por nombre o número" autocomplete="off" spellcheck="false">
+            <input id="dex-q" class="field" type="search" placeholder="Nombre, nº, tipo, ataque, habilidad…" aria-label="Buscar" autocomplete="off" spellcheck="false">
+            <span class="cmp-count" id="dex-count" aria-hidden="true"></span>
           </label>
-          <label class="dx-pick dx-pick-gen no-ico" title="Región"><select id="dex-gen" aria-label="Región"></select></label>
-          <label class="dx-pick no-ico" title="Tipo"><select id="dex-type" aria-label="Tipo"></select></label>
           <label class="dx-pick" title="Orden" data-ico="sort" data-ico-size="16"><select id="dex-sort" aria-label="Orden"></select></label>
-          <button class="chip dx-more" id="dex-more" type="button" aria-expanded="false" aria-controls="dex-panel"></button>
+          <button class="chip dx-more" id="dex-more" type="button"></button>
         </div>
-        <div class="dx-panel hidden" id="dex-panel"></div>
+        <div class="flt-act hidden" id="dex-act" data-nav-row data-nav-auto></div>
         <div class="dx-grid" id="dex-grid" data-nav-row data-pad-ok="Ver ficha"></div>
       </div>
       <aside class="dex-detail" id="dex-detail" data-nav data-nav-skip></aside>
@@ -1103,7 +1104,51 @@
   </div>
 </section>
 
+<!-- ====== Elegir uno de tus Pokémon (28-11-2026, js/ui/filters.js, G.Filt.pickMon): Mejoras. Buscador, orden,
+     «Filtros» y la rejilla; tocar uno lo elige y cierra. ====== -->
+<section id="scr-mpick" class="scr dim modal fs-scr hidden" role="dialog" aria-modal="true" aria-labelledby="mpk-title">
+  <div class="box fs sheet-box t-cat mpk-box">
+    <header class="sheet-head">
+      <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
+      <h2 id="mpk-title">Elige Pokémon</h2>
+    </header>
+    <div class="mpk-main" data-nav>
+      <div class="dx-tools" data-nav-row>
+        <label class="dx-q" data-ico="search" data-ico-size="18">
+          <input id="mpk-q" class="field" type="search" placeholder="Nombre, tipo, ataque, habilidad…" aria-label="Buscar" autocomplete="off" spellcheck="false">
+          <span class="cmp-count" id="mpk-count" aria-hidden="true"></span>
+        </label>
+        <label class="dx-pick" title="Orden" data-ico="sort" data-ico-size="16"><select id="mpk-sort" aria-label="Orden"></select></label>
+        <button class="chip dx-more" id="mpk-more" type="button"></button>
+      </div>
+      <div class="flt-act hidden" id="mpk-act" data-nav-row data-nav-auto></div>
+      <div class="dx-grid mpk-grid" id="mpk-grid" data-nav-row></div>
+    </div>
+    <footer class="fs-bar" data-auto aria-hidden="true"></footer>
+  </div>
+</section>
+
+<!-- ====== Filtros (28-11-2026, js/ui/filters.js, G.Filt.sheet): encima de la Pokédex, el Compendio o «Elige Pokémon».
+     Un grupo por fila; se marca al tocar y se aplica al cerrar («Ver N», Volver, Esc o B). Va la última: con el mismo
+     z-index, por encima de las otras ventanas. ====== -->
+<section id="scr-filt" class="scr dim modal fs-scr hidden" role="dialog" aria-modal="true" aria-labelledby="flt-title">
+  <div class="box fs sheet-box t-list flt-box">
+    <header class="sheet-head">
+      <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
+      <h2 id="flt-title">Filtros</h2>
+    </header>
+    <div class="flt-main" data-nav>
+      <div class="flt-body" id="flt-body"></div>
+      <div class="flt-foot" data-nav-row>
+        <button class="btn ghost" type="button" id="flt-clear">Limpiar</button>
+        <button class="btn gold ic" type="button" id="flt-ok" data-sfx="confirm">Listo</button>
+      </div>
+    </div>
+    <footer class="fs-bar" data-auto aria-hidden="true"></footer>
+  </div>
+</section>
+
 <!-- datos generados -->
-<script defer src="js/app.min.js?v=2656ba2643"></script>
+<script defer src="js/app.min.js?v=3296291552"></script>
 </body>
 </html>
