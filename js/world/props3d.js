@@ -314,6 +314,8 @@ G.Props3D = (() => {
     temple: k => temple(k, false), templeU: k => temple(k, true),
     shrine: k => shrine(k, false), shrineU: k => shrine(k, true),
     curse: k => curse(k, false), curseU: k => curse(k, true),
+    // (1.5, bloque D) Decoración de los Pokémon de encuentro: nido de Chansey, carro de Kecleon y terminal de Porygon.
+    nest: () => nest(), cart: () => cart(), terminal: () => terminal(),
     zst_t: k => zstone('#ffc23a'), zst_c: k => zstone('#ff5a3a'), zst_k: k => zstone('#b56cff'), zst_u: k => zstone(null),
     wall0: k => wallPile(k, 0), wall1: k => wallPile(k, 1), wall2: k => wallPile(k, 2), wall3: k => wallPile(k, 3),
     wallI0: k => wallInner(k, 0), wallI1: k => wallInner(k, 1),
@@ -491,6 +493,88 @@ G.Props3D = (() => {
       part(BX(5, 5, 2), { y: 9.5, z: 7.6, rz: Math.PI / 4 }, 'white', rc, { glow: col ? 1.2 : 0, ao: false }),
       part(flat(new T.DodecahedronGeometry(3.4, 0)), { x: 10, y: 1.4, z: 4, sy: 0.6 }, 'white', P.a, { ...FILL })];
   }
+  /*
+   * (1.5, bloque D, 02-12-2026) Decoración de los Pokémon de encuentro (systems/encounters.js decorOf), fiel a su pixel art
+   * (tools/pxl/marcas.px.js): mismos colores, caras planas y luz de relleno, como los templos. Sólo dibujo.
+   */
+  const WOOD = { b: '#4a2a14', B: '#7a4a22', C: '#a8743a', D: '#d6a45a' };
+  /** Nido de ramas con tres huevos (Chansey). */
+  function nest() {
+    const out = [], st = (geo, at, c, o) => out.push(part(flat(geo), at, 'white', c, { ...FILL, ...o }));
+    st(CY(19, 15, 7, seg(10, 7)), { y: 3.5 }, WOOD.B);
+    out.push(part(new T.TorusGeometry(17, 4.6, seg(5, 4), seg(12, 8)), { y: 7, rx: Math.PI / 2 }, 'white', WOOD.C, { ...FILL }));
+    st(CY(13, 13, 1, seg(10, 7)), { y: 7.2 }, WOOD.b);
+    [[-6, 9, 2, 0, false], [6, 8.6, -1, 0.5, true], [0, 10.4, -6, 1, false]].forEach(([x, y, z, ry, spot]) => {
+      out.push(part(SP(4.6, seg(10, 7), seg(8, 5)), { x, y, z, sy: 1.32, ry }, 'white', '#fff6ec', { fill: 0.5, ao: false }));
+      if (spot) out.push(part(SP(1.4, 6, 4), { x: x + 1.5, y: y + 1, z: z + 4.4 }, 'white', '#ff9ab8', { ao: false }));
+    });
+    for (const [x, z, rz, ry] of [[-18, 4, 0.9, 0.2], [17, -2, -0.8, -0.4], [4, 15, 0.5, 1.4]])
+      out.push(part(flat(CY(0.9, 1.2, 12, 4)), { x, y: 7, z, rz, ry }, 'white', WOOD.D, { ao: false }));
+    return out;
+  }
+  /** Carro de Kecleon: caja de tablas sobre cuatro ruedas, toldo de rayas en cuatro postes, cajas de fruta, un saco y la vara. */
+  function cart() {
+    const out = [], st = (geo, at, c, o) => out.push(part(flat(geo), at, 'white', c, { ...FILL, ...o }));
+    // Caja del carro: frente de tablas con juntas oscuras, borde de arriba claro y el letrero de la moneda.
+    st(BX(74, 18, 36), { y: 27 }, WOOD.B);
+    st(BX(76, 3, 38), { y: 37.5 }, WOOD.D);
+    for (const y of [22, 29]) st(BX(74.4, 1.2, 36.4), { y }, WOOD.b);
+    for (const x of [-22, 0, 22]) st(BX(1.6, 18, 36.4), { x, y: 27 }, WOOD.b);
+    st(BX(14, 10, 1.4), { x: -9, y: 28, z: 18.4 }, WOOD.D);
+    out.push(part(CY(3, 3, 1, 8), { x: -9, y: 28, z: 19.3, rx: Math.PI / 2 }, 'white', '#ffc85a', { glow: 0.5, ao: false }));
+    // Ruedas: aro de hierro, madera, radios y el cubo.
+    for (const x of [-26, 26]) for (const z of [-19, 19]) {
+      out.push(part(flat(CY(13, 13, 3.4, seg(12, 8))), { x, y: 13, z, rx: Math.PI / 2 }, 'white', '#3e3846', { fill: 0.15, ao: false }));
+      out.push(part(flat(CY(10.6, 10.6, 3.8, seg(12, 8))), { x, y: 13, z, rx: Math.PI / 2 }, 'white', WOOD.b, { ao: false }));
+      for (const r of [0, 1.05, 2.1]) out.push(part(BX(1.8, 20, 4), { x, y: 13, z, rz: r }, 'white', WOOD.C, { ...FILL }));
+      out.push(part(flat(CY(2.8, 2.8, 4.6, 6)), { x, y: 13, z, rx: Math.PI / 2 }, 'white', WOOD.D, { ao: false }));
+    }
+    // La vara, a la derecha.
+    st(BX(20, 3, 4), { x: 46, y: 22, z: 8 }, WOOD.C);
+    // Cajas de fruta encima y el saco.
+    [[-22, 15, 14, '#e88a2a'], [-3, 18, 16, '#e0483c'], [16, 14, 12, '#ffc85a']].forEach(([x, w, h, fr], i) => {
+      st(BX(w, h, 16), { x, y: 39 + h / 2, z: i === 1 ? -4 : 2 }, WOOD.C);
+      st(BX(w + 0.4, 1.4, 16.4), { x, y: 39 + h * 0.55, z: i === 1 ? -4 : 2 }, WOOD.B);
+      for (let j = 0; j < 3; j++) out.push(part(SP(3.2, seg(8, 6), seg(6, 4)), { x: x - w / 3 + j * w / 3, y: 39 + h + 2, z: (i === 1 ? -4 : 2) + (j % 2 ? 2 : -2) }, 'white', fr, { fill: 0.25, ao: false }));
+      out.push(part(SP(2.2, 6, 4), { x: x + w / 4, y: 39 + h + 4, z: i === 1 ? -4 : 2, sy: 0.5 }, 'white', '#3a9a42', { ao: false }));
+    });
+    out.push(part(SP(8, seg(10, 7), seg(8, 5)), { x: 31, y: 46, z: 4, sy: 1.15 }, 'white', '#b89c6c', { fill: 0.25, ao: false }));
+    out.push(part(flat(CY(2.4, 4, 4, 6)), { x: 31, y: 55, z: 4 }, 'white', '#8a7250', { ao: false }));
+    // Postes y toldo de rayas rojas y blancas (cae hacia delante) con su faldón de picos.
+    for (const x of [-34, 34]) for (const z of [-15, 15]) st(BX(3, 44, 3), { x, y: 58, z }, WOOD.C);
+    const N = 8, W = 84 / N;
+    for (let i = 0; i < N; i++) {
+      const x = -42 + W * (i + 0.5), red = i % 2 === 0;
+      out.push(part(flat(BX(W + 0.2, 2.6, 46)), { x, y: 82, z: 1, rx: 0.32 }, 'white', red ? '#e0483c' : '#f6eee2', { fill: 0.3, ao: false }));
+      out.push(part(flat(BX(W + 0.2, 7, 1.6)), { x, y: 74.5, z: 23.6 }, 'white', red ? '#a82c26' : '#c9bcac', { fill: 0.3, ao: false }));
+      out.push(part(flat(CO(W / 2, 4, 4)), { x, y: 69, z: 23.6, rz: Math.PI, ry: Math.PI / 4 }, 'white', red ? '#a82c26' : '#c9bcac', { fill: 0.3, ao: false }));
+    }
+    return out;
+  }
+  /** Terminal de Porygon: base con teclado, monitor con la pantalla que brilla y sus líneas, luces rosa y azul y la antena. */
+  function terminal() {
+    const out = [], st = (geo, at, c, o) => out.push(part(flat(geo), at, 'white', c, { ...FILL, ...o }));
+    const CS = { c: '#2c3446', s: '#4a5a76', S: '#7488a8', T: '#aebcd4' };
+    st(BX(48, 18, 32), { y: 9 }, CS.s);
+    st(BX(48.4, 2, 32.4), { y: 18 }, CS.T);
+    st(BX(38, 2, 14), { y: 19.4, z: 7 }, CS.c);
+    for (let i = 0; i < 9; i++) out.push(part(BX(2.6, 1.2, 2.6), { x: -16 + i * 4, y: 20.6, z: 4 + (i % 2) * 5 }, 'white', CS.S, { ao: false }));
+    out.push(part(BX(3, 3, 1), { x: -18, y: 9, z: 16.2 }, 'white', '#ff7aa0', { glow: 1.2, ao: false }));
+    out.push(part(BX(3, 3, 1), { x: -13, y: 9, z: 16.2 }, 'white', '#6aaaff', { glow: 1.2, ao: false }));
+    st(BX(10, 8, 8), { y: 22, z: -6 }, CS.s);
+    // Monitor y pantalla.
+    st(BX(46, 34, 24), { y: 43, z: -6 }, CS.s);
+    st(BX(46.4, 2, 24.4), { y: 59.4, z: -6 }, CS.T);
+    st(BX(3, 34, 24.2), { x: -21.6, y: 43, z: -6 }, CS.S);
+    out.push(part(BX(34, 24, 1), { y: 44, z: 6.2 }, 'white', '#0e5866', { glow: 0.7, ao: false }));
+    for (const [y, w] of [[52, 18], [48, 12], [44, 22], [40, 8], [36, 16]]) out.push(part(BX(w, 1.6, 0.6), { x: -14 + w / 2, y, z: 6.9 }, 'white', '#28b8cc', { glow: 1.2, ao: false }));
+    out.push(part(BX(2, 2, 0.6), { x: -14, y: 54.4, z: 6.9 }, 'white', '#a8fff4', { glow: 1.5, ao: false }));
+    for (const [x, c] of [[-12, '#ff7aa0'], [-8, '#6aaaff'], [-4, '#ffe05a']]) out.push(part(BX(2, 2, 0.8), { x, y: 29.6, z: 6.4 }, 'white', c, { glow: 1.3, ao: false }));
+    // Antena con su luz.
+    st(CY(0.8, 0.8, 10, 5), { x: 14, y: 65, z: -6 }, CS.S);
+    out.push(part(SP(2, 8, 6), { x: 14, y: 71, z: -6 }, 'white', '#ff7aa0', { glow: 1.4, ao: false }));
+    return out;
+  }
   function spring(k, dry) {
     const out = [], n = seg(14, 9);
     for (let i = 0; i < n; i++) {
@@ -585,6 +669,7 @@ G.Props3D = (() => {
     fshroom: [14, 12, false, 0.8], fcrystal: [22, 10, false, 0.8],
     temple: [116, 52, true, 1.4], templeU: [116, 52, true, 1.4], shrine: [104, 28, true, 1.3], shrineU: [104, 28, true, 1.3],
     curse: [106, 32, true, 1.3], curseU: [106, 32, true, 1.3],
+    nest: [18, 24, true, 0.9], cart: [92, 52, true, 1.2], terminal: [74, 26, true, 1.1],
     zst_t: [21, 10, true, 0.9], zst_c: [21, 10, true, 0.9], zst_k: [21, 10, true, 0.9], zst_u: [21, 10, true, 0.9]
   };
 

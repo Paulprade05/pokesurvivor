@@ -6,6 +6,13 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-02', title: ["Encuentros que se ven de lejos", "Encounters you can spot from afar"], new: [
+    ["Chansey, Kecleon, Smeargle y Porygon se distinguen enseguida: cuando entran en tu pantalla salen un aro de su color en el suelo y un bocadillo con su icono y qué hacen («Tienda», «Huevo», «Pintor», «Mejora»). Al usarlos, se va. Sigue sin flechas: hay que encontrarlos.",
+     "Chansey, Kecleon, Smeargle and Porygon stand out at once: when they come on screen, a ring of their colour appears on the ground and a bubble with their icon and what they do («Shop», «Egg», «Painter», «Upgrade»). Once used, it goes away. Still no arrows: you have to find them."],
+    ["Cada uno con su decoración: Chansey, entre nidos de huevos; Kecleon, con su carro de madera de toldo de rayas, cajas de fruta y sacos; Smeargle, con el suelo pintado de colores y el rastro de su cola; y Porygon, con su terminal. En 3D en PC (calidad Alta o más) y en pixel art en el móvil.",
+     "Each one has its own scenery: Chansey among egg nests; Kecleon with a wooden cart with a striped awning, fruit crates and sacks; Smeargle with colourful paint on the ground and the trail of its tail; and Porygon with its terminal. In 3D on PC (High quality or above) and pixel art on mobile."],
+    ["Todos los encuentros sin usar (también templos y santuarios) levantan una columna de luz suave de su color: asoma aunque aún estén por debajo de tu pantalla, para encontrarlos dando vueltas.",
+     "Every unused encounter (temples and shrines too) gives off a soft beam of light in its colour: it peeks in even while they are still below your screen, so you can find them while exploring."]] },
   { d: '2026-12-02', title: ["Filtros por cualquier cosa", "Filter by anything"], new: [
     ["Filtros para buscar lo que quieras: en la Pokédex, el Compendio y al elegir Pokémon en Mejoras, el botón «Filtros» abre una hoja con tipos (con dos, los que tienen los dos), región, rareza, tengo / me faltan, favoritos, shiny, legendario o singular, con mega, inicial, fases de evolución, si ataca con físico o especial y total de estadísticas. Se combinan entre sí.",
      "Filters to find whatever you want: in the Pokédex, the Compendium and when choosing a Pokémon in Upgrades, the «Filters» button opens a sheet with types (with two, those that have both), region, rarity, owned / missing, favourites, shiny, legendary or mythical, has a mega, starter, evolution stages, physical or special attacker and base stat total. They all combine."],
