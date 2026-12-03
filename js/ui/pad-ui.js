@@ -18,7 +18,8 @@ G.PadUI = (() => {
   const SPEC = {
     // (1.0, bloque J) LB / RB apartado, LT / RT Pokémon, X ×1 / Máx., Y su build.
     'scr-upgrades': {
-      first: '#upg-list .upg-buy:not([disabled]); #upg-list',
+      // (1.5, bloque H) Lista seguida: se empieza en el apartado de la pestaña (.sec-on, menu.js upgSecOn).
+      first: '#upg-list .sec-on .upg-buy:not([disabled]); #upg-list .sec-on; #upg-list .upg-buy:not([disabled]); #upg-list',
       x: { sel: '.upg-mode [data-n]:not(.on)', label: '×1 / Máx.' },
       y: { sel: '#upg-build', label: 'Planear build' },
       tabs: 'Apartado',

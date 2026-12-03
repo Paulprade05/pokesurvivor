@@ -140,7 +140,7 @@ G.EvoUI = (() => {
     // activo): arriba tapaba la pila del HUD (jefes, evento, avisos). Si el jugador ha subido la
     // barra («Colocar los botones»), abajo del todo.
     const L = G.HUD.lay, cv = $('game'), H = (cv && cv.clientHeight) || window.innerHeight;
-    toastEl.style.setProperty('--evo-b', L.barT > H / 2 ? Math.round(H - L.barT + 4) + 'px' : 'calc(var(--sa-b, 0px) + 12px)');
+    toastEl.style.setProperty('--evo-b', L.barT > H / 2 ? Math.round((H - L.barT + 4) / G.UIScale.k) + 'px' : 'calc(var(--sa-b, 0px) + 12px)');   // (px del juego → de la interfaz, con su zoom)
     const art = toastEl.querySelector('.evo-t-art');
     art.appendChild(G.UI.spriteCanvas(p.to, 48, 48, { scale: 2, shiny: !!p.pl.shiny, shadow: false }));
     toastEl.classList.remove('on');

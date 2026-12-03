@@ -376,7 +376,7 @@ G.GachaUI = (() => {
     if (n === 1) return 'one';
     if (matchMedia('(max-width: 599px) and (min-height: 521px)').matches) return 'row';
     if (matchMedia('(max-height: 520px)').matches) return 'low';
-    if (matchMedia('(min-width: 1200px) and (min-height: 860px)').matches) return 'xl';
+    if (G.UIScale.media('(min-width: 1200px) and (min-height: 860px)').matches) return 'xl';
     return 'std';
   }
 

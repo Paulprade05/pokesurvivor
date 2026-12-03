@@ -99,7 +99,9 @@ G.Dropdown = (() => {
 
   /** Coloca la lista debajo del desplegable (o encima si cabe más) y la ajusta a la vista. */
   function place() {
-    const r = sel.getBoundingClientRect(), W = innerWidth, H = innerHeight, M = 8, GAP = 4;
+    // (1.5, bloque H) La lista cuelga de <body>, con el zoom de la interfaz: todo en sus píxeles (los de la pantalla / G.UIScale.k).
+    const z = G.UIScale.k, b = sel.getBoundingClientRect(), W = innerWidth / z, H = innerHeight / z, M = 8, GAP = 4;
+    const r = { left: b.left / z, top: b.top / z, bottom: b.bottom / z, width: b.width / z };
     const st = pop.style;
     st.minWidth = Math.round(Math.min(r.width, W - 2 * M)) + 'px';
     st.maxWidth = Math.round(Math.max(Math.min(420, W - 2 * M), r.width)) + 'px';

@@ -20,6 +20,7 @@
  *   aimManual   true/false                        apuntar a mano (ratón o stick derecho) en vez de solo
  *   hpUnder     true/false                        barrita de vida bajo tu Pokémon (y los compañeros)
  *   hudScale    1 | 1.25 | 1.5                    tamaño del HUD de la partida
+ *   uiScale     'auto' | 'normal' | 'big'         tamaño de la interfaz (menús): crece con la pantalla (core/uiscale.js)
  *   lowHpWarn   true/false                        bordes rojos que laten con menos del 30 % de vida
  *   eco         true/false                        ahorro de energía: resolución 1× y fondo del menú más lento
  *   ownFx       1 | 0.6 | 0.35                    opacidad de tus propios ataques
@@ -59,7 +60,7 @@ G.Settings = (() => {
   // La app de Windows (desktop-rust/, src/puente.js) se presenta con window.pokeEscritorio.
   const DESK = typeof window !== 'undefined' && !!window.pokeEscritorio && window.pokeEscritorio.esEscritorio !== false;
   const DEF = { quality: 'auto', dmgNumbers: true, calm: false, fps: false, stick: 1, stickMode: 'fixed', stickV: 2, pad: null, gamepad: true, padRumble: true, aimManual: false,
-    hpUnder: true, hudScale: 1, lowHpWarn: true, eco: false, ownFx: 1, hazardHi: false, keys: null, padMap: null,
+    hpUnder: true, hudScale: 1, uiScale: 'auto', lowHpWarn: true, eco: false, ownFx: 1, hazardHi: false, keys: null, padMap: null,
     padP: null, tipVert: false, pmdTiles: true, ultra3d: true, maxPick: 'ask', shareStats: true, anim: true, pixSmooth: null, zoom: 1, fpsCap: 60, glDraw: null };
   let s = Object.assign({}, DEF);
   try {
