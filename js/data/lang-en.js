@@ -3283,6 +3283,19 @@ G.I18n.add({
   '¡Reto! Aguanta {x} s en el círculo': 'Challenge! Hold out {x} s in the circle', '¡Reto superado! +{x} % de suerte': 'Challenge cleared! +{x} % luck',
   'Reto superado, pero estabas fuera del círculo': 'Challenge cleared, but you were outside the circle', 'Reto fallido': 'Challenge failed',
   'Has salido del templo: vuelve a empezar': 'You left the temple: it starts over',
+  // (1.5, bloque C) Encuentros: reto con premio para elegir, Ofrenda, vínculo de Kecleon, Smeargle con fusionados y Más PP al azar.
+  '+1 de cantidad a uno de tus ataques al azar (si lanza varios)': '+1 amount to one of your attacks at random (if it fires several)',
+  'Más PP: +1 de cantidad a {x}': 'PP Up: +1 amount to {x}', 'Más PP: {x} no lanza varios, no hace nada': 'PP Up: {x} doesn\'t fire several, no effect',
+  'Más PP: no hace nada': 'PP Up: no effect',
+  '¡Ofrenda! Aguanta {x} s encerrado': 'Offering! Hold out {x} s locked in', 'Ofrenda fallida': 'Offering failed',
+  '¡Ofrenda superada! +{x} monedas': 'Offering cleared! +{x} coins', 'Ofrenda': 'Offering',
+  'Maldición al máximo ({x} / {x}): el santuario pide una ofrenda': 'Curse maxed out ({x} / {x}): the shrine asks for an offering',
+  '{x} s encerrado en el santuario, con oleadas': '{x} s locked in the shrine, with waves', 'Si aguantas: +{x} monedas': 'If you hold out: +{x} coins',
+  'Reto superado': 'Challenge cleared', 'Ninguno': 'None', 'Tu premio': 'Your prize', 'Elige uno de estos {x} objetos': 'Pick one of these {x} items',
+  'Olvida un ataque (también uno fusionado): deja sitio para aprender otro': 'Forget an attack (fused ones too): make room to learn another',
+  'Fusionado': 'Fused', 'Sale de su fusión: el vínculo no se devuelve': 'It leaves its fusion: the bond is not returned',
+  'Vínculo de fusión': 'Fusion bond', 'Fusiona ataques o una Sobrefusión, como al vencer a un legendario': 'Fuse attacks or an Overfusion, like beating a legendary',
+  'Sale con un {x} % (tu suerte) · al irte': 'Shows up {x} % of the time (your luck) · when you leave',
   'Gastado en la partida': 'Spent in the run'
 });
 

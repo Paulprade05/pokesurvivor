@@ -41,7 +41,7 @@
   const EVO_SPECIAL = 1.5;     // el evolucionado gana una pasiva propia: su especial vale más
   const RAR_BONUS = [0, 6, 12, 20];
   /** (1.5) Interruptores de lo nuevo de la 1.5. Cada bloque pone el suyo a true al implementarlo. */
-  const V15 = { rareza: false, decimales: false, reto: false, trampa: false, vinculo: false, masPP: false, buscar: false };
+  const V15 = { rareza: false, decimales: false, reto: true, trampa: true, vinculo: true, masPP: true, buscar: true };   // (C encendidos: 1.5, bloque C)
   /** (1.5) Rareza suave (dueño, 02-12-2026): multiplica lo que sube el nivel. Puntos de carta: (×−1) × RAR_MULT_PTS. */
   const RAR_MULT = [1, 1.15, 1.3, 1.6], RAR_MULT_PTS = 33;
 

@@ -46,7 +46,7 @@ test('vitaminas: las del presupuesto de poder, sin pasarse (G.PowerBudget.verify
   assert.deepEqual(J(PB.verify(G)), []);
   assert.deepEqual(Object.keys(V.VIT).sort(), Object.keys(PB.VIT).sort());
   for (const id in V.VIT) {
-    assert.deepEqual([...V.VIT[id].step], [...PB.VIT[id].step], id);
+    assert.deepEqual([...V.VIT[id].step], [...PB.V15.VIT[id].step], id + ' (1.5: +4 puntos por toma)');
     assert.equal(V.VIT[id].cap, PB.VIT[id].cap, id);
     assert.ok(V.NAME[id], 'nombre de ' + id);
   }
@@ -86,34 +86,29 @@ test('Más PP: +1 de cantidad por toma, por encima del tope de Réplica (EXTRA_M
   assert.equal(full.count, noPP + 2 * n, 'Más PP no cuenta para EXTRA_MAX');
 });
 
-test('el plan: templo y Kecleon alternos, un santuario maldito por tramo desde el 2.º (F), sin repetir en un tramo, sin G', () => {
+test('el plan (1.5, bloque C): en cualquier minuto, repartidos; templos 3, Kecleon 3, malditos 7, Chansey 1; Smeargle y Porygon a veces; sin reto', () => {
+  let rare = { smeargle: 0, machine: 0 };
   for (let s = 1; s <= 300; s++) {
-    const plan = E.makePlan(seeded(s)), tr = {};
+    const plan = E.makePlan(seeded(s)), n = {};
     for (const x of plan) {
-      const k = Math.floor(x.t / E.TRAMO);
-      assert.ok(k >= 0 && k < 6, 'tramo ' + k);
-      (tr[k] = tr[k] || []).push(x.type);
+      n[x.type] = (n[x.type] || 0) + 1;
+      const w = E.WIN[x.type];
+      assert.ok(x.t >= w[0] && x.t <= w[1], `${x.type} en su ventana: ${x.t}`);
       assert.ok(!E.TYPES[x.type].off, x.type + ' no sale aún');
-      if (x.type === 'machine') assert.ok(k >= 2, 'máquina antes del 3.er tramo');
     }
-    for (let k = 0; k < 6; k++) {
-      const t = tr[k] || [];
-      // (Bloque F, dueño 27-11-2026) Desde el 2.º tramo, además, un santuario maldito: 2-3 en esos tramos.
-      assert.ok(k ? t.length >= 2 && t.length <= 3 && t.includes('curse') : t.length === 1, `semilla ${s} tramo ${k}: ${t}`);
-      assert.equal(t.includes(k % 2 ? 'shop' : 'temple'), true);
-      assert.equal(new Set(t).size, t.length, 'repetido en el tramo');
-      if (k === 0) assert.equal(t.length, 1);
+    for (const t in E.COUNT) assert.equal(n[t], E.COUNT[t], `semilla ${s}: ${t}`);
+    assert.equal(n.challenge, undefined, 'el reto no va en el plan');
+    // Repartidos: los de un mismo tipo, uno en cada trozo de su ventana.
+    for (const t in E.COUNT) {
+      const ts = plan.filter(x => x.type === t).map(x => x.t), [a0, b0] = E.WIN[t], w = (b0 - a0) / E.COUNT[t];
+      ts.forEach((v, i) => assert.ok(v >= a0 + w * i - 1 && v <= a0 + w * (i + 1) + 1, `${t} ${i}: ${v}`));
     }
-    // (Dueño, 26-11-2026) El 1.º de cada tramo, desde el 2.º, después de la grieta (k·5 min ±22,5 s, 45 s abierta, 2 min de arena).
-    for (const x of plan) {
-      const k = Math.floor(x.t / E.TRAMO);
-      if (k >= 1 && x.type === (k % 2 ? 'shop' : 'temple') && x.t - k * E.TRAMO >= E.AFTER_RIFT)
-        assert.ok(x.t - k * E.TRAMO > 22.5 + 45 + 120, 'después de la grieta: ' + x.t);
-    }
-    assert.match(source('js/systems/encounters.js'), /!G\.Rift\.inArena && !G\.Rift\.rift/, 'con la grieta abierta no se coloca ninguno');
-    assert.ok(plan.filter(x => x.t >= E.TRAMO && x.t < 2 * E.TRAMO && x.type === 'shop').every(x => x.t >= E.TRAMO + E.AFTER_RIFT), 'el 1.er Kecleon, tras la 1.ª grieta');
+    for (const t in rare) rare[t] += n[t] || 0;
     for (let i = 1; i < plan.length; i++) assert.ok(plan[i].t >= plan[i - 1].t);
   }
+  assert.equal(E.COUNT.curse, 7, 'el dueño: 7 malditos'); assert.ok(E.COUNT.curse > E.COUNT.temple);
+  for (const t in rare) assert.ok(rare[t] / 300 > 0.35 && rare[t] / 300 < 0.55, t + ' ' + rare[t] / 300);
+  assert.match(source('js/systems/encounters.js'), /!G\.Rift\.inArena && !G\.Rift\.rift/, 'con la grieta abierta no se coloca ninguno');
 });
 
 test('precios: medios, suben con el minuto, la rareza y la repetición; la máquina por escalón', () => {
@@ -135,11 +130,10 @@ test('la bolsa: lo que te llevarías a la cuenta, menos lo gastado; comprar y qu
   const want = Math.round((120 + 100 + 80 + 50 + 1000) * 1.5);
   assert.equal(E.purse(p), want);
   const e = { type: 'shop' };
-  const offers = E.shopOffers(p, e);
-  assert.deepEqual(J(offers.map(o => o.kind).sort()), ['curse', 'egg', 'heal', 'item', 'luck', 'vitamin']);
+  const offers = E.shopOffers(p, e, () => 0.99);
+  assert.deepEqual(J(offers.map(o => o.kind).sort()), ['curse', 'item', 'item', 'luck', 'vitamin', 'vitamin'], 'con la vida llena, sin curarte');
   assert.equal(E.shopOffers(p, e), offers, 'la misma visita, lo mismo');
-  const it = offers.find(o => o.kind === 'item'), luck = offers.find(o => o.kind === 'luck'), heal = offers.find(o => o.kind === 'heal');
-  assert.equal(E.buy(p, heal, () => {}), false, 'con la vida llena no se cura');
+  const it = offers.find(o => o.kind === 'item'), luck = offers.find(o => o.kind === 'luck');
   const gifts = [], pr = E.price(p, 'item', it.r);
   bought.length = 0;
   assert.equal(E.buy(p, it, k => gifts.push(k)), true);
@@ -158,25 +152,65 @@ test('la bolsa: lo que te llevarías a la cuenta, menos lo gastado; comprar y qu
   G.Game.st.time = 0;
 });
 
-test('Kecleon: vende huevos (bloque G) y maldición (bloque F); ningún hueco apagado', () => {
-  assert.deepEqual(J(E.CATALOG.filter(c => c.off).map(c => c.kind).sort()), []);
-  assert.ok(!E.TYPES.egg.off && !E.TYPES.curse.off);
-  const offers = E.shopOffers(player({ bonusCoins: 9999 }), { type: 'shop' });
-  assert.ok(offers.some(o => o.kind === 'egg') && offers.some(o => o.kind === 'curse'));
+test('Kecleon (1.5, bloque C): 2 objetos distintos que no llevas, 2 vitaminas, suerte y maldición; sin huevos; curarte bajo la mitad', () => {
+  assert.ok(!E.CATALOG.some(c => c.kind === 'egg'), 'sin huevos (sólo Chansey)');
+  for (let s = 1; s <= 40; s++) {
+    const own = G.Items.LIST[s % G.Items.LIST.length].id;
+    const p = player({ bonusCoins: 9999, items: [{ id: own, r: 0 }] });
+    const o = E.shopOffers(p, { type: 'shop' }, seeded(s)), its = o.filter(x => x.kind === 'item'), vit = o.filter(x => x.kind === 'vitamin');
+    assert.equal(its.length, 2); assert.notEqual(its[0].id, its[1].id); assert.ok(its.every(x => x.id !== own), 'que no lleves');
+    assert.equal(vit.length, 2); assert.notEqual(vit[0].id, vit[1].id);
+    assert.ok(o.some(x => x.kind === 'luck') && o.some(x => x.kind === 'curse'));
+    assert.ok(!o.some(x => x.kind === 'heal'), 'con la vida llena, no');
+  }
+  const hurt = player({ hp: 49 }), ok = player({ hp: 50 });
+  assert.ok(E.shopOffers(hurt, { type: 'shop' }).some(x => x.kind === 'heal'), 'por debajo de la mitad, sí');
+  assert.ok(!E.shopOffers(ok, { type: 'shop' }).some(x => x.kind === 'heal'), 'justo la mitad, no');
 });
 
-test('Smeargle: sólo ataques sueltos, nunca el último; el activo sigue siendo el mismo', () => {
+test('Kecleon: vínculo de fusión a veces (4 % + 26 % × suerte), 900 (+5 %/min); comprado, un vínculo como el de la grieta', () => {
+  assert.equal(E.BOND_P, 0.04); assert.equal(E.BOND_LUCK, 0.26);
+  assert.ok(Math.abs(E.bondChance(player()) - 0.04) < 1e-9); assert.ok(Math.abs(E.bondChance(player({ fortune: 1 })) - 0.30) < 1e-9);
+  for (const f of [0, 0.5, 1]) {
+    let n = 0; const N = 4000, R = seeded(11);
+    for (let i = 0; i < N; i++) if (E.shopOffers(player({ fortune: f }), { type: 'shop' }, R).some(x => x.kind === 'bond')) n++;
+    assert.ok(Math.abs(n / N - (0.04 + 0.26 * f)) < 0.025, `suerte ${f}: ${n / N}`);
+  }
+  G.Game.st.time = 0;
+  const p = player({ bonusCoins: 2000, bonds: 0, over: 0 });
+  assert.equal(E.price(p, 'bond'), 900);
+  const o = { kind: 'bond', id: 'bond', r: 0 };
+  assert.equal(E.buy(p, o, () => {}), true);
+  assert.equal(p.bonds, 1); assert.equal(o.sold, true); assert.equal(p.spent, 900);
+  G.Game.st.time = 600; assert.equal(E.price(player(), 'bond'), 1350); G.Game.st.time = 0;
+  // No se vende si ya no te serviría (tope de Sobrefusión).
+  assert.equal(E.canBuy(player({ bonusCoins: 9999, over: G.Player.OVER_MAX - 1, bonds: 1 }), { kind: 'bond', id: 'bond', r: 0 }), false);
+});
+
+test('Smeargle (1.5, bloque C): también los fusionados; sale de su grupo; nunca el último; el 2.º hueco de objeto se queda', () => {
   const a = atk(countMove()), b = { id: 'b', kind: 'aura' }, c = { id: 'c', kind: 'aura' }, d = { id: 'd', kind: 'aura' };
-  const p = player({ slots: [[b, c], [a], [d]], active: 2 });
+  const p = player({ slots: [[b, c], [a], [d]], active: 2, bonds: 0 });
   p.moves = p.slots.flat();
-  assert.deepEqual(E.forgettable(p), [a, d], 'los fusionados no');
-  assert.equal(E.forget(p, b), false);
-  assert.equal(E.forget(p, a), true);
-  assert.deepEqual(p.moves.map(m => m.id), ['b', 'c', 'd']);
+  assert.deepEqual(E.forgettable(p), [b, c, a, d], 'también los fusionados');
+  assert.equal(E.forget(p, b), true);
+  assert.deepEqual(p.slots.map(s => s.map(m => m.id)), [['c'], [a.id], ['d']], 'el grupo sigue con los demás');
+  assert.equal(p.bonds, 0, 'el vínculo no se devuelve');
   assert.equal(p.slots[p.active], p.slots.find(s => s[0] === d), 'sigue con d');
+  assert.equal(E.forget(p, a), true);
+  assert.deepEqual(p.moves.map(m => m.id), ['c', 'd']);
   const one = player({ slots: [[a]], active: 0 }); one.moves = [a];
   assert.equal(E.forgettable(one).length, 0);
   assert.equal(E.forget(one, a), false);
+  // Romper el grupo de 4: el 2.º hueco de objeto se queda.
+  const m4 = ['w', 'x', 'y', 'z'].map(id => ({ id, kind: 'aura' })), e5 = { id: 'e', kind: 'aura' };
+  const q = player({ slots: [m4.slice(), [e5]], active: 0, over: 2 });
+  q.moves = q.slots.flat();
+  assert.equal(q.itemSlots(), 2);
+  assert.equal(E.forget(q, m4[1]), true);
+  assert.equal(q.fullGroup(), null);
+  assert.equal(q.itemSlots(), 2, 'se queda hasta el final');
+  assert.equal(q.overK(m4[0]), 1, 'la Sobrefusión no cuenta sin los 4');
+  assert.equal(q.over, 2, 'pero no se pierde');
 });
 
 test('Porygon: sube un escalón la rareza y cobra; legendario, no', () => {

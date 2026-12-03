@@ -21,7 +21,7 @@
  *   G.Items.DMG_CAP, CAP                    objetos (ya existen; la tienda de Kecleon y la máquina no los suben)
  *
  * 1.5 (bloque B, 02-12-2026): V15 es el presupuesto de la 1.5 con lo que decidió el dueño («Decisiones del dueño», 1.5;
- * nota del vault «Bloque B - Medir»; docs/1.5-MEDIDA-ANTES.md). SÓLO DATOS: el juego todavía no lee nada de V15. Cada
+ * nota del vault «Bloque B - Medir»; docs/1.5-MEDIDA-ANTES.md). El juego lee de V15 sólo lo que ya ha hecho su bloque (C: VIT). Cada
  * bloque (C encuentros, F decimales y rareza, G Danza Dragón) toma de aquí sus números al implementarlo y
  * tests/power-budget.test.cjs comprueba que caben (total15 y verify15). Dos clases de límite:
  *   - por fuentes (como la 1.0, sobre la 0.10): lo máximo con todo a la vez, total15() ≤ LIMIT;
@@ -164,9 +164,10 @@ G.PowerBudget = (() => {
       const s = [].concat(g.Companion.SHARE);
       if (Math.max(...s) > COMPANION.SHARE[1]) bad.push(`compañero ${Math.max(...s)} > ${COMPANION.SHARE[1]}`);
     }
+    // (1.5, bloque C) El juego ya toma las vitaminas de la 1.5 (V15.VIT: +4 puntos por toma, mismos topes).
     const V = g.Vitamins && g.Vitamins.VIT;
     if (V) for (const id in V) {
-      const b = VIT[id];
+      const b = V15.VIT[id];
       if (!b) { bad.push(`vitamina ${id} sin presupuesto`); continue; }
       if (V[id].cap > b.cap) bad.push(`vitamina ${id} cap ${V[id].cap} > ${b.cap}`);
       (V[id].step || []).forEach((s, i) => { if (s > b.step[i]) bad.push(`vitamina ${id} step[${i}] ${s} > ${b.step[i]}`); });
