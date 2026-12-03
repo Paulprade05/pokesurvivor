@@ -6,6 +6,18 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-03', title: ["Mando en Pokédex y Mejoras", "Controller in Pokédex and Upgrades"], new: [
+    ["Pokédex, Mejoras y Compendio con dos zonas (la lista y la ficha): con la cruceta, al llegar al borde de una pasas a la otra. La zona en la que estás se marca y la barra de abajo lo recuerda («Cambiar de zona»).",
+     "Pokédex, Upgrades and Compendium have two areas (the list and the entry): with the D-pad, at the edge of one you move to the other. The area you're in is highlighted and the bar at the bottom reminds you («Switch area»)."],
+    ["Pokédex con mando: LB/RB cambian de región siempre (también con la ficha abierta) y LT/RT, de pestaña de la ficha. B te lleva de la ficha a la lista y, desde la lista, sale.",
+     "Pokédex with a controller: LB/RB always change region (also with the entry open) and LT/RT change the entry's tab. B takes you from the entry to the list and, from the list, exits."],
+    ["El botón de volver de cada menú lleva la B del mando encima, para saber siempre cómo salir.",
+     "Each menu's back button shows the controller's B on it, so you always know how to get out."]],
+  fix: [
+    ["Mejoras con mando: ya se llega al botón de elegir Pokémon (abre la lista con los más mejorados primero).",
+     "Upgrades with a controller: you can now reach the button to choose a Pokémon (it opens the list with the most upgraded first)."],
+    ["Mejoras en 1080p: «Tus Pokémon» ya no se corta por abajo.",
+     "Upgrades at 1080p: «Your Pokémon» is no longer cut off at the bottom."]] },
   { d: '2026-12-03', title: ["Estadísticas como en los juegos", "Stats like in the games"], new: [
     ["Estadísticas como en los juegos: en vez de «Ataque ×2,89», tu Pokémon tiene números clásicos («At. Esp. 242»). Parten de su número oficial (Charizard, At. Esp. 109) y suben en la misma proporción que de verdad, con tus Mejoras ya dentro desde el minuto 0. Sólo cambia cómo se ven: el daño, la vida y la velocidad son los mismos.",
      "Stats like in the games: instead of «Attack ×2.89», your Pokémon has classic numbers («Sp. Atk 242»). They start from its official stat (Charizard, Sp. Atk 109) and grow in the same proportion as the real ones, with your Upgrades already included from minute 0. Only how they look changes: damage, HP and speed are the same."],

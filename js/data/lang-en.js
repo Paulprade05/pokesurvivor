@@ -3255,7 +3255,11 @@ G.I18n.add({
   "Responder": "Answer",
   "Ver ficha": "View entry",
   "Poner / quitar": "Add / remove",
-  "Atajos": "Shortcuts"
+  "Atajos": "Shortcuts",
+  // (1.5, bloque I) Mando en la Pokédex y Mejoras: dos zonas
+  "Cambiar de zona": "Switch area",
+  "Pestaña de la ficha": "Entry tab",
+  "A la lista": "To the list"
 });
 
 // (1.0, bloque E) Encuentros del mapa: Kecleon, templo de vitaminas, Smeargle, santuario de reto y Porygon.

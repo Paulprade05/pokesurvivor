@@ -27,6 +27,8 @@
  *                   X                           descartar (como X) · atajo de la pantalla · elegir un mueble de tu choza   discard
  *                   Start                       cerrar (pausa: seguir)
  *                   stick derecho               desplazar las listas
+ *   (1.5, bloque I) Pokédex, Mejoras y Compendio tienen dos zonas a la vista (lista y ficha): en el borde de una, la
+ *   cruceta pasa a la otra (cross).
  *   Al volver a una pantalla (o a «Ir a…») la selección sigue en lo último que elegiste. Dónde empieza cada pantalla y sus
  *   atajos X / Y, en ui/pad-ui.js, que también pinta la barra de pistas.
  *   (1.0, bloques B y J) Todas las pantallas son plantillas (ui/nav.js): el cursor sólo va por su zona [data-nav], en un
@@ -390,6 +392,8 @@ G.Pad = (() => {
     lastPos = { scr: focusScope, at: spot(el) };
     const k = !auto && memKey();
     if (k) mem.set(k, sigOf(el));
+    const z = el.closest('[data-nav-zone]');
+    if (z) zoneMem.set(z, el);
     // (1.0, bloque J) La ficha de al lado sigue a la selección (Pokédex, Mejoras, Compendio...): se avisa a la pantalla.
     try { el.dispatchEvent(new CustomEvent('nav-focus', { bubbles: true, detail: { auto: !!auto } })); } catch (e) { /* nada */ }
   }
@@ -479,10 +483,61 @@ G.Pad = (() => {
     const rs = navRows(list), at = G.Nav.locate(rs, focus);
     if (!at) return;
     const dir = dx > 0 ? 'r' : dx < 0 ? 'l' : dy > 0 ? 'd' : 'u';
+    // (1.5, bloque I) En el borde de una zona (lista o ficha), a la de al lado; si no hay, como siempre.
+    const edge = dir === 'r' ? at[1] === rs[at[0]].length - 1 : dir === 'l' ? at[1] === 0 : dir === 'd' ? at[0] === rs.length - 1 : at[0] === 0;
+    if (edge && cross(dir)) return;
     if (dy && wantCol === null) wantCol = at[1];
     const [r, c] = G.Nav.step(rs.map(x => x.length), at[0], at[1], dir, wantCol);
     if (dx) wantCol = null;
     if (rs[r][c] !== focus) setFocus(rs[r][c]);
+  }
+
+  /**
+   * (1.5, bloque I) Pantallas de dos zonas a la vista (Pokédex, Mejoras, Compendio: [data-nav-zone], ui/nav.js): desde el
+   * borde de la zona con cursor, la cruceta pasa a la que está a ese lado. Se entra por data-nav-first, por lo último que
+   * se eligió en ella o por lo que cae a la altura (o en la columna) de la selección. La pantalla se entera con
+   * 'nav-zone' (en la zona nueva). → true si ha cruzado.
+   */
+  const zoneMem = new WeakMap();
+  function cross(dir) {
+    const t = innerDialog() || topScreen(), cur = navZone();
+    if (!t || !cur || !cur.hasAttribute('data-nav-zone') || !focus) return false;
+    const a = cur.getBoundingClientRect(), h = dir === 'l' || dir === 'r';
+    let best = null, bd = Infinity;
+    for (const z of G.Nav.zones(t)) {
+      if (z === cur) continue;
+      const b = z.getBoundingClientRect();
+      const gap = dir === 'r' ? b.left - a.right : dir === 'l' ? a.left - b.right : dir === 'd' ? b.top - a.bottom : a.top - b.bottom;
+      const over = h ? Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) : Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      if (gap < -8 || over <= 0 || gap >= bd) continue;
+      bd = gap; best = z;
+    }
+    if (!best) return false;
+    cur.setAttribute('data-nav-skip', '');
+    best.removeAttribute('data-nav-skip');
+    const rs = G.Nav.rows(best), all = rs.flat();
+    if (!all.length) { best.setAttribute('data-nav-skip', ''); cur.removeAttribute('data-nav-skip'); return false; }
+    let el = null;
+    const first = best.dataset.navFirst;
+    if (first) el = all.find(e => e.matches(first) || !!e.closest(first)) || null;
+    if (!el) { const m = zoneMem.get(best); if (m && all.includes(m)) el = m; }
+    if (!el) {
+      // Lo que cae a la altura de la selección (de lado) o en su columna (arriba / abajo).
+      const f = focus.getBoundingClientRect(), mid = r => (h ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2);
+      const fm = mid(f), dist = e => Math.abs(mid(e.getBoundingClientRect()) - fm);
+      if (h) {
+        let row = rs[0], rd = Infinity;
+        for (const r of rs) { const d = Math.min(...r.map(dist)); if (d < rd) { rd = d; row = r; } }
+        el = dir === 'r' ? row[0] : row[row.length - 1];
+      } else {
+        const row = dir === 'd' ? rs[0] : rs[rs.length - 1];
+        el = row.reduce((x, y) => (dist(y) < dist(x) ? y : x));
+      }
+    }
+    wantCol = null;
+    try { best.dispatchEvent(new CustomEvent('nav-zone', { bubbles: true, detail: { from: cur } })); } catch (e) { /* nada */ }
+    setFocus(el);
+    return true;
   }
 
   /** Con el mando en la mano y nada seleccionado (se acaba de abrir una ventana o se ha redibujado), elige algo:
@@ -560,13 +615,19 @@ G.Pad = (() => {
    * Atrás: colocando un mueble, lo cancela; si no, el botón de cerrar o volver de la ventanita abierta (o, si ella no
    * tiene, lo que diga ella: [data-nav-back] recibe 'nav-back'); luego el de la pantalla; si no, Esc.
    */
+  const closeIn = root => [...root.querySelectorAll('button, a')].find(b => isBack(b) && b.getBoundingClientRect().width > 0);
+  /** (1.5, bloque I) El botón que pulsa B ahora (el de cerrar o volver de la ventanita o de la pantalla), o null. */
+  function backTarget() {
+    const dlg = innerDialog(), top = topScreen();
+    if (dlg) return closeIn(dlg) || null;
+    return (top && closeIn(top)) || null;
+  }
   function back() {
     if (G.HomeIn && G.HomeIn.placing && G.HomeUI && G.HomeUI.isOpen) { G.HomeIn.cancelPlace(); G.HomeUI.selected(-1); return; }
     const q = typeof document.getElementById === 'function' && document.getElementById('vil-quick');
     const dlg = innerDialog();
     if (q && dlg === q) backTo = null;      // se cierra «Ir a…» mismo
     else if (backTo === 'quick') wantQuick = performance.now();
-    const closeIn = root => [...root.querySelectorAll('button, a')].filter(b => b.getBoundingClientRect().width > 0).find(isBack);
     if (dlg) {
       const c = closeIn(dlg);
       if (c) { c.click(); return; }
@@ -593,8 +654,9 @@ G.Pad = (() => {
     return [...rows.entries()].map(([p, tabs]) => ({ p, tabs }));
   }
   /** La fila que manejan LB / RB: la más cercana a la selección (la de la ficha si estás en la ficha); si no, la primera. */
-  function tabRow() {
-    const rows = tabRows();
+  function tabRow(sel) {
+    // (1.5, bloque I) sel: una fila concreta (las pestañas de la ficha de la Pokédex, con LT / RT).
+    const rows = sel ? tabRows().filter(r => r.p.matches(sel)) : tabRows();
     if (!rows.length) return null;
     let best = rows[0], bd = Infinity, panel = null;
     if (!focus) return best;
@@ -608,8 +670,8 @@ G.Pad = (() => {
     return best;
   }
   /** LB / RB en un menú: la pestaña de al lado (y la selección, dentro de lo nuevo). */
-  function tab(d) {
-    const row = tabRow();
+  function tab(d, sel) {
+    const row = tabRow(sel);
     if (!row) return false;
     const mine = row.tabs;
     let i = mine.findIndex(t => t.getAttribute('aria-selected') === 'true' || t.classList.contains('on'));
@@ -620,8 +682,9 @@ G.Pad = (() => {
     const nsig = sigOf(next), chain = [];
     for (let a = row.panel; a && a !== document.body; a = a.parentElement) chain.push(a);
     next.click();
+    // (Una fila concreta, LT / RT: si se ha vuelto a pintar lo de la selección, ésta va a la pestaña nueva.)
     if (inRow && next.isConnected) setFocus(next);
-    else if (inRow) {
+    else if (inRow || (sel && !(was && was.isConnected))) {
       // Se ha vuelto a pintar la fila: la selección, en la pestaña nueva (se reconoce como al volver a una pantalla).
       const k = memKey();
       if (k) mem.set(k, nsig);
@@ -674,6 +737,9 @@ G.Pad = (() => {
   function shortcut(k) {
     const sp = spec(), a = sp && sp[k];
     if (!a || (a.when && !a.when())) return false;
+    // (1.5, bloque I) { tab: 'sel' }: la pestaña de al lado de esa fila (LT / RT en la ficha de la Pokédex). Siempre es
+    // eso: sin pestañas (un Pokémon que no tienes), no hace nada (no pasa página).
+    if (a.tab) { tab(k === 'lt' || k === 'lb' ? -1 : 1, a.tab); return true; }
     if (a.fn) {
       const here = valid() ? { scr: topScreen(), at: spot(focus) } : null;
       a.fn();
@@ -849,7 +915,7 @@ G.Pad = (() => {
     if (top !== mscTop || t - mscAt > 1000) { mscTop = top; mscAt = t; msc = mainScroller(); }
     const lbl = k => {
       const a = sp && sp[k];
-      if (!a || (a.when && !a.when()) || !(a.fn || target(a))) return '';
+      if (!a || (a.when && !a.when()) || !(a.fn || a.tab || target(a))) return '';
       return typeof a.label === 'function' ? a.label() : a.label;
     };
     // (1.0, bloque J) Lo que hace A con lo seleccionado: [data-pad-ok] de la selección (o de lo que la contiene).
@@ -859,7 +925,9 @@ G.Pad = (() => {
       focus: !f ? '' : f.matches('select') ? 'select' : f.matches('input[type=range]') ? 'range' : f.matches('input, textarea') ? 'text' : 'btn',
       placing: !!(G.HomeIn && G.HomeIn.placing && G.HomeUI && G.HomeUI.isOpen),
       tabs: tabRows().length > 0, page: !!(msc && msc.isConnected && scrolls(msc)), x: lbl('x'), y: lbl('y'),
-      ok: okEl ? okEl.dataset.padOk : '', lt: lbl('lt'), rt: lbl('rt'), lb: lbl('lb'), rb: lbl('rb')
+      ok: okEl ? okEl.dataset.padOk : '', lt: lbl('lt'), rt: lbl('rt'), lb: lbl('lb'), rb: lbl('rb'),
+      // (1.5, bloque I) Dos zonas a la vista (lista y ficha): la barra dice que la cruceta cruza.
+      zones: !!(G.Nav && top && G.Nav.zones(innerDialog() || top).length > 1)
     };
   }
 
@@ -881,7 +949,7 @@ G.Pad = (() => {
     poll, rumble, grab, label, glyph, hint, hintHtml, btnLabel, btnGlyph,
     /** (1.0, bloque J) La selección vuelve a empezar donde diga la pantalla (G.PadUI first): al entrar o salir de una ficha. */
     refocus() { lastPos = null; fresh = true; tabPanel = null; if (focus) focus.classList.remove('pad-focus'); focus = null; autoT = 0.05; },
-    ACTS, LIST, resolve, assign, familyOf, context, repeatGap, sigOf,
+    ACTS, LIST, resolve, assign, familyOf, context, repeatGap, sigOf, backTarget,
     /** Los botones de cada acción, ya resueltos ({ acción: [botones] }). */
     map,
     /** Pone el botón b a la acción a y lo guarda. → lo mismo que assign() (sin map). */

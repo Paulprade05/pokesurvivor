@@ -10,7 +10,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <title>PokéSurvivor – Juego Pokémon gratis online estilo Survivor.io</title>
 <meta name="description" content="Sobrevive a hordas de Pokémon con tu compañero en este fan game gratis para navegador y móvil: 974 Pokémon, shinies, legendarios y cooperativo con amigos. Sin descargas ni anuncios.">
-
 <link rel="canonical" href="https://pokesurvivor.com/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#0a1430">
@@ -31,7 +30,6 @@
 <meta name="twitter:description" content="Fan game gratis para navegador y móvil, con cooperativo hasta 4. Sin descargas ni anuncios.">
 <meta name="twitter:image" content="https://pokesurvivor.com/assets/og-image.jpg">
 <meta name="ps-pages" content="1">
-
 <link rel="manifest" href="manifest.webmanifest">
 <!-- Google sólo enseña en los resultados iconos de 48 px o múltiplos -->
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -95,7 +93,6 @@
 <link rel="preload" href="assets/fonts/Grenze-700.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="assets/fonts/AlegreyaSans-400.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="assets/fonts/AlegreyaSans-700.ttf" as="font" type="font/ttf" crossorigin>
-
 <!-- Datos estructurados para Google (tipo de página: videojuego gratuito) -->
 <script type="application/ld+json">
 {
@@ -129,8 +126,7 @@
   ]
 }
 </script>
-
-<link rel="stylesheet" href="css/style.css?v=a2534a3c38">
+<link rel="stylesheet" href="css/style.css?v=1ca9fb516f">
 <script src="js/core/locales.js?v=0c3fd21e64"></script>
 <script src="js/noframe.js"></script>
 </head>
@@ -507,8 +503,7 @@
       <h1>PokéSurvivor</h1>
       <p>PokéSurvivor necesita JavaScript para funcionar. Actívalo para jugar.</p>
       <p>Fan game gratuito de supervivencia con 974 Pokémon de las 9 regiones: elige tu compañero, sobrevive a las hordas, evoluciona tus ataques, enfréntate a legendarios y juega en cooperativo con hasta 4 amigos.</p>
-      <p><a href="guia/">Guía del juego</a> · <a href="pokedex/">Pokédex: todos los Pokémon jugables</a></p>
-    </div>
+      <p><a href="guia/">Guía del juego</a> · <a href="pokedex/">Pokédex: todos los Pokémon jugables</a></p>    </div>
   </div>
 </noscript>
 
@@ -701,13 +696,13 @@
       </div>
     </header>
     <div class="cmp-main">
-      <div class="cmp-list" data-nav>
+      <div class="cmp-list" data-nav data-nav-zone>
         <div class="cmp-tools" id="cmp-tools" data-nav-row data-nav-auto></div>
         <div class="flt-act hidden" id="cmp-act" data-nav-row data-nav-auto></div>
         <div class="cmp-rows" id="cmp-rows" role="listbox" aria-label="Compendio" data-nav-row data-nav-cols="1" data-pad-ok="Ver ficha"></div>
       </div>
       <!-- (Con la ficha tapando la lista, en el móvil, la zona del mando es la ficha.) -->
-      <article class="cmp-detail" id="cmp-detail" data-nav data-nav-auto></article>
+      <article class="cmp-detail" id="cmp-detail" data-nav data-nav-auto data-nav-zone data-nav-skip></article>
     </div>
     <footer class="fs-bar" data-auto aria-hidden="true"></footer>
   </div>
@@ -786,7 +781,7 @@
       <div class="sheet-row"><div class="gen-tabs" id="dex-gens" role="tablist" aria-label="Región"></div></div>
     </header>
     <div class="dex-main">
-      <div class="dex-list" id="dex-list" data-nav>
+      <div class="dex-list" id="dex-list" data-nav data-nav-zone data-nav-first="#dex-grid .cell.on">
         <div class="dx-tools" id="dex-tools" data-nav-row>
           <label class="dx-q" data-ico="search" data-ico-size="18">
             <input id="dex-q" class="field" type="search" placeholder="Nombre, nº, tipo, ataque, habilidad…" aria-label="Buscar" autocomplete="off" spellcheck="false">
@@ -798,7 +793,7 @@
         <div class="flt-act hidden" id="dex-act" data-nav-row data-nav-auto></div>
         <div class="dx-grid" id="dex-grid" data-nav-row data-pad-ok="Ver ficha"></div>
       </div>
-      <aside class="dex-detail" id="dex-detail" data-nav data-nav-skip></aside>
+      <aside class="dex-detail" id="dex-detail" data-nav data-nav-zone data-nav-skip></aside>
     </div>
     <footer class="fs-bar" data-auto aria-hidden="true"></footer>
   </div>
@@ -863,8 +858,8 @@
       </div>
       <div class="sheet-row"><div class="gen-tabs upg-tabs" id="upg-tabs" role="tablist" aria-label="Apartados"></div></div>
     </header>
-    <div class="sheet-body upg-body" data-nav>
-      <div class="upg-mon">
+    <div class="sheet-body upg-body">
+      <div class="upg-mon" data-nav data-nav-zone data-nav-skip>
         <div class="upg-stage" id="upg-stage-box"><canvas id="upg-stage"></canvas></div>
         <div class="upg-who">
           <span class="eyebrow" id="upg-mon-lbl">Pokémon</span>
@@ -873,7 +868,7 @@
           <div class="upg-detail" id="upg-detail" aria-live="polite"></div>
         </div>
       </div>
-      <div class="upg-grid" id="upg-list"></div>
+      <div class="upg-grid" id="upg-list" data-nav data-nav-zone></div>
     </div>
     <footer class="fs-bar" data-auto aria-hidden="true"></footer>
   </div>
@@ -1149,6 +1144,6 @@
 </section>
 
 <!-- datos generados -->
-<script defer src="js/app.min.js?v=b02217fd93"></script>
+<script defer src="js/app.min.js?v=f8c16aaf88"></script>
 </body>
 </html>
