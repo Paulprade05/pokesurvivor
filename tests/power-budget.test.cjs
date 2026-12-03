@@ -81,3 +81,32 @@ test('va en el juego: dev.html la carga detrás de items.js', () => {
   const a = h.indexOf('js/data/items.js'), b = h.indexOf('js/data/power-budget.js');
   assert.ok(a > 0 && b > a);
 });
+
+// ---- 1.5, bloque B (02-12-2026): presupuesto de la 1.5 (G.PowerBudget.V15, sólo datos) ----
+test('1.5: lo decidido por el dueño está en V15', () => {
+  const B = load().PowerBudget, V = B.V15;
+  // Vitaminas: +4 puntos por toma, topes igual.
+  assert.deepEqual(J(V.VIT.protein.step), [0.06, 0.07, 0.08, 0.10]);
+  assert.deepEqual(J(V.VIT.hpup.step), [0.07, 0.09, 0.11, 0.14]);
+  for (const id in B.VIT) assert.equal(V.VIT[id].cap, B.VIT[id].cap, 'tope igual: ' + id);
+  assert.deepEqual(J(V.VIT.ppup.step), J(B.VIT.ppup.step), 'Más PP: +1, como hoy');
+  assert.deepEqual(J(V.CARD_MULT), [1, 1.15, 1.3, 1.6], 'rareza suave');
+  assert.deepEqual(J(V.SHOP.bond), { p0: 0.04, pLuck: 0.26, price: 900 });
+  assert.equal(V.SHOP.items, 2); assert.equal(V.SHOP.vitamins, 2); assert.equal(V.SHOP.egg, false);
+  assert.deepEqual(J(V.CHALLENGE), { max: 3, picks: [1, 2, 3], epic1: 0.75 });
+  assert.deepEqual(J(V.TRAP), { secs: 10, coins: 100, perMin: 10 });
+  assert.deepEqual(J(V.DRAGON_DANCE.atk), [3, 5]); assert.deepEqual(J(V.DRAGON_DANCE.spd), [2, 4]);
+  // El juego de hoy no lee V15: sus vitaminas siguen siendo las de la 1.0.
+  assert.deepEqual(J(B.VIT.protein.step), [0.02, 0.03, 0.04, 0.06]);
+});
+
+test('1.5: el presupuesto cabe y falla si algo se pasa', () => {
+  const G = load(), B = G.PowerBudget;
+  assert.deepEqual(J(B.verify15(G)), []);
+  const t = B.total15();
+  for (const ax in B.LIMIT) assert.ok(t[ax] <= B.LIMIT[ax] + 1e-9, ax + ' ×' + t[ax]);
+  for (const k in B.V15.OUTCOME) assert.ok(B.V15.OUTCOME[k].max != null || B.V15.OUTCOME[k].min != null, k);
+  // Rareza cargada en el juego (cuando la haga el bloque F) por encima de lo decidido.
+  G.CardRarity = { MULT: [1, 1.25, 1.5, 2], CAP15: 0.5 };
+  assert.match(B.verify15(G).join('|'), /MULT\[1\].*CAP15/);
+});

@@ -7,6 +7,9 @@
 // Saca: duración, nivel y daño medios; ataques que más y menos pegan (daño por segundo desde que los
 // tienes, contra jefes y contra la horda, cuánto se eligen); quién te tumba y quién te quita más vida;
 // curación media y de dónde; cartas que más y menos se eligen; jefes (cuánto duran); FPS por aparato.
+// (1.5, bloque B, 02-12-2026) Y lo de la 1.0 que apunta cada partida (r.v1, core/registro.js): encuentros encontrados
+// (cuántos por partida, en cuántas partidas sale cada uno y en qué minuto el primero), compras a Kecleon y Porygon,
+// vitaminas, maldición y suerte. Las partidas de antes de la 1.0 no lo llevan y no cuentan en ese apartado.
 'use strict';
 const fs = require('fs'), path = require('path');
 
@@ -162,7 +165,38 @@ function analyze(all, o = {}) {
     for (const row of r.tl || []) if (row[i] > 0) fps[r.dev && r.dev.mob ? 'móvil' : 'PC'].push(row[i]);
   }
   out.fps = Object.fromEntries(Object.entries(fps).filter(([, v]) => v.length).map(([k, v]) => [k, { media: Math.round(mean(v)), p10: Math.round(v.slice().sort((a, b) => a - b)[Math.floor(v.length * 0.1)]) }]));
+  out.v1 = v1Of(runs);
   return out;
+}
+
+/**
+ * (1.5, bloque B) Encuentros, tienda, vitaminas, maldición y suerte (r.v1). Por tipo de encuentro: media por partida,
+ * % de partidas en que se encuentra y minuto mediano del primero. Sólo las partidas que llevan r.v1 (1.0 o después).
+ */
+function v1Of(runs) {
+  const rs = runs.filter(r => r.v1 && Array.isArray(r.v1.enc));
+  if (!rs.length) return null;
+  const n = rs.length, enc = {}, buy = {}, vit = {}, curse = { ofrecida: 0, aceptada: 0, nivelMax: [] };
+  for (const r of rs) {
+    const v = r.v1, first = {}, per = {};
+    for (const [t, type] of v.enc) { per[type] = (per[type] || 0) + 1; if (first[type] == null) first[type] = t; }
+    for (const type in per) { const e = enc[type] || (enc[type] = { n: 0, runs: 0, first: [] }); e.n += per[type]; e.runs++; e.first.push(first[type] / 60); }
+    for (const [, kind, , , price] of v.buy || []) { const b = buy[kind] || (buy[kind] = { n: 0, monedas: 0 }); b.n++; b.monedas += price || 0; }
+    for (const [, id] of v.vitT || []) vit[id] = (vit[id] || 0) + 1;
+    let lv = 0;
+    for (const [, level, ok] of v.curse || []) { curse.ofrecida++; if (ok) curse.aceptada++; lv = Math.max(lv, level | 0); }
+    curse.nivelMax.push(lv);
+  }
+  return {
+    partidas: n,
+    encuentros: Object.fromEntries(Object.entries(enc).sort((a, b) => b[1].n - a[1].n).map(([k, e]) =>
+      [k, { porPartida: r1(e.n / n), partidas: Math.round(e.runs / n * 100) + '%', primerMin: r1(median(e.first)) }])),
+    compras: Object.fromEntries(Object.entries(buy).map(([k, b]) => [k, { porPartida: r1(b.n / n), monedasPorPartida: Math.round(b.monedas / n) }])),
+    gastado: Math.round(mean(rs.map(r => r.v1.spent || 0))),
+    vitaminasPorPartida: Object.fromEntries(Object.entries(vit).map(([k, c]) => [k, r1(c / n)])),
+    maldicion: { ofrecidaPorPartida: r1(curse.ofrecida / n), aceptada: curse.ofrecida ? Math.round(curse.aceptada / curse.ofrecida * 100) + '%' : '-', nivelMaxMediano: median(curse.nivelMax) },
+    suerteMaxMedia: r1(mean(rs.map(r => (r.v1.fortune || 0) * 100))) + '%'
+  };
 }
 
 function count(list) { const o = {}; for (const x of list) o[x] = (o[x] || 0) + 1; return o; }
@@ -194,6 +228,14 @@ function text(s) {
   table('Cartas menos elegidas:', s.cartasMenosElegidas);
   table('Jefes:', s.jefes);
   L.push('', 'FPS: ' + Object.entries(s.fps).map(([k, v]) => `${k} media ${v.media} (peor 10 % ${v.p10})`).join(' · '));
+  if (s.v1) {
+    const V = s.v1, obj = o => Object.entries(o).map(([k, v]) => `${k} ${typeof v === 'object' ? Object.values(v).join('/') : v}`).join(' · ');
+    L.push('', `Encuentros y tienda (${V.partidas} partidas con datos de la 1.0):`);
+    L.push('  Encontrados (por partida / % de partidas / minuto del 1.º): ' + (obj(V.encuentros) || '-'));
+    L.push('  Compras (por partida / monedas por partida): ' + (obj(V.compras) || '-') + ` · gastado por partida ${V.gastado}`);
+    L.push('  Vitaminas por partida: ' + (kv(V.vitaminasPorPartida) || '-'));
+    L.push(`  Maldición: ofrecida ${V.maldicion.ofrecidaPorPartida} por partida, aceptada ${V.maldicion.aceptada}, nivel máximo mediano ${V.maldicion.nivelMaxMediano} · suerte máxima media ${V.suerteMaxMedia}`);
+  }
   return L.join('\n');
 }
 
