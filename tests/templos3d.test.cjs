@@ -144,10 +144,11 @@ test('dibujo: la zona en el suelo sólo mientras sirve; las piedras ordenadas po
   E.drawGround(ctx);
   assert.ok(arcs > 0 && arcs < a0, 'la del usado ya no');
   const d = E.drawables();
-  assert.equal(d.length, t.ring.length + cu.ring.length + 2);
+  // (1.5, bloque D) + la columna de luz del que sirve (el templo); el usado, sin columna.
+  assert.equal(d.length, t.ring.length + cu.ring.length + 2 + 1);
   assert.ok(d.every(x => Number.isFinite(x.x) && Number.isFinite(x.y)), 'con x e y (D3 los coloca por sus pies)');
   const m = E.models();
-  assert.equal(m.length, d.length);
+  assert.equal(m.length, d.length - 1);
   assert.deepEqual([...m.filter(x => !x.id.includes('s')).map(x => x.key)].sort(), ['curseU', 'temple']);
   assert.ok(m.filter(x => x.id.startsWith('e' + cu.id + 's')).every(x => x.key === 'zst_u'), 'las piedras del usado, apagadas');
   assert.ok(m.find(x => x.key === 'temple').glow, 'el templo encendido brilla');

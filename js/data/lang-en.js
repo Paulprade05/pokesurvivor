@@ -3257,6 +3257,8 @@ G.I18n.add({
 // (1.0, bloque E) Encuentros del mapa: Kecleon, templo de vitaminas, Smeargle, santuario de reto y Porygon.
 G.I18n.add({
   'Hablar': 'Talk', 'Retar': 'Challenge', 'Irse': 'Leave', 'Ninguna': 'None', 'No olvidar nada': 'Forget nothing',
+  // (1.5, bloque D) La marca encima de los Pokémon de encuentro («Tienda» y «Mejora» ya estaban).
+  'Huevo': 'Egg', 'Pintor': 'Painter',
   'Kecleon, tendero ambulante': 'Kecleon, travelling merchant', 'Templo de vitaminas': 'Vitamin temple',
   'Santuario de reto': 'Challenge shrine', 'Santuario maldito': 'Cursed shrine',
   'Más PS': 'HP Up', 'Proteína': 'Protein', 'Calcio': 'Calcium', 'Hierro': 'Iron', 'Carburante': 'Carbos', 'Más PP': 'PP Up',

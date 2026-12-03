@@ -1097,8 +1097,11 @@ G.HUD = (() => {
     }
     ctx.restore();
 
-    // ---------- cofre al alcance: el aviso con su tecla (PC) o el botón táctil ----------
+    // ---------- (1.5, bloque D) marca al verlos: el bocadillo encima de los Pokémon de encuentro que están en pantalla ----------
     const ch = G.Interact.near;
+    if (G.Game.state === 'playing' && !G.Rift.traveling) drawMarks(ctx, ch);
+
+    // ---------- cofre al alcance: el aviso con su tecla (PC) o el botón táctil ----------
     if (ch && G.Game.state === 'playing' && !G.Rift.traveling) drawChestCue(ctx, w, h, ch, touch);
 
     // ---------- botón de pausa (táctil): medallón de musgo y corteza con dos barras ----------
@@ -1346,6 +1349,37 @@ G.HUD = (() => {
       ctx.globalAlpha = 1;
     }
     G.Touch.addButton(x * kb, y * kb, S * kb, S * kb, () => { if (G.Game.state === 'playing') M.use(pl); }, 4 * kb);
+  }
+
+  /**
+   * (1.5, bloque D, Propuesta 1.5 §1) La marca al verlos: encima de cada Pokémon de encuentro que está en tu pantalla, un
+   * bocadillo de su color con su icono y una palabra («Tienda», «Huevo», «Pintor», «Mejora»). Se mece un poco. El que tienes al
+   * alcance ya lleva su aviso («Hablar»): ése, sin bocadillo. Sin flechas al borde: hay que encontrarlos.
+   */
+  function drawMarks(ctx, near) {
+    const t = performance.now() / 1000, S = cmp ? 0.85 : 1, IS = 18, PH = 26;
+    for (const m of G.Encounters.marks()) {
+      if (m.e === near) continue;
+      const p = G.Camera.toScreen(m.x, m.y), word = G.T(m.word);
+      ctx.save();
+      ctx.translate(Math.round(p.x), Math.round(p.y + Math.sin(t * 2.6 + m.e.id) * 2.5));
+      ctx.scale(S, S);
+      ctx.font = F(700, 14);
+      const pw = IS + ctx.measureText(word).width + 21, x = -pw / 2, y = -PH - 8;
+      // El pico que apunta al Pokémon, del color de la marca: un rombo que asoma por debajo del bocadillo (rectángulos
+      // girados: con el motor WebGL2 un trazado se pinta en la CPU).
+      ctx.save();
+      ctx.translate(0, y + PH - 1); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = C.barkInk; ctx.fillRect(-5.5, -5.5, 11, 11);
+      ctx.fillStyle = m.col; ctx.fillRect(-3.5, -3.5, 7.5, 7.5);
+      ctx.restore();
+      panel(ctx, x, y, pw, PH, PH / 2, 1, C.panel2, m.col, 1.5);
+      G.Icons.draw(ctx, m.ico, x + 7, y + 4, IS);
+      ctx.fillStyle = m.col;
+      ctx.textAlign = 'left';
+      ctx.fillText(word, x + IS + 12, y + 18);
+      ctx.restore();
+    }
   }
 
   /**

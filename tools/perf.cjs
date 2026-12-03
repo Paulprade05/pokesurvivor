@@ -263,6 +263,15 @@ const HELPERS = () => {
       E.debugPlace('temple', -470); E.debugPlace('challenge', 0); E.debugPlace('curse', 470);
       P.y += 110; await sleep(2500); return;
     }
+    // (1.5, bloque D) Los cuatro Pokémon de los encuentros con su decoración y su marca, a la vista a la vez.
+    if (k === 'marcas') {
+      const E = G.Encounters;
+      for (const [t, dx, dy] of [['shop', -250, -60], ['egg', 250, -60], ['smeargle', -190, 140], ['machine', 200, 140]]) {
+        const e = E.debugPlace(t, 0);
+        if (E.debugMove) E.debugMove(e, Math.round(P.x + dx), Math.round(P.y + dy)); else { e.x = Math.round(P.x + dx); e.y = Math.round(P.y + dy); }
+      }
+      await sleep(2500); return;
+    }
     if (k === 'jefe') {
       const B = G.Enemies.BOSSES, b = B[Math.min(4, B.length - 1)];
       G.Game.debugTime(b.at + 1); G.Spawner.debugBossesFrom(b.at + 2);
