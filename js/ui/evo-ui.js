@@ -153,12 +153,16 @@ G.EvoUI = (() => {
 
   let choiceCb = null, choiceOpts = null, openedAt = 0;
 
-  /** Vida, ataque de su lado fuerte y velocidad de la fase (con la naturaleza del que elegiste). */
+  /**
+   * PS, ataque de su lado fuerte y velocidad de la fase (con la naturaleza del que elegiste), en clásico
+   * (1.5, bloque E, G.Classic): con lo que lleva tu Pokémon ahora, lo que tendrías al evolucionar.
+   */
   function statsHtml(m) {
     if (!m) return '';
-    const sp = G.Stats && G.Stats.sideOf(m) === 'special';
+    const pl = G.Game && G.Game.player, sp = G.Stats && G.Stats.sideOf(m) === 'special';
+    const c = pl ? G.Classic.ofForm(pl, m) : G.Classic.ofMon(m, {});
     const st = (k, v) => `<span class="evo-st"><span>${T(k)}</span> <b>${v}</b></span>`;
-    return st('Vida', Math.round(m.hp)) + st(sp ? 'At. Esp.' : 'Ataque', '×' + (sp ? m.sa : m.pa).toFixed(2)) + st('Velocidad', Math.round(m.spd));
+    return st('PS', c.hp) + st(sp ? 'At. Esp.' : 'Ataque', sp ? c.sa : c.pa) + st('Velocidad', c.spd);
   }
 
   function screen() {

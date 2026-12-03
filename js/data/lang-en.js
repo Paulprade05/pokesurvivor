@@ -3338,3 +3338,10 @@ G.I18n.add({
   'Defensa y vida': 'Defense and HP', 'Botín y experiencia': 'Loot and experience', 'Estados': 'Status effects', 'Más daño': 'Most damage',
   'Menos recarga': 'Shortest cooldown', 'Orden del juego': 'Game order'
 });
+
+// ---------------- estadísticas clásicas (1.5, bloque E, js/systems/classic.js) ----------------
+G.I18n.add({
+  'PS': 'HP', 'Como en los juegos': 'As in the games', 'al empezar → ahora': 'at the start → now', 'Oficial': 'Official',
+  'al empezar → al acabar': 'at the start → at the end',
+  'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).'
+});

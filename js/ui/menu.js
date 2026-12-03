@@ -490,10 +490,12 @@ G.MenuUI = (() => {
       scale: Math.max(2, Math.min(5, Math.floor(h / 40))) });   // (120-150 px tumbado → ×3; 176-208 → ×4-5; «hero» lo baja si no cabe)
   }
 
-  // Estadísticas: lo más alto que hay en el juego (las barras van de 0 a esto).
-  const MAX = { hp: 183, pa: 1.55, sa: 1.55, df: 160, sd: 160, spd: 137 };
-  const STATS = [['hp', 'Vida'], ['pa', 'Ataque'], ['sa', 'At. Esp.'], ['df', 'Defensa'], ['sd', 'Def. Esp.'], ['spd', 'Velocidad']];
-  const statTxt = (k, v) => (k === 'pa' || k === 'sa' ? '×' + v.toFixed(2) : String(Math.round(v)));
+  // (1.5, bloque E) Estadísticas clásicas, como en los juegos (G.Classic): el oficial con su naturaleza y las Mejoras
+  // que le has comprado. Las barras van de 0 a 255, como en los juegos.
+  const STATS = [['hp', 'PS'], ['pa', 'Ataque'], ['sa', 'At. Esp.'], ['df', 'Defensa'], ['sd', 'Def. Esp.'], ['spd', 'Velocidad']];
+  /** Las clásicas de la fase `form` del Pokémon dex (su naturaleza y sus Mejoras). */
+  const classicOf = (dex, form = dex) => G.Classic.ofMon(G.Mons.formFor(dex, form), G.Upgrades.perks(G.DB.upgradesOf(dex)));
+  const statTxt = (k, v) => Math.round(v).toLocaleString(G.I18n.locale);
 
   function showDetail(dex) {
     const s = G.DB.save;
@@ -627,14 +629,17 @@ G.MenuUI = (() => {
   /** Resumen: su familia en una línea, las estadísticas, naturaleza y habilidad. */
   function paneInfo(dex) {
     const p = G.DEX_BY[dex];
-    const nat = G.Mons.natureOf(dex), q = G.Mons.monFor(dex);
+    const nat = G.Mons.natureOf(dex), q = G.Mons.monFor(dex), c = classicOf(dex), st = G.Classic.official(p);
     const cls = k => (nat.up === k ? ' up' : nat.down === k ? ' down' : '');
-    const bar = ([k, label]) =>
-      `<div class="dx-stat${cls(k)}"><span>${label}</span><span class="dx-bar"><i style="width:${Math.min(100, q[k] / MAX[k] * 100).toFixed(1)}%"></i></span><b>${statTxt(k, q[k])}</b></div>`;
+    // El número clásico y, si lo cambian su naturaleza o sus Mejoras, el oficial al lado («109 +31»).
+    const bar = ([k, label]) => { const d = c[k] - st[G.Classic.KEYS.indexOf(k)];
+      return `<div class="dx-stat${cls(k)}"><span>${label}</span><span class="dx-bar"><i style="width:${Math.min(100, c[k] / G.Classic.BAR * 100).toFixed(1)}%"></i></span>`
+        + `<b>${statTxt(k, c[k])}${d ? `<small class="dx-cl${d > 0 ? ' up' : ' down'}" title="${G.T('Oficial')}: ${st[G.Classic.KEYS.indexOf(k)]}">${d > 0 ? '+' : '−'}${Math.abs(d)}</small>` : ''}</b></div>`; };
     return `${famStrip(dex)}
       <section class="dx-sec">
         <h4 class="dx-h">Estadísticas</h4>
         <div class="dx-stats">${STATS.map(bar).join('')}</div>
+        <p class="dx-note">${G.T('Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).')}</p>
         <p class="dx-note">Pega mejor con ataques <b class="gold">${G.Stats.sideOf(q) === 'special' ? 'especiales' : 'físicos'}</b></p>
         ${p.types.length === 1 ? `<p class="dx-note">Monotipo: +20 % de daño con sus ataques de tipo ${G.U.TYPE_NAME[p.types[0]]}</p>` : ''}
       </section>
@@ -686,7 +691,7 @@ G.MenuUI = (() => {
           return `<button class="chip dx-sib${own ? '' : ' miss'}" type="button" data-dex-go="${d}"><span class="dx-sn">#${pad3(d)}</span><span>${own ? esc(G.DEX_BY[d].name) : '???'}</span></button>`; }).join('')}</div>
         <p class="dx-note">${G.T('Cada una es una entrada de la Pokédex: al elegir una, la partida va hacia ella.')}</p></section>` : '';
     // Estadísticas de cada fase (con la naturaleza de tu Pokémon, como en partida).
-    const rows = line.map(d => { const f = G.Mons.formFor(dex, d);
+    const rows = line.map(d => { const f = classicOf(dex, d);
       return `<tr class="${d === dex ? 'on' : ''}"><th scope="row">${esc(G.DEX_BY[d].name)}</th>${STATS.map(([k]) =>
         `<td class="${nat.up === k ? 'up' : nat.down === k ? 'down' : ''}">${statTxt(k, f[k])}</td>`).join('')}</tr>`; }).join('');
     // Sus megas (Charizard y Mewtwo, dos: X e Y), cada una con lo que hace falta.
@@ -1094,6 +1099,21 @@ G.MenuUI = (() => {
   /** Segmentos del nivel (uno por nivel) y la cifra «3/10» que va junto al nombre. */
   const upgPips = (lvl, max) => `<span class="upg-pips" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span>`;
 
+  /**
+   * (1.5, bloque E) Vitalidad, Fuerza, Zancada y Coraza en números clásicos (G.Classic), de su forma final con su
+   * naturaleza: «At. Esp. 109 → 113» (lo que tiene → con un nivel más); al máximo, sólo lo que tiene.
+   */
+  const UPG_CL = { hp: ['hp'], atk: null, spd: ['spd'], def: ['df', 'sd'] };
+  function upgClassic(u, levels) {
+    if (!(u.id in UPG_CL)) return '';
+    const mon = G.Mons.monFor(upgDex), lvl = levels[u.id] || 0, P = G.Upgrades.perks;
+    const keys = UPG_CL[u.id] || [G.Stats.sideOf(mon) === 'special' ? 'sa' : 'pa'];
+    const a = G.Classic.ofMon(mon, P(levels));
+    if (lvl >= u.max) return `<span class="upg-cl">${keys.map(k => `<span class="cl-ch"><span class="cl-l">${G.T(G.Classic.NAME[k])}</span><b class="cl-b">${a[k]}</b></span>`).join('')}</span>`;
+    const b = G.Classic.ofMon(mon, P(Object.assign({}, levels, { [u.id]: lvl + 1 })));
+    return `<span class="upg-cl">${keys.map(k => G.Classic.change(G.Classic.NAME[k], a[k], b[k])).join('')}</span>`;
+  }
+
   /** Una fila de Mejoras: icono · nombre, nivel, efecto y segmentos · el botón de comprar. */
   function upgRow(u, levels, mon) {
     const s = G.DB.save, lvl = levels[u.id] || 0, maxed = lvl >= u.max;
@@ -1115,6 +1135,7 @@ G.MenuUI = (() => {
     if (locked) more.push(`<span class="upg-lock">${G.UI.svg('lock', 16)}<span>${G.T('Necesita Repertorio')}</span></span>`);
     const info = !!u.desc && upgInfo === u.id;
     if (info) more.push(`<p class="upg-desc">${u.desc}</p>`);
+    const cl = upgClassic(u, levels);
     // Un solo botón: un nivel (×1) o todos los que puedas pagar (Máx.: «+N · total»).
     let act;
     if (maxed) act = `<span class="badge gold upg-maxed">${G.UI.svg('check', 14)}<span>Máx.</span></span>`;
@@ -1131,7 +1152,7 @@ G.MenuUI = (() => {
       <span class="ico-tile s${maxed ? ' t-gold' : lvl ? ' t-green' : ''}">${G.Icons.html(u.icon, 30)}</span>
       <div class="upg-info${u.desc ? ' has-desc' : ''}"${u.desc ? ` role="button" tabindex="0" aria-expanded="${info}" title="${u.desc}"` : ''}>
         <div class="upg-top"><b>${u.name}</b>${u.desc ? G.UI.svg('info', 15) : ''}<span class="upg-num"><b>${lvl}</b>/${u.max}</span></div>
-        <small>${u.unit}</small>${upgPips(lvl, u.max)}
+        <small>${u.unit}</small>${cl}${upgPips(lvl, u.max)}
       </div>
       <div class="upg-acts">${act}</div>
       ${more.length ? `<div class="upg-more">${more.join('')}</div>` : ''}`;

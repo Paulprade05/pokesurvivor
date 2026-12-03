@@ -2350,6 +2350,10 @@ body.touch .dx-tab { min-height: var(--tap); }
 .dx-stat.up .dx-bar > i { background: linear-gradient(90deg, var(--c-green), var(--ok)); }
 .dx-stat.down > span:first-child, .dx-stat.down > b { color: var(--err); }
 .dx-stat.down .dx-bar > i { background: linear-gradient(90deg, var(--c-red-btn), var(--err)); }
+/* (1.5, bloque E) Lo que sube del oficial (naturaleza y Mejoras), pequeño al lado del número clásico. */
+.dx-stat > b { white-space: nowrap; }
+.dx-cl { margin-left: 5px; font: 600 11px/1 var(--font); color: var(--ok); }
+.dx-cl.down { color: var(--err); }
 /* Naturaleza, habilidad y MT: una fila cada una; a la derecha, el objeto de la Mochila que la cambia. */
 .dx-extra { gap: 0; padding: 2px 12px; }
 .dx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 0; }
@@ -2629,6 +2633,11 @@ body.pad .upg-detail:not(:empty) { display: grid; gap: 4px; padding: 10px 12px; 
 .upg-num { flex: none; margin-left: auto; padding-left: 6px; font: 600 var(--fs-xs)/1 var(--font-display); color: var(--muted); font-variant-numeric: tabular-nums; }
 .upg-num b { font-size: var(--fs-s); font-weight: 600; color: var(--ink); }
 .upg-info > small { display: block; font-size: var(--fs-s); line-height: 1.3; color: var(--muted); }
+/* (1.5, bloque E) En números clásicos: «At. Esp. 109 → 113». */
+.upg-cl { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 1px; }
+.upg-cl .cl-ch { justify-content: flex-start; gap: 5px; }
+.upg-cl .cl-l { font-size: var(--fs-xs); }
+.upg-cl .cl-a, .upg-cl .cl-b { font-size: var(--fs-s); }
 /* Nivel: un segmento por nivel. */
 .upg-pips { display: flex; gap: 2px; margin-top: 3px; }
 .upg-pips > i { flex: 1 1 0; height: 4px; border-radius: 2px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line-1); }
@@ -5344,6 +5353,27 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
 .pz-sl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 14px/1.2 var(--font); color: var(--muted); }
 .pz-st-row > b { text-align: right; font: 700 15px/1.1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pz-st-row > b > small { display: block; font: 500 11px/1.2 var(--font); color: var(--muted); }
+/* (1.5, bloque E) Las seis clásicas: nombre, número grande, barra y «al empezar → +lo que ha subido». */
+.pz-cl { margin-bottom: 10px; }
+.pz-cl-h { margin: 0 0 4px; font: 700 14px/1.2 var(--font-display); color: #b9f07a; }
+.pz-cl-h small { font: 500 12px/1.2 var(--font); color: var(--muted); }
+.pz-cl-row { display: grid; grid-template-columns: 30px minmax(64px, 7.5em) 3.2em minmax(80px, 440px) minmax(0, 1fr); align-items: center; gap: 10px; min-height: 36px; padding: 2px 0; border-bottom: 1px solid rgba(200, 160, 110, .12); }
+.pz-cl-v { text-align: right; font: 700 20px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.pz-cl-bar { height: 8px; border-radius: 4px; background: rgba(1, 6, 3, .55); overflow: hidden; }
+.pz-cl-bar > i { display: block; height: 100%; border-radius: inherit; }
+.pz-cl-row > small { display: flex; align-items: baseline; gap: 12px; font: 500 14px/1.2 var(--font); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pz-cl-life { color: var(--ink); font-weight: 600; }
+.pz-cl-from em { font-style: normal; font-weight: 700; }
+.pz-cl-from em.up, .cl-ch.up .cl-b { color: #b9f07a; }
+.pz-cl-from em.down, .cl-ch.down .cl-b { color: #ff8a7a; }
+/* «antes → después» (G.Classic.box/change): cartas de nivel, vitaminas, Mejoras y fin de partida (y el bloque F). */
+.cl-box { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 8px; padding: 6px 10px; border-radius: var(--rad-m, 10px); background: rgba(1, 6, 3, .45); }
+.cl-t { font: 500 12px/1.2 var(--font); color: var(--muted); }
+.cl-ch { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; justify-content: center; font-variant-numeric: tabular-nums; }
+.cl-l { font: 500 13px/1.2 var(--font); color: var(--muted); }
+.cl-a, .cl-b { font: 700 18px/1.1 var(--font-display); }
+.cl-a { opacity: .8; }
+.cl-arr { font-style: normal; color: var(--muted); }
 /* Pasivas: medallón con su nivel, nombre, rombos y lo que evolucionan (las que usa uno de tus ataques, con borde verde). */
 .pz-plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pz-pas { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px 10px 7px 8px; border-radius: var(--rad-m); background: var(--card-bg); box-shadow: var(--bark-edge); }
@@ -5394,6 +5424,11 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
   .pz-st-row { min-height: 28px; grid-template-columns: 26px minmax(0, 1fr) auto; }
   .pz-sl { font-size: 13px; }
   .pz-st-row > b { font-size: 14px; }
+  .pz-cl-row { min-height: 26px; grid-template-columns: 26px minmax(56px, 6.5em) 2.8em minmax(40px, 1fr) minmax(0, auto); gap: 6px; }
+  .pz-cl-v { font-size: 16px; }
+  .pz-cl-row > small { flex-direction: row; gap: 6px; font-size: 11.5px; }
+  .cl-box { margin-top: 4px; padding: 3px 8px; }
+  .cl-a, .cl-b { font-size: 15px; }
   .pz-plist { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .pz-pas { padding: 4px 8px 4px 6px; gap: 10px; }
   .pz-pt > b { font-size: 14px; }
@@ -5598,6 +5633,13 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
 .ov-dmg .ov-tile > b { font-size: 17px; }
 .ov-tile > span:last-child { max-width: 100%; font: 700 var(--fs-xs)/1.25 var(--font); color: var(--muted); overflow-wrap: anywhere; }
 .ov-lbl { display: block; font: 700 var(--fs-xs)/1.3 var(--font); color: var(--muted); }
+/* (1.5, bloque E) Estadísticas clásicas al empezar → al acabar. */
+.ov-cl { padding: 8px 12px; border-radius: var(--rad-m, 10px); background: rgba(1, 6, 3, .35); }
+.ov-cl .ov-lbl small { font-weight: 500; }
+.ov-cl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; margin-top: 4px; }
+.ov-cl-grid .cl-ch { justify-content: flex-start; gap: 5px; }
+.ov-cl-grid .cl-a, .ov-cl-grid .cl-b { font-size: 16px; }
+@media (max-height: 520px) { .ov-cl { padding: 4px 8px; } .ov-cl-grid .cl-a, .ov-cl-grid .cl-b { font-size: 14px; } }
 .ov-judge {
   display: flex; align-items: center; gap: 12px; padding: 10px 14px;
   border-radius: var(--rad-l); background: rgba(var(--hl-rgb), .1); border: 1px solid rgba(var(--hl-rgb), .45);
