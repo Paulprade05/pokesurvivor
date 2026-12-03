@@ -290,7 +290,7 @@ G.HomeIn = (() => {
   function layout(w, h, dpr) {
     let right = 0, left = 0, top = 64, bottom = 16;
     const panel = $('vil-home'), btns = $('vil-in');
-    if (panel && !panel.classList.contains('hidden')) right = panel.offsetWidth + 16;
+    if (panel && !panel.classList.contains('hidden')) right = panel.offsetWidth * G.UIScale.k + 16;   // (el panel lleva el zoom de la interfaz)
     // (Sin el panel) los botones de la izquierda («Ir a…», «Decorar», «Salir») no tapan la habitación si cabe al lado.
     else if (btns && !btns.classList.contains('hidden')) { const r = btns.getBoundingClientRect(); if (r.width && w - r.right - 24 > 420) left = r.right + 8; }
     if (innerHeight < 500) top = 56;

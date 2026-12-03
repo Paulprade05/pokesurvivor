@@ -140,7 +140,7 @@ G.EvoUI = (() => {
     // activo): arriba tapaba la pila del HUD (jefes, evento, avisos). Si el jugador ha subido la
     // barra («Colocar los botones»), abajo del todo.
     const L = G.HUD.lay, cv = $('game'), H = (cv && cv.clientHeight) || window.innerHeight;
-    toastEl.style.setProperty('--evo-b', L.barT > H / 2 ? Math.round(H - L.barT + 4) + 'px' : 'calc(var(--sa-b, 0px) + 12px)');
+    toastEl.style.setProperty('--evo-b', L.barT > H / 2 ? Math.round((H - L.barT + 4) / G.UIScale.k) + 'px' : 'calc(var(--sa-b, 0px) + 12px)');   // (px del juego → de la interfaz, con su zoom)
     const art = toastEl.querySelector('.evo-t-art');
     art.appendChild(G.UI.spriteCanvas(p.to, 48, 48, { scale: 2, shiny: !!p.pl.shiny, shadow: false }));
     toastEl.classList.remove('on');
@@ -153,12 +153,16 @@ G.EvoUI = (() => {
 
   let choiceCb = null, choiceOpts = null, openedAt = 0;
 
-  /** Vida, ataque de su lado fuerte y velocidad de la fase (con la naturaleza del que elegiste). */
+  /**
+   * PS, ataque de su lado fuerte y velocidad de la fase (con la naturaleza del que elegiste), en clásico
+   * (1.5, bloque E, G.Classic): con lo que lleva tu Pokémon ahora, lo que tendrías al evolucionar.
+   */
   function statsHtml(m) {
     if (!m) return '';
-    const sp = G.Stats && G.Stats.sideOf(m) === 'special';
+    const pl = G.Game && G.Game.player, sp = G.Stats && G.Stats.sideOf(m) === 'special';
+    const c = pl ? G.Classic.ofForm(pl, m) : G.Classic.ofMon(m, {});
     const st = (k, v) => `<span class="evo-st"><span>${T(k)}</span> <b>${v}</b></span>`;
-    return st('Vida', Math.round(m.hp)) + st(sp ? 'At. Esp.' : 'Ataque', '×' + (sp ? m.sa : m.pa).toFixed(2)) + st('Velocidad', Math.round(m.spd));
+    return st('PS', c.hp) + st(sp ? 'At. Esp.' : 'Ataque', sp ? c.sa : c.pa) + st('Velocidad', c.spd);
   }
 
   function screen() {

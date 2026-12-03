@@ -6,6 +6,44 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-03', title: ["Estadísticas como en los juegos", "Stats like in the games"], new: [
+    ["Estadísticas como en los juegos: en vez de «Ataque ×2,89», tu Pokémon tiene números clásicos («At. Esp. 242»). Parten de su número oficial (Charizard, At. Esp. 109) y suben en la misma proporción que de verdad, con tus Mejoras ya dentro desde el minuto 0. Sólo cambia cómo se ven: el daño, la vida y la velocidad son los mismos.",
+     "Stats like in the games: instead of «Attack ×2.89», your Pokémon has classic numbers («Sp. Atk 242»). They start from its official stat (Charizard, Sp. Atk 109) and grow in the same proportion as the real ones, with your Upgrades already included from minute 0. Only how they look changes: damage, HP and speed are the same."],
+    ["Pausa: PS, Ataque, At. Esp., Defensa, Def. Esp. y Velocidad con su barra y lo que tenías al empezar → lo que han subido. Los PS van con tu barra de vida real (312 / 356) al lado.",
+     "Pause: HP, Attack, Sp. Atk, Defense, Sp. Def and Speed with their bar and what you had at the start → how much they've grown. HP comes with your real health bar (312 / 356) next to it."],
+    ["Cartas de nivel y vitaminas con «antes → después» en números: Potencia «At. Esp. 211 → 230», Coraza, Vigor, Carrera, Proteína, Calcio, Hierro, Zinc, Carburante y Más PS.",
+     "Level-up cards and vitamins show «before → after» in numbers: Power «Sp. Atk 211 → 230», plus Armor, Vigor, Sprint, Protein, Calcium, Iron, Zinc, Carbos and HP Up."]],
+  chg: [
+    ["Pokédex: las estadísticas en números clásicos con su naturaleza y tus Mejoras (al lado, lo que suben del oficial), también en la tabla de cada fase. Al ordenar por estadística (Pokédex y Compendio) sale el número oficial.",
+     "Pokédex: stats in classic numbers with its nature and your Upgrades (next to them, how much they add to the official stat), also in the table for each stage. When sorting by a stat (Pokédex and Compendium) you see the official number."],
+    ["Mejoras: Vitalidad, Fuerza, Zancada y Coraza dicen cuánto sube cada nivel en número («At. Esp. 109 → 113»). La carta para elegir evolución y el resumen al acabar (al empezar → al acabar) también.",
+     "Upgrades: Vitality, Strength, Stride and Armor show how much each level adds in numbers («Sp. Atk 109 → 113»). So do the evolution choice card and the end-of-run summary (at the start → at the end)."]] },
+  { d: '2026-12-02', title: ["Arreglos: parpadeo, reto y aldea", "Fixes: flicker, challenge and village"], fix: [
+    ["Calidad Alta y Ultra: Arceus, el Pokémon perdido que escoltas (y su marca de llegada) y el portal de la grieta ya no parpadean ni salen encogidos o fuera de su sitio.",
+     "High and Ultra quality: Arceus, the lost Pokémon you escort (and its goal mark) and the rift portal no longer flicker or show up shrunk or out of place."],
+    ["Santuario de reto: el premio cuenta si estuviste dentro del círculo la mayor parte del reto (antes, sólo el último instante) y el objeto es uno que no llevas (antes podía tocarte uno que ya tenías y te quedabas sin nada).",
+     "Challenge shrine: the reward counts if you were inside the circle for most of the challenge (before, only the last instant) and the item is one you don't hold (before you could get one you already had and end up with nothing)."],
+    ["Ordenador: al volver de una partida, la aldea ya no se rehace entera y la salida por el portal va sin tirones.",
+     "Computer: when coming back from a run, the village is no longer rebuilt from scratch and the exit through the portal is smooth."]] },
+  { d: '2026-12-02', title: ["Encuentros que se ven de lejos", "Encounters you can spot from afar"], new: [
+    ["Chansey, Kecleon, Smeargle y Porygon se distinguen enseguida: cuando entran en tu pantalla salen un aro de su color en el suelo y un bocadillo con su icono y qué hacen («Tienda», «Huevo», «Pintor», «Mejora»). Al usarlos, se va. Sigue sin flechas: hay que encontrarlos.",
+     "Chansey, Kecleon, Smeargle and Porygon stand out at once: when they come on screen, a ring of their colour appears on the ground and a bubble with their icon and what they do («Shop», «Egg», «Painter», «Upgrade»). Once used, it goes away. Still no arrows: you have to find them."],
+    ["Cada uno con su decoración: Chansey, entre nidos de huevos; Kecleon, con su carro de madera de toldo de rayas, cajas de fruta y sacos; Smeargle, con el suelo pintado de colores y el rastro de su cola; y Porygon, con su terminal. En 3D en PC (calidad Alta o más) y en pixel art en el móvil.",
+     "Each one has its own scenery: Chansey among egg nests; Kecleon with a wooden cart with a striped awning, fruit crates and sacks; Smeargle with colourful paint on the ground and the trail of its tail; and Porygon with its terminal. In 3D on PC (High quality or above) and pixel art on mobile."],
+    ["Todos los encuentros sin usar (también templos y santuarios) levantan una columna de luz suave de su color: asoma aunque aún estén por debajo de tu pantalla, para encontrarlos dando vueltas.",
+     "Every unused encounter (temples and shrines too) gives off a soft beam of light in its colour: it peeks in even while they are still below your screen, so you can find them while exploring."]] },
+  { d: '2026-12-02', title: ["Menús a tu pantalla", "Menus that fit your screen"], new: [
+    ["Los menús crecen con la pantalla: en 1080p, 1440p o 4K (y en la app de Windows a pantalla completa) las letras, los botones y los paneles ya no se ven pequeños con medio menú vacío. En el móvil no cambia nada.",
+     "Menus now grow with your screen: at 1080p, 1440p or 4K (and in the Windows app in full screen) text, buttons and panels no longer look tiny with half the menu empty. Nothing changes on phones."],
+    ["Ajuste «Tamaño de la interfaz» (Ajustes › Gráficos › Pantalla): Automático (crece con la pantalla), Normal (como antes) o Grande.",
+     "New «Interface size» setting (Settings › Graphics › Display): Automatic (grows with the screen), Normal (as before) or Large."]],
+  chg: [
+    ["Pausa: tus ataques y tus pasivas, juntos en la primera página («Ataques y pasivas»); la build, la habilidad y los objetos, en la segunda («Objetos y build»).",
+     "Pause: your moves and passives are together on the first page («Moves and passives»); your build, ability and items are on the second («Items and build»)."],
+    ["Pokédex en el ordenador: la ficha es más ancha y el Pokémon va al lado de su nombre, así las estadísticas se ven sin bajar.",
+     "Pokédex on computer: the info panel is wider and the Pokémon sits next to its name, so the stats show without scrolling."],
+    ["Mejoras: todos los apartados van seguidos en una sola lista; las pestañas de arriba (y LB / RB con mando) saltan a cada uno y se encienden según por dónde vas.",
+     "Upgrades: all sections are now in one continuous list; the tabs at the top (and LB / RB on a controller) jump to each one and light up as you scroll."]] },
   { d: '2026-12-02', title: ["Filtros por cualquier cosa", "Filter by anything"], new: [
     ["Filtros para buscar lo que quieras: en la Pokédex, el Compendio y al elegir Pokémon en Mejoras, el botón «Filtros» abre una hoja con tipos (con dos, los que tienen los dos), región, rareza, tengo / me faltan, favoritos, shiny, legendario o singular, con mega, inicial, fases de evolución, si ataca con físico o especial y total de estadísticas. Se combinan entre sí.",
      "Filters to find whatever you want: in the Pokédex, the Compendium and when choosing a Pokémon in Upgrades, the «Filters» button opens a sheet with types (with two, those that have both), region, rarity, owned / missing, favourites, shiny, legendary or mythical, has a mega, starter, evolution stages, physical or special attacker and base stat total. They all combine."],

@@ -97,6 +97,7 @@ G.Game = (() => {
     D3.free();
     Bloom.free();
     G.Ultra3D.free();
+    if (G.Village && G.Village.release) G.Village.release();    // (1.5, bloque A: la aldea, si se quedó montada en PC)
     // (iPhone: ataques invisibles, 02-11-2026) También los sprites guardados de ataques y avisos.
     G.VFX.purge();
     G.Pickups.purge();
@@ -401,6 +402,8 @@ G.Game = (() => {
       else if (pool.length) pl.addMove(G.U.pick(pool));
       pl.setActive(0);
     }
+    // (1.5, bloque E) Sus estadísticas clásicas al empezar, ya con las Mejoras (la pausa y el resumen: «al empezar → ahora»).
+    pl.cl0 = G.Classic.of(pl);
 
     if (coop) {
       G.Coop.begin(coop, pl, coopApi);
@@ -798,6 +801,8 @@ G.Game = (() => {
     overArgs = [{
       dead, time, level: pl.level, kills: pl.kills, bosses: pl.bosses, coins, record, t1: pl.t1, t10: pl.t10, judge,
       moves: pl.moves, caught, dealt: pl.dmgDealt, taken: pl.dmgTaken, healed: pl.healed, megas: pl.mg ? pl.mg.uses : 0,
+      // (1.5, bloque E) Sus estadísticas clásicas al empezar y al acabar, y la fase a la que llegó.
+      cl: pl.cl0 ? { a: pl.cl0, b: G.Classic.of(pl), name: pl.mon.name } : null,
       // (Con los nombres traducidos, 29-10-2026: antes salían las claves, «recogidas» también en inglés o chino.)
       breakdown: Object.entries(parts).filter(([, v]) => v).map(([k, v]) => `${G.T(PART_NAME[k])} ${v}`).join(' · ') +
                  (mul > 1 ? ` · ×${mul.toFixed(2)} ${G.T('Fortuna')}` : '') + (spent ? ` · ${G.T('Gastado en la partida')} −${spent}` : '')
@@ -1432,7 +1437,7 @@ G.Game = (() => {
     if (rift) items.push({ y: rift.y, ent: rift });
     const arceus = pl && state !== 'ui' ? G.Judgment.drawable() : null;
     if (arceus) items.push({ y: arceus.y, ent: arceus });
-    if (pl && state !== 'ui') for (const d of G.Events.drawables().concat(G.Encounters.drawables(), G.Companion.drawables(pl))) items.push({ y: d.y, ent: d });
+    if (pl && state !== 'ui') for (const d of G.Events.drawables().concat(G.Encounters.drawables(), G.Companion.drawables(pl))) items.push({ y: d.flat ? d.y - 4000 : d.y, ent: d });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) {
       if (it.prop) G.World.drawProp(ctx, it.prop, t);
@@ -1553,7 +1558,7 @@ G.Game = (() => {
       }
       const arceus = pl && state !== 'ui' ? G.Judgment.drawable() : null;
       if (arceus) items.push({ y: arceus.y, ent: arceus });
-      if (pl && state !== 'ui') for (const d of G.Events.drawables().concat(G.Encounters.drawables(), G.Companion.drawables(pl))) items.push({ y: d.y, ent: d });
+      if (pl && state !== 'ui') for (const d of G.Events.drawables().concat(G.Encounters.drawables(), G.Companion.drawables(pl))) items.push({ y: d.flat ? d.y - 4000 : d.y, ent: d });
       items.sort((p, q) => p.y - q.y);
       const TS = G.World.TS, PX = G.World.GS, RAISE_W = G.Tiles.RAISE * PX, CAP_H = G.Tiles.CAP_H;
       // Dónde cae cada uno en la pantalla (P: sx, sy, k, ky, fx, fy) o null si no se ve.

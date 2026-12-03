@@ -1128,6 +1128,8 @@ G.I18n.add({
   "Vida bajo tu Pokémon": "HP under your Pokémon",
   "Una barra pequeña bajo tu Pokémon (y bajo tus compañeros) con la vida que le queda.": "A small bar under your Pokémon (and your teammates) with the HP it has left.",
   "Tamaño del HUD": "HUD size",
+  "Tamaño de la interfaz": "Interface size",
+  "Menús, pausa, Pokédex, Mejoras y ventanas. Automático: crece con la pantalla (en 1080p, una vez y media). Normal: como en una pantalla de portátil. En el móvil no cambia.": "Menus, pause, Pokédex, Upgrades and pop-ups. Automatic: grows with the screen (one and a half times at 1080p). Normal: as on a laptop screen. No change on phones.",
   "Zoom de la cámara": "Camera zoom",
   "Lejos": "Far",
   "Cerca": "Close",
@@ -3240,6 +3242,8 @@ G.I18n.add({
   "Cambiar de Pokémon": "Change Pokémon",
   // 1.0, bloque B: plantillas a pantalla completa (pausa y resumen)
   "Pasivas y objetos": "Passives and items",
+  "Ataques y pasivas": "Moves and passives",
+  "Objetos y build": "Items and build",
   "Shinies": "Shinies",
   "Páginas": "Pages",
   "Cooperativo: la partida sigue.": "Co-op: the game keeps going.",
@@ -3257,6 +3261,8 @@ G.I18n.add({
 // (1.0, bloque E) Encuentros del mapa: Kecleon, templo de vitaminas, Smeargle, santuario de reto y Porygon.
 G.I18n.add({
   'Hablar': 'Talk', 'Retar': 'Challenge', 'Irse': 'Leave', 'Ninguna': 'None', 'No olvidar nada': 'Forget nothing',
+  // (1.5, bloque D) La marca encima de los Pokémon de encuentro («Tienda» y «Mejora» ya estaban).
+  'Huevo': 'Egg', 'Pintor': 'Painter',
   'Kecleon, tendero ambulante': 'Kecleon, travelling merchant', 'Templo de vitaminas': 'Vitamin temple',
   'Santuario de reto': 'Challenge shrine', 'Santuario maldito': 'Cursed shrine',
   'Más PS': 'HP Up', 'Proteína': 'Protein', 'Calcio': 'Calcium', 'Hierro': 'Iron', 'Carburante': 'Carbos', 'Más PP': 'PP Up',
@@ -3335,4 +3341,11 @@ G.I18n.add({
   'Hacen daño': 'Deal damage', 'No hacen daño': 'No damage', 'Evolucionan': 'Can evolve', 'Qué mejora': 'What it improves',
   'Defensa y vida': 'Defense and HP', 'Botín y experiencia': 'Loot and experience', 'Estados': 'Status effects', 'Más daño': 'Most damage',
   'Menos recarga': 'Shortest cooldown', 'Orden del juego': 'Game order'
+});
+
+// ---------------- estadísticas clásicas (1.5, bloque E, js/systems/classic.js) ----------------
+G.I18n.add({
+  'PS': 'HP', 'Como en los juegos': 'As in the games', 'al empezar → ahora': 'at the start → now', 'Oficial': 'Official',
+  'al empezar → al acabar': 'at the start → at the end',
+  'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).'
 });

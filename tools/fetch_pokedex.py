@@ -105,6 +105,7 @@ def one(dex):
         'atk': atk,
         'pa': pa, 'sa': sa, 'df': base['defense'], 'sd': base['special-defense'],
         'bst': bst,
+        'st': [base['hp'], base['attack'], base['defense'], base['special-attack'], base['special-defense'], base['speed']],
         'height': p['height'],
         'rarity': rarity(bst, dex, s.get('is_legendary'), s.get('is_mythical')),
         'starter': dex in STARTERS,
@@ -133,6 +134,7 @@ def main():
         ' *',
         ' * hp/spd/atk son stats de juego derivados de los stats base.',
         ' * pa/sa: daño de sus ataques físicos/especiales (atk = el mayor) · df/sd: Defensa y Defensa Especial base.',
+        ' * st: los oficiales (PS, Ataque, Defensa, At. Esp., Def. Esp., Velocidad): estadísticas clásicas (G.Classic).',
         ' * rarity 1-5 para el gacha · gen = generación (banner) · starter = test',
         ' * leg = legendario o singular (sólo salen en las grietas)',
         ' */',
@@ -142,7 +144,7 @@ def main():
         o = {
             'dex': r['dex'], 'name': r['name'], 'types': r['types'],
             'hp': r['hp'], 'spd': r['spd'], 'atk': r['atk'],
-            'pa': r['pa'], 'sa': r['sa'], 'df': r['df'], 'sd': r['sd'],
+            'pa': r['pa'], 'sa': r['sa'], 'df': r['df'], 'sd': r['sd'], 'st': r['st'],
             'rarity': r['rarity'], 'bst': r['bst'],
             'starter': r['starter'], 'gen': r['gen'],
         }

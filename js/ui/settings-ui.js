@@ -267,6 +267,9 @@ G.SettingsUI = (() => {
           G.Settings.touch ? 'Cuánto se acerca la cámara en la partida.' : 'Cuánto se acerca la cámara en la partida. También con la rueda del ratón mientras juegas.'),
         choice('hudScale', [[1, 'Normal'], [1.25, 'Grande'], [1.5, 'Muy grande']], 'Tamaño del HUD',
           'Vida, nivel, reloj y ataques de la partida. En pantallas grandes ya sale algo más grande.'),
+        // (1.5, bloque H) Menús, pausa y ventanas: crecen con la pantalla (core/uiscale.js).
+        choice('uiScale', [['auto', 'Automático'], ['normal', 'Normal'], ['big', 'Grande']], 'Tamaño de la interfaz',
+          'Menús, pausa, Pokédex, Mejoras y ventanas. Automático: crece con la pantalla (en 1080p, una vez y media). Normal: como en una pantalla de portátil. En el móvil no cambia.'),
         canFull() ? `<button type="button" class="list-row set-row set-switch" role="switch" aria-checked="${isFull()}" id="set-full">`
             + label('Pantalla completa', 'Sin barras del navegador.') + '<span class="sw" aria-hidden="true"></span></button>'
           : iosTip() ? `<div class="list-row set-row">${label('Pantalla completa', esc(IOS_TIP))}</div>` : '');

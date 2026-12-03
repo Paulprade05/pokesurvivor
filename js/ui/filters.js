@@ -134,13 +134,14 @@ G.Filt = (() => {
   }
 
   const SORTS = [['num', 'Nº'], ['name', 'Nombre'], ['rar', 'Rareza'], ['new', 'Recién conseguidos'], ['used', 'Más usados'],
-    ['bst', 'Más fuertes'], ['hp', 'Vida'], ['atk', 'Ataque'], ['df', 'Defensa'], ['sd', 'Def. Esp.'], ['spd', 'Velocidad']];
-  const STAT = { bst: p => p.bst || 0, hp: p => p.hp || 0, atk: p => p.atk || 0, df: p => p.df || 0, sd: p => p.sd || 0, spd: p => p.spd || 0 };
+    ['bst', 'Más fuertes'], ['hp', 'PS'], ['atk', 'Ataque'], ['df', 'Defensa'], ['sd', 'Def. Esp.'], ['spd', 'Velocidad']];
+  // (1.5, bloque E) Los números oficiales, como en los juegos («Ataque»: el mayor de Ataque y At. Esp., como atk).
+  const ST = p => p.st || [0, 0, 0, 0, 0, 0];
+  const STAT = { bst: p => p.bst || 0, hp: p => ST(p)[0], atk: p => Math.max(ST(p)[1], ST(p)[3]), df: p => p.df || 0, sd: p => p.sd || 0, spd: p => ST(p)[5] };
   /** El número de esa estadística, como se enseña (o '' si no es una estadística). */
   function statOf(p, key) {
     if (!STAT[key]) return '';
-    const v = STAT[key](p);
-    return key === 'atk' ? '×' + (Math.round(v * 100) / 100).toLocaleString(G.I18n ? G.I18n.locale : 'es') : String(Math.round(v));
+    return String(Math.round(STAT[key](p)));
   }
   /** Ordena list (en su sitio) por key. o.ownFirst: al ordenar por nombre, los que no tienes al final. */
   function monSort(list, key, o = {}) {

@@ -146,8 +146,10 @@ G.LayoutUI = (() => {
     const w = innerWidth, h = innerHeight, r = G.Touch.R(w, h), { S, BAR_W, PR } = dims(w, h);
     const place = (k, ww, hh) => {
       const n = el.querySelector(`[data-k="${k}"]`);
-      n.style.left = (pos[k][0] - ww / 2) + 'px'; n.style.top = (pos[k][1] - hh / 2) + 'px';
-      n.style.width = ww + 'px'; n.style.height = hh + 'px';
+      // (1.5, bloque H) Medidas de la pantalla (las del HUD); el editor lleva el zoom de la interfaz: en sus píxeles.
+      const z = G.UIScale.k;
+      n.style.left = (pos[k][0] - ww / 2) / z + 'px'; n.style.top = (pos[k][1] - hh / 2) / z + 'px';
+      n.style.width = ww / z + 'px'; n.style.height = hh / z + 'px';
       return n;
     };
     place('bar', BAR_W, S);

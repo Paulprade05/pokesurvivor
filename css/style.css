@@ -135,6 +135,11 @@
   --sa-r: env(safe-area-inset-right, 0px);
   --sa-b: env(safe-area-inset-bottom, 0px);
   --sa-l: env(safe-area-inset-left, 0px);
+  /* Tamaño de la interfaz (1.5, bloque H; js/core/uiscale.js): --uiz es el zoom de todo lo que no es el
+     lienzo del juego. Con zoom, los vw / vh también se multiplican: dentro de la interfaz se usan
+     --vw / --vh / --dvh, que son 1vw, 1vh y 1dvh de la pantalla en sus píxeles (calc(50 * var(--vw))). */
+  --uiz: 1;
+  --vw: calc(1vw / var(--uiz)); --vh: calc(1vh / var(--uiz)); --dvh: calc(1dvh / var(--uiz));
   /* Táctil y barra de arriba: --ctl es el alto de sus botones; --bar-h, el hueco
      que le dejan las pantallas que la enseñan (se suma a --sa-t). */
   --tap: 44px;                /* 40 en el móvil (modo compacto, abajo) */
@@ -222,6 +227,9 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 /* position: fixed + inset: 0 en vez de 100vw / 100vh: en iPhone (sobre todo
    abierto desde la pantalla de inicio) los vh no cuadraban con la ventana. */
 #game { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+/* Tamaño de la interfaz (1.5, bloque H): pantallas, barra de arriba, avisos y ventanas crecen con la
+   pantalla (--uiz, js/core/uiscale.js). Ni el lienzo del juego ni la carga (que sale antes de saber la escala). */
+body > :not(#game, #boot, #rotate, script, noscript) { zoom: var(--uiz); }
 /* iPhone como app (mobile.js, html.ios-app): tras girarlo, iOS a veces deja la ventana con el
    alto de antes y salía una franja abajo. Se mide con la pantalla (--app-w / --app-h). */
 html.ios-app, html.ios-app body { width: var(--app-w, 100%); height: var(--app-h, 100%); }
@@ -713,7 +721,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
 .cell .partner { position: absolute; top: 3px; right: 5px; font-size: 12px; }
 .grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 8px; max-height: 56vh; overflow-y: auto; padding: 4px;
+  gap: 8px; max-height: calc(56 * var(--vh)); overflow-y: auto; padding: 4px;
 }
 /* Recuadro interior (ficha, tabla de probabilidades...). */
 .panel { background: rgba(1, 6, 3, .35); border: 0; border-radius: var(--rad-l); box-shadow: 0 0 0 1.5px var(--line-1), inset 0 2px 8px rgba(0, 0, 0, .4); padding: 14px; }
@@ -882,7 +890,7 @@ body.pad :is(.kbd-hint, .card .key) { display: none !important; }
  * pantalla. Sólo con mando (body.pad); no tapa clics. */
 .pad-bar {
   position: fixed; left: 50%; bottom: 8px; z-index: 9000; transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
-  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; width: max-content; max-width: calc(100vw - 24px);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; width: max-content; max-width: calc(100 * var(--vw) - 24px);
   padding: 5px 14px; border-radius: var(--rad-pill); background: rgba(10, 16, 9, .88); color: var(--ink);
   box-shadow: 0 0 0 1.5px var(--bark), 0 0 0 2.5px var(--bark-ink), var(--sh-2); font: 600 13px/1.2 var(--font);
   transition: opacity .18s, transform .18s;
@@ -972,7 +980,7 @@ body.pad .dd-opt.act { outline: 2px solid var(--c-yellow); outline-offset: -2px;
   .topbar .tb-more { display: inline-flex; }
   .tb-menu {
     display: none; position: absolute; z-index: 1; top: calc(100% + 8px); right: 0;
-    min-width: 240px; max-width: calc(100vw - 24px); padding: 6px;
+    min-width: 240px; max-width: calc(100 * var(--vw) - 24px); padding: 6px;
     flex-direction: column; gap: 2px;
     border-radius: var(--rad-l); background: var(--panel-bg); background-clip: padding-box; border: 5px solid transparent; border-image: var(--fr-s); box-shadow: var(--sh-pop);
     pointer-events: auto; animation: drop-in .16s var(--ease);
@@ -1023,7 +1031,7 @@ body.pad .dd-opt.act { outline: 2px solid var(--c-yellow); outline-offset: -2px;
   .cur-ico img { width: 20px; height: 20px; }
   #user-pill { padding: 0 12px 0 6px; max-width: 180px; }
   .topbar .tb-btn .ui-svg { width: 19px; height: 19px; }
-  .tb-menu { min-width: 210px; padding: 4px; top: calc(100% + 4px); max-height: calc(100vh - var(--bar-h) - 8px); overflow-y: auto; }
+  .tb-menu { min-width: 210px; padding: 4px; top: calc(100% + 4px); max-height: calc(100 * var(--vh) - var(--bar-h) - 8px); overflow-y: auto; }
   .tb-menu .tb-btn, .topbar .tb-menu .tb-btn { height: 40px; font-size: 14px; }
 }
 /* Ventanas que tapan la barra (Ajustes, Novedades, Perfil...): la barra se esconde. */
@@ -1152,7 +1160,7 @@ html.rot .rotate { display: none !important; }
 
 /* ---------- 14. Inicio de sesión ---------- */
 .logo { position: relative; text-align: center; margin-bottom: 14px; }
-.logo .t1 { font-size: clamp(38px, 9vw, 52px); }
+.logo .t1 { font-size: clamp(38px, calc(9 * var(--vw)), 52px); }
 .logo .t2 {
   display: inline-block; margin-top: 12px; padding: 3px 12px; border-radius: var(--rad-pill);
   background: rgba(80, 160, 90, .28); border: 1px solid rgba(120, 170, 240, .35);
@@ -1176,7 +1184,7 @@ html.rot .rotate { display: none !important; }
     padding: max(18px, var(--sa-t)) max(18px, var(--sa-r)) max(10px, var(--sa-b)) max(18px, var(--sa-l)); }
   .login-box > * { flex: none; }
   .login-box .logo { margin-bottom: 8px; }
-  .login-box .logo .t1 { font-size: clamp(32px, 9.5vw, 40px); }
+  .login-box .logo .t1 { font-size: clamp(32px, calc(9.5 * var(--vw)), 40px); }
   .login-box .logo .t2 { margin-top: 8px; }
   .login-tag { margin-bottom: 4px; font-size: 13px; line-height: 1.4; }
   .login-official { margin-bottom: 12px; }
@@ -1193,7 +1201,7 @@ html.rot .rotate { display: none !important; }
 }
 @media (max-width: 599px) and (min-height: 760px) {
   .login-box .logo { margin: 12px 0 12px; }
-  .login-box .logo .t1 { font-size: clamp(36px, 11vw, 46px); }
+  .login-box .logo .t1 { font-size: clamp(36px, calc(11 * var(--vw)), 46px); }
   .login-box .logo .t2 { display: inline-block; margin-top: 12px; }
   .login-official { margin-bottom: 18px; }
   .login-main .row { margin-top: 16px; }
@@ -1231,7 +1239,7 @@ html.rot .rotate { display: none !important; }
 /* ---------- 15. Test de personalidad, resultado e iniciales ---------- */
 .test-box { width: min(620px, 100%); }
 #test-count { margin: 0 0 6px; font: 600 var(--fs-xs)/1.3 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.q { font: 600 clamp(20px, 4.6vw, 26px)/1.3 var(--font-display); margin: 0 0 18px; min-height: 2.6em; }
+.q { font: 600 clamp(20px, calc(4.6 * var(--vw)), 26px)/1.3 var(--font-display); margin: 0 0 18px; min-height: 2.6em; }
 .answers { display: flex; flex-direction: column; gap: 10px; counter-reset: ans; }
 .answer {
   appearance: none; cursor: pointer; position: relative;
@@ -1254,7 +1262,7 @@ html.rot .rotate { display: none !important; }
 /* Resultado: la personalidad y el compañero, con el escenario en el centro. */
 .result { width: min(520px, 100%); text-align: center; }
 .result > .sub { margin-bottom: 2px; }
-.result .trait { font: 700 clamp(30px, 8vw, 42px)/1.1 var(--font-display); color: var(--c-yellow); margin: 2px 0 10px; }
+.result .trait { font: 700 clamp(30px, calc(8 * var(--vw)), 42px)/1.1 var(--font-display); color: var(--c-yellow); margin: 2px 0 10px; }
 #res-text { margin: 0 auto 6px; max-width: 44ch; color: var(--ink); line-height: 1.5; }
 .result h3 { margin: 6px 0 2px; font-size: var(--fs-xl); }
 .res-acts { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 16px; }
@@ -1337,7 +1345,7 @@ html.rot .rotate { display: none !important; }
  * mide lo mismo que su canvas (menu.js lo ajusta: píxeles enteros). */
 #scr-menu {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 460px); grid-template-rows: minmax(min-content, 1fr);
-  align-items: center; column-gap: clamp(24px, 4vw, 64px);
+  align-items: center; column-gap: clamp(24px, calc(4 * var(--vw)), 64px);
   padding: calc(var(--bar-h) + var(--sa-t) + 8px) max(40px, var(--sa-r)) max(28px, var(--sa-b)) max(40px, var(--sa-l));
   overflow-y: auto; overscroll-behavior: contain;
   background: linear-gradient(90deg, rgba(2, 8, 4, 0) 30%, rgba(2, 8, 4, .55));
@@ -1434,7 +1442,7 @@ body:has(#vil-quick:not(.hidden)) .tb-acts { display: none; }
 .vq-stats .ms span { color: var(--muted); font-size: var(--fs-xs); }
 .vil-act {
   position: absolute; left: 50%; bottom: calc(max(22px, var(--sa-b)) + 26px); transform: translateX(-50%);
-  display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px 6px 12px; max-width: calc(100vw - 32px);
+  display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px 6px 12px; max-width: calc(100 * var(--vw) - 32px);
   border: 0; border-radius: var(--rad-pill); background: linear-gradient(180deg, #1f3626, #0a150d); color: var(--ink);
   cursor: pointer; font: inherit; box-shadow: var(--bark-edge), 0 6px 18px rgba(0, 0, 0, .5); animation: va-in var(--t-med) var(--ease-pop);
 }
@@ -1444,7 +1452,7 @@ body:has(#vil-quick:not(.hidden)) .tb-acts { display: none; }
 .vil-act-ico { display: grid; place-items: center; line-height: 0; }
 .vil-act-txt { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .vil-act-txt b { font: 600 var(--fs-l)/1.1 var(--font-display); }
-.vil-act-txt small { max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; font-size: var(--fs-xs); }
+.vil-act-txt small { max-width: calc(52 * var(--vw)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; font-size: var(--fs-xs); }
 .vil-key { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: var(--rad-s);
   background: rgba(1, 6, 3, .5); border: 1px solid var(--line-3); font: 700 var(--fs-m)/1 var(--font); }
 .vil-act.play .vil-key { background: rgba(16, 32, 11, .12); border-color: rgba(16, 32, 11, .3); }
@@ -1482,7 +1490,7 @@ body:not(.touch) .vil-run { display: none; }
 /* Tu choza (js/ui/home-ui.js): panel a la derecha; a la izquierda se ve tu choza en la aldea. */
 .vil-home {
   position: absolute; top: calc(var(--bar-top) + var(--bar-h) + 6px); right: max(16px, var(--sa-r)); bottom: max(16px, var(--sa-b));
-  display: flex; flex-direction: column; width: min(420px, calc(100vw - max(16px, var(--sa-l)) - max(16px, var(--sa-r))));
+  display: flex; flex-direction: column; width: min(420px, calc(100 * var(--vw) - max(16px, var(--sa-l)) - max(16px, var(--sa-r))));
   padding: 10px 12px 12px; border-radius: var(--rad-l); background: var(--surface-float); box-shadow: var(--sh-pop);
   animation: vq-in var(--t-med) var(--ease);
 }
@@ -1513,7 +1521,7 @@ body:not(.touch) .vil-run { display: none; }
 .vh-foot { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .vh-desc { min-height: 2.5em; margin: 0; color: var(--muted); font-size: var(--fs-s); }
 @media (max-height: 520px) {
-  .vil-home { top: calc(var(--bar-top) + var(--bar-h) - 2px); width: min(400px, 52vw); }
+  .vil-home { top: calc(var(--bar-top) + var(--bar-h) - 2px); width: min(400px, calc(52 * var(--vw))); }
   .vh-item { min-height: 52px; padding: 6px 8px; }
   .vh-desc { min-height: 0; }
 }
@@ -1540,12 +1548,12 @@ body:not(.touch) .vil-run { display: none; }
 .menu-left { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
 .menu-right { display: flex; flex-direction: column; gap: 12px; min-width: 0; width: 100%; justify-self: end; }
 .menu-left .logo { margin-bottom: 4px; }
-.menu-left .logo .t1 { font-size: clamp(44px, 5.4vw, 76px); }
+.menu-left .logo .t1 { font-size: clamp(44px, calc(5.4 * var(--vw)), 76px); }
 /* Frase amarilla torcida en la esquina del título, como las de Minecraft. */
 .splash {
   --sx: 55%;
   position: absolute; right: 0; top: 40%; z-index: 3; width: max-content; max-width: 12em;
-  font: 700 clamp(12px, 1.2vw, 16px)/1.15 var(--font-display); color: #fff35a; letter-spacing: 0;
+  font: 700 clamp(12px, calc(1.2 * var(--vw)), 16px)/1.15 var(--font-display); color: #fff35a; letter-spacing: 0;
   text-shadow: 0 2px 0 #6b5a00, 0 0 8px rgba(0, 0, 0, .65); pointer-events: none;
   transform: translateX(var(--sx)) rotate(-14deg); animation: splash-pulse .9s ease-in-out infinite alternate;
 }
@@ -1663,7 +1671,7 @@ body:not(.touch) .vil-run { display: none; }
 /* Pantallas de poca altura (portátiles): todo un poco más justo. */
 @media (max-height: 759px) and (min-height: 521px) and (orientation: landscape) {
   .partner-stage { width: 260px; height: 200px; }
-  .menu-left .logo .t1 { font-size: clamp(40px, 4.6vw, 60px); }
+  .menu-left .logo .t1 { font-size: clamp(40px, calc(4.6 * var(--vw)), 60px); }
   .menu-item.play { min-height: 64px; }
   .menu-item.play .mi-t { font-size: 26px; }
   .menu-item.tile { min-height: 96px; padding: 10px 6px 8px; gap: 4px; }
@@ -1682,7 +1690,7 @@ body:not(.touch) .vil-run { display: none; }
   .menu-right { justify-self: center; align-self: end; gap: 10px; }
   .menu-left { gap: 8px; }
   .menu-left .logo { margin-bottom: 0; }
-  .menu-left .logo .t1 { font-size: clamp(36px, 10vw, 52px); }
+  .menu-left .logo .t1 { font-size: clamp(36px, calc(10 * var(--vw)), 52px); }
   .logo .t2 { margin-top: 10px; }
   /* En el móvil de pie no hay hueco para la frase: tapaba el final de «PokéSurvivor». */
   @media (max-width: 599px) { .splash { display: none; } }
@@ -1743,7 +1751,7 @@ body:not(.touch) .vil-run { display: none; }
   #scr-menu { row-gap: 8px;
     padding: calc(var(--bar-h) + var(--sa-t) + 2px) max(12px, var(--sa-r)) max(10px, var(--sa-b)) max(12px, var(--sa-l)); }
   .menu-left { gap: 6px; }
-  .menu-left .logo .t1 { font-size: clamp(32px, 9.5vw, 40px); }
+  .menu-left .logo .t1 { font-size: clamp(32px, calc(9.5 * var(--vw)), 40px); }
   .partner-card { gap: 12px; }
   .partner-stage { width: 184px; height: 138px; border-radius: 20px; }
   .partner-info { gap: 4px; padding: 6px 12px 8px; border-radius: 14px; }
@@ -1796,7 +1804,7 @@ body:not(.touch) .vil-run { display: none; }
   .logo .t2 { display: none; }
   .splash { --sx: 45%; top: 75%; font-size: 11px; max-width: 9em; }
   .partner-card { gap: 4px; min-height: 0; }
-  .partner-stage { width: auto; height: clamp(110px, calc(100vh - 170px), 240px); aspect-ratio: 4 / 3; max-width: 100%; border-radius: 18px; }
+  .partner-stage { width: auto; height: clamp(110px, calc(100 * var(--vh) - 170px), 240px); aspect-ratio: 4 / 3; max-width: 100%; border-radius: 18px; }
   .partner-info { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; padding: 3px 12px; gap: 2px 8px; border-radius: 14px; }
   .partner-card .nm { font-size: 18px; }
   .partner-card .seg { margin: 0; }
@@ -1950,7 +1958,7 @@ body.touch .touch-hint { display: block; }
      (29-10-2026: debajo de la barra, a la derecha, tapaba los filtros de la Pokédex, la cabecera del Compendio o las
      pestañas de la Tienda; abajo pisaba los avisos y «Jugar»). No para los toques. */
   .ach-pop { top: calc(var(--bar-top) + 1px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
-    animation: pop-x .2s ease-out; width: max-content; max-width: min(300px, 38vw); padding: 4px 12px; gap: 8px; pointer-events: none; }
+    animation: pop-x .2s ease-out; width: max-content; max-width: min(300px, calc(38 * var(--vw))); padding: 4px 12px; gap: 8px; pointer-events: none; }
   .ach-pop b { font-size: 13px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .ach-pop small { display: block; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ach-pop > img, .ach-pop > canvas { flex: none; max-height: 30px; width: auto; }
@@ -2350,6 +2358,10 @@ body.touch .dx-tab { min-height: var(--tap); }
 .dx-stat.up .dx-bar > i { background: linear-gradient(90deg, var(--c-green), var(--ok)); }
 .dx-stat.down > span:first-child, .dx-stat.down > b { color: var(--err); }
 .dx-stat.down .dx-bar > i { background: linear-gradient(90deg, var(--c-red-btn), var(--err)); }
+/* (1.5, bloque E) Lo que sube del oficial (naturaleza y Mejoras), pequeño al lado del número clásico. */
+.dx-stat > b { white-space: nowrap; }
+.dx-cl { margin-left: 5px; font: 600 11px/1 var(--font); color: var(--ok); }
+.dx-cl.down { color: var(--err); }
 /* Naturaleza, habilidad y MT: una fila cada una; a la derecha, el objeto de la Mochila que la cambia. */
 .dx-extra { gap: 0; padding: 2px 12px; }
 .dx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 0; }
@@ -2540,6 +2552,21 @@ body.touch .dx-tab { min-height: var(--tap); }
   .dx-hero { gap: 5px; }
 }
 
+/* ---- (1.5, bloque H) Pokédex en el ordenador: ficha más ancha y su cabecera en fila ----
+ * El Pokémon a la izquierda y, a su lado, nombre, rareza, tipos y Normal / Shiny; debajo, «Compañero» y «Planear
+ * build» lado a lado. Así las estadísticas se ven sin bajar (antes la ficha las cortaba). La rejilla pierde una
+ * columna. (La interfaz ya crece con la pantalla: estas medidas son las de 1280×720.) */
+@media (min-width: 900px) and (min-height: 600px) {
+  .dex-main { grid-template-columns: minmax(0, 1fr) clamp(400px, 47%, 560px); }
+  .dx-hero { display: grid; grid-template-columns: 168px minmax(0, 1fr); column-gap: 14px; row-gap: 8px; align-content: start; }
+  .dx-hero > * { grid-column: 2; min-width: 0; }
+  .dx-stage { grid-column: 1; grid-row: 1 / span 3; height: 140px; }
+  .dx-id { align-self: end; }
+  .dx-seg { justify-self: start; }
+  .dx-hero > .dx-foot { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); align-items: center; gap: 8px; }
+  .dx-foot > * { margin: 0; }
+}
+
 /* ---- Mejoras (rehecha el 26-10-2026): el Pokémon y una fila baja por mejora ----
  * A la izquierda (tumbado y ordenador; arriba de pie) el Pokémon: escenario, la «cara»
  * del selector (un <select> nativo invisible encima: en el iPhone abre su rueda), tipos y
@@ -2629,6 +2656,11 @@ body.pad .upg-detail:not(:empty) { display: grid; gap: 4px; padding: 10px 12px; 
 .upg-num { flex: none; margin-left: auto; padding-left: 6px; font: 600 var(--fs-xs)/1 var(--font-display); color: var(--muted); font-variant-numeric: tabular-nums; }
 .upg-num b { font-size: var(--fs-s); font-weight: 600; color: var(--ink); }
 .upg-info > small { display: block; font-size: var(--fs-s); line-height: 1.3; color: var(--muted); }
+/* (1.5, bloque E) En números clásicos: «At. Esp. 109 → 113». */
+.upg-cl { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 1px; }
+.upg-cl .cl-ch { justify-content: flex-start; gap: 5px; }
+.upg-cl .cl-l { font-size: var(--fs-xs); }
+.upg-cl .cl-a, .upg-cl .cl-b { font-size: var(--fs-s); }
 /* Nivel: un segmento por nivel. */
 .upg-pips { display: flex; gap: 2px; margin-top: 3px; }
 .upg-pips > i { flex: 1 1 0; height: 4px; border-radius: 2px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line-1); }
@@ -2704,7 +2736,7 @@ body.pad .upg-detail:not(:empty) { display: grid; gap: 4px; padding: 10px 12px; 
   .upg-box .upg-body { grid-template-columns: 146px minmax(0, 1fr); align-items: start; gap: 10px; }
   .upg-mon {
     position: sticky; top: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; padding: 6px; border-radius: 12px;
-    max-height: calc(100vh - 66px - var(--sa-t) - var(--sa-b)); max-height: calc(100dvh - 66px - var(--sa-t) - var(--sa-b));
+    max-height: calc(100 * var(--vh) - 66px - var(--sa-t) - var(--sa-b)); max-height: calc(100 * var(--dvh) - 66px - var(--sa-t) - var(--sa-b));
     overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
   }
   .upg-mon::-webkit-scrollbar { display: none; }
@@ -5344,6 +5376,27 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
 .pz-sl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 14px/1.2 var(--font); color: var(--muted); }
 .pz-st-row > b { text-align: right; font: 700 15px/1.1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pz-st-row > b > small { display: block; font: 500 11px/1.2 var(--font); color: var(--muted); }
+/* (1.5, bloque E) Las seis clásicas: nombre, número grande, barra y «al empezar → +lo que ha subido». */
+.pz-cl { margin-bottom: 10px; }
+.pz-cl-h { margin: 0 0 4px; font: 700 14px/1.2 var(--font-display); color: #b9f07a; }
+.pz-cl-h small { font: 500 12px/1.2 var(--font); color: var(--muted); }
+.pz-cl-row { display: grid; grid-template-columns: 30px minmax(64px, 7.5em) 3.2em minmax(80px, 440px) minmax(0, 1fr); align-items: center; gap: 10px; min-height: 36px; padding: 2px 0; border-bottom: 1px solid rgba(200, 160, 110, .12); }
+.pz-cl-v { text-align: right; font: 700 20px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.pz-cl-bar { height: 8px; border-radius: 4px; background: rgba(1, 6, 3, .55); overflow: hidden; }
+.pz-cl-bar > i { display: block; height: 100%; border-radius: inherit; }
+.pz-cl-row > small { display: flex; align-items: baseline; gap: 12px; font: 500 14px/1.2 var(--font); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pz-cl-life { color: var(--ink); font-weight: 600; }
+.pz-cl-from em { font-style: normal; font-weight: 700; }
+.pz-cl-from em.up, .cl-ch.up .cl-b { color: #b9f07a; }
+.pz-cl-from em.down, .cl-ch.down .cl-b { color: #ff8a7a; }
+/* «antes → después» (G.Classic.box/change): cartas de nivel, vitaminas, Mejoras y fin de partida (y el bloque F). */
+.cl-box { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 8px; padding: 6px 10px; border-radius: var(--rad-m, 10px); background: rgba(1, 6, 3, .45); }
+.cl-t { font: 500 12px/1.2 var(--font); color: var(--muted); }
+.cl-ch { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; justify-content: center; font-variant-numeric: tabular-nums; }
+.cl-l { font: 500 13px/1.2 var(--font); color: var(--muted); }
+.cl-a, .cl-b { font: 700 18px/1.1 var(--font-display); }
+.cl-a { opacity: .8; }
+.cl-arr { font-style: normal; color: var(--muted); }
 /* Pasivas: medallón con su nivel, nombre, rombos y lo que evolucionan (las que usa uno de tus ataques, con borde verde). */
 .pz-plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pz-pas { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px 10px 7px 8px; border-radius: var(--rad-m); background: var(--card-bg); box-shadow: var(--bark-edge); }
@@ -5394,6 +5447,11 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
   .pz-st-row { min-height: 28px; grid-template-columns: 26px minmax(0, 1fr) auto; }
   .pz-sl { font-size: 13px; }
   .pz-st-row > b { font-size: 14px; }
+  .pz-cl-row { min-height: 26px; grid-template-columns: 26px minmax(56px, 6.5em) 2.8em minmax(40px, 1fr) minmax(0, auto); gap: 6px; }
+  .pz-cl-v { font-size: 16px; }
+  .pz-cl-row > small { flex-direction: row; gap: 6px; font-size: 11.5px; }
+  .cl-box { margin-top: 4px; padding: 3px 8px; }
+  .cl-a, .cl-b { font-size: 15px; }
   .pz-plist { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .pz-pas { padding: 4px 8px 4px 6px; gap: 10px; }
   .pz-pt > b { font-size: 14px; }
@@ -5465,7 +5523,7 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
   .sl-row > .sl > img { width: 30px; height: 30px; }
   /* (En su propia línea, a todo el ancho: «Cambiar opciones», arriba a la derecha, sólo
      ocupa la primera; si no, con la cabecera estrecha, las dos tiras iban una debajo de otra.) */
-  .lvl-slots { flex: 0 0 calc(100% + min(40vw, 300px)); justify-content: flex-start; margin: 0 calc(-1 * min(40vw, 300px)) 0 0; gap: 2px 14px; }
+  .lvl-slots { flex: 0 0 calc(100% + min(calc(40 * var(--vw)), 300px)); justify-content: flex-start; margin: 0 calc(-1 * min(calc(40 * var(--vw)), 300px)) 0 0; gap: 2px 14px; }
   .lvl-slots .sl-row > .sl { --tile: 24px; border-radius: 7px; }
   .lvl-slots .sl-row > .sl > img { width: 20px; height: 20px; }
 }
@@ -5476,7 +5534,7 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
 body:has(> #topbar.hidden) .ach-pop { top: auto; bottom: max(12px, var(--sa-b)); pointer-events: none; }
 body:has(> #topbar.hidden):not(:has(> .scr:not(.hidden))) .ach-pop {
   top: calc(max(8px, var(--sa-t)) + 56px); bottom: auto; left: auto; right: max(10px, var(--sa-r));
-  transform: none; max-width: min(320px, 46vw); padding: 6px 12px; gap: 8px; pointer-events: none;
+  transform: none; max-width: min(320px, calc(46 * var(--vw))); padding: 6px 12px; gap: 8px; pointer-events: none;
   animation-name: drop-in;
 }
 body:has(> #topbar.hidden):not(:has(> .scr:not(.hidden))) .ach-pop b { font-size: var(--fs-s); }
@@ -5489,13 +5547,13 @@ body:has(> #topbar.hidden):not(:has(> .scr:not(.hidden))) .ach-pop small { font-
 @media (max-height: 520px) {
   /* (Con la pausa o las cartas abiertas, abajo a la derecha, como antes.) */
   body:has(> #topbar.hidden) .ach-pop { left: auto; right: max(12px, var(--sa-r)); transform: none; animation-name: pop; }
-  body:has(> #topbar.hidden):not(:has(> .scr:not(.hidden))) .ach-pop { top: calc(max(8px, var(--sa-t)) + 118px); max-width: min(280px, 40vw); }
+  body:has(> #topbar.hidden):not(:has(> .scr:not(.hidden))) .ach-pop { top: calc(max(8px, var(--sa-t)) + 118px); max-width: min(280px, calc(40 * var(--vw))); }
 }
 /* Resumen de la partida («Has caído…», 29-10-2026): arriba a la derecha y estrecho, al lado del título (abajo tapaba
    «Volver al menú»). */
 body:has(> #scr-over:not(.hidden)) .ach-pop {
   top: calc(max(6px, var(--sa-t)) + 4px); bottom: auto; left: auto; right: max(10px, var(--sa-r)); transform: none;
-  width: max-content; max-width: min(300px, 30vw); padding: 5px 10px; gap: 8px; pointer-events: none; animation-name: drop-in;
+  width: max-content; max-width: min(300px, calc(30 * var(--vw))); padding: 5px 10px; gap: 8px; pointer-events: none; animation-name: drop-in;
 }
 body:has(> #scr-over:not(.hidden)) .ach-pop b { font-size: var(--fs-s); -webkit-line-clamp: 3; }
 body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
@@ -5505,7 +5563,7 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
   body:has(> #scr-compendium:not(.hidden), > #scr-gacha:not(.hidden), > #scr-goals:not(.hidden)) .ach-pop {
     top: auto; bottom: max(8px, var(--sa-b)); }
   /* (En el Gacha, abajo en medio del cartel, entre sus flechas: en medio de la pantalla pisaba «Tirar ×10».) */
-  body:has(> #scr-gacha:not(.hidden)) .ach-pop { left: 30%; max-width: min(300px, 40vw); }
+  body:has(> #scr-gacha:not(.hidden)) .ach-pop { left: 30%; max-width: min(300px, calc(40 * var(--vw))); }
 }
 /* Móvil (de pie y tumbado), 23-10-2026: la pausa y el resumen se veían enormes.
    Tarjetas, filas y cifras mucho más compactas (letra de 11 px como poco y
@@ -5577,7 +5635,7 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
 .ico-tile.over-ico { --tile: 72px; background: radial-gradient(circle at 50% 30%, rgba(var(--hl-rgb), .45), rgba(1, 6, 3, .55) 72%); box-shadow: 0 0 0 3px var(--bark), 0 0 0 5px var(--bark-ink), 0 0 24px rgba(var(--hl-rgb), .35); }
 #scr-over.is-dead .over-ico { background: radial-gradient(circle at 50% 30%, rgba(255, 140, 140, .45), rgba(238, 59, 59, .14) 72%); }
 .over-ttl .eyebrow { margin: 0; }
-.box #over-title { margin: 0; font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; line-height: 1.1;
+.box #over-title { margin: 0; font-size: clamp(30px, calc(4.4 * var(--vw)), 46px); font-weight: 800; line-height: 1.1;
   background: linear-gradient(180deg, #f4ffd8 0%, #b9f07a 45%, #4fb36a 72%, #d8ff9a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
   filter: drop-shadow(0 2px 0 #10200b) drop-shadow(0 0 12px rgba(120, 240, 140, .35)) drop-shadow(0 4px 6px rgba(0, 0, 0, .8)); }
 .over-record {
@@ -5598,6 +5656,13 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
 .ov-dmg .ov-tile > b { font-size: 17px; }
 .ov-tile > span:last-child { max-width: 100%; font: 700 var(--fs-xs)/1.25 var(--font); color: var(--muted); overflow-wrap: anywhere; }
 .ov-lbl { display: block; font: 700 var(--fs-xs)/1.3 var(--font); color: var(--muted); }
+/* (1.5, bloque E) Estadísticas clásicas al empezar → al acabar. */
+.ov-cl { padding: 8px 12px; border-radius: var(--rad-m, 10px); background: rgba(1, 6, 3, .35); }
+.ov-cl .ov-lbl small { font-weight: 500; }
+.ov-cl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; margin-top: 4px; }
+.ov-cl-grid .cl-ch { justify-content: flex-start; gap: 5px; }
+.ov-cl-grid .cl-a, .ov-cl-grid .cl-b { font-size: 16px; }
+@media (max-height: 520px) { .ov-cl { padding: 4px 8px; } .ov-cl-grid .cl-a, .ov-cl-grid .cl-b { font-size: 14px; } }
 .ov-judge {
   display: flex; align-items: center; gap: 12px; padding: 10px 14px;
   border-radius: var(--rad-l); background: rgba(var(--hl-rgb), .1); border: 1px solid rgba(var(--hl-rgb), .45);
@@ -5761,6 +5826,24 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
 :is(.fs-scroll[data-page="atk"] > [data-pg="atk"], .fs-scroll[data-page="stats"] > [data-pg="stats"],
   .fs-scroll[data-page="sum"] > [data-pg="sum"], .fs-scroll[data-page="moves"] > [data-pg="moves"], .fs-scroll[data-page="caught"] > [data-pg="caught"]) { display: block; }
 .fs-scroll[data-page="pas"] > [data-pg="pas"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+/* (1.5, bloque H) Pausa, página 1: ataques y, debajo, las pasivas. En pantalla de ordenador (la interfaz ya crece con
+   ella), las 4 pasivas en una fila y las filas de ataque más bajas: todo cabe sin bajar. */
+.pz-main > .pz-pases { margin-top: 12px; }
+@media (min-width: 900px) and (min-height: 600px) {
+  .pz-main .pz-plist { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pz-main .pz-pas { gap: 10px; min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+  .pz-main .pz-row { grid-template-columns: 48px minmax(0, 1.15fr) 30px minmax(0, 1fr); min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+  .pz-main .pz-row > .pz-med { width: 48px; height: 48px; }
+  .pz-main .pz-name > b { font-size: 17px; }
+  .pz-main .pz-lv { margin-top: 1px; }
+  .pz-main .pz-dmg { margin-top: 1px; }
+  .pz-main .pz-dmg > b { font-size: 16px; }
+  .pz-main .pz-bar { margin-top: 3px; }
+  .pz-main .pz-row.empty { min-height: 48px; }
+  .pz-main .pz-rows { gap: 4px; }
+  .pz-main .pz-card > h3 { margin-bottom: 4px; }
+  .pz-main > .pz-pases { margin-top: 6px; }
+}
 .fs-read > .pause-hint { flex: none; margin-top: 10px; }
 
 /* En grupo la partida sigue: borde rojo siempre y, si te dan, un destello (run-ui.js coopTick). */
@@ -5788,7 +5871,7 @@ body.pad .fs-bar { flex: none; display: flex; flex-wrap: wrap; align-items: cent
 body.pad .t-pick > .fs-bar { position: absolute; left: 42px; right: 42px; bottom: max(22px, var(--sa-b)); justify-content: center; border-top: 0; }
 body.pad .scr.fs-scr > .box.fs.t-pick { padding-bottom: 86px; }
 @media (min-width: 600px) and (min-height: 521px) {
-  .t-pick .card.pick-card { min-height: min(46vh, 400px); justify-content: center; }
+  .t-pick .card.pick-card { min-height: min(calc(46 * var(--vh)), 400px); justify-content: center; }
 }
 
 /* Resumen: la cabecera con el icono a la izquierda y el récord a la derecha. */

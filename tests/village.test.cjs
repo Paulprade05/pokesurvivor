@@ -213,3 +213,26 @@ test('aldea: todos los textos también en inglés', () => {
   const miss = [...all].filter(s => !has(s));
   assert.deepEqual(miss, []);
 });
+
+// (1.5, bloque A) Tirón al volver a la aldea: se soltaba entera al empezar la partida y se rehacía de golpe al volver.
+// Decisión del dueño: en PC no se suelta. En iPhone y táctiles, como antes (memoria). Sin memoria de lienzos, también fuera.
+test('aldea: al empezar la partida, en PC se queda montada (sin tirón al volver); en iPhone y táctiles se suelta', () => {
+  const src = read('js/world/village.js');
+  const keep = src.slice(src.indexOf('const keepGPU'), src.indexOf('function sleep('));
+  for (const [ios, coarse, want] of [[false, false, true], [true, false, false], [false, true, false]]) {
+    const f = vm.runInNewContext('(G, matchMedia) => ' + keep.replace(/^const keepGPU = \(\) => /, '').replace(/;\s*$/, ''), {})
+    assert.equal(f({ U: { IOS: ios } }, q => ({ matches: coarse && q === '(pointer: coarse)' })), want, 'ios ' + ios + ', táctil ' + coarse);
+  }
+  // Lo que hace sleep: con keepGPU, nada de free (la escena sigue); force (purgeGfx) o sin keepGPU, free.
+  const body = src.slice(src.indexOf('function sleep('), src.indexOf('function release('));
+  const kept = body.slice(body.indexOf('if (!force && keepGPU() && G.Village3D.ready && pl) {'), body.indexOf('} else {'));
+  assert.ok(kept.length > 0 && !kept.includes('free()') && !kept.includes('unsprite'), 'en PC no se suelta nada');
+  assert.ok(body.slice(body.indexOf('} else {')).includes('G.Village3D.free();'), 'si no, se suelta como antes');
+  assert.match(src, /function release\(\) \{ if \(!active && G\.Village3D && G\.Village3D\.started\) sleep\(true\); \}/);
+  assert.match(read('js/game.js'), /G\.Ultra3D\.free\(\);\r?\n\s*if \(G\.Village && G\.Village\.release\) G\.Village\.release\(\);/);
+});
+test('aldea: el lienzo 3D no se rehace en cada fotograma del zoom del portal (setSize con margen)', () => {
+  const v3 = read('js/world/village3d.js');
+  assert.match(v3, /if \(wl > Wl \|\| hl > Hl \|\| wl \+ 3 \* SLACK < Wl \|\| hl \+ 3 \* SLACK < Hl\) \{ Wl = wl \+ SLACK; Hl = hl \+ SLACK; renderer\.setSize\(Wl, Hl, false\); \}/);
+  assert.doesNotMatch(v3, /if \(wl !== Wl \|\| hl !== Hl\)/);
+});

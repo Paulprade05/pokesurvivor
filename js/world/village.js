@@ -13,7 +13,8 @@
  *     El 3D lo hace village3d.js en un lienzo pequeño que aquí se pasa a la pantalla, y encima los nombres, los bocadillos
  *     y el joystick.
  *   - Sigue siendo «fuera de partida» (G.Game.state 'ui'): el actualizador avisa y recarga igual.
- *   - Al empezar una partida se suelta todo lo de la GPU (sleep) y al volver se rehace.
+ *   - Al empezar una partida, en iPhone y táctiles se suelta todo lo de la GPU (sleep) y al volver se rehace; en PC se queda
+ *     montada (1.5, bloque A: sin tirón al volver).
  * (12-11-2026, pedido del dueño) «Que siempre cargue directamente la aldea»: la pantalla del título no cambia hasta que la
  * aldea está lista (prepare, desde Flow.boot: three.js, el tileset, la escena y los sprites). Mientras se rehace (al
  * volver de una partida) se ve un velo como el del título, nunca el menú clásico ni una aldea a medio montar: el clásico
@@ -1402,16 +1403,28 @@ G.Village = (() => {
     // En reposo, three.js a la caché (si va a hacer falta): así la aldea sale antes.
     if (wanted()) setTimeout(() => { if (three === 'idle') loadThree(); }, 1500);
   }
-  /** Al empezar una partida: se suelta todo lo de la GPU (la aldea se rehace al volver). */
-  function sleep() {
+  /*
+   * Al empezar una partida. (1.5, bloque A, decisión del dueño: «vuelta a la aldea sin soltar la aldea en PC») En PC la aldea
+   * se queda montada en la GPU (hay memoria de sobra): al volver no se rehace de golpe (arrancar el 3D, la escena, texturas,
+   * sombreados y el dibujo de prueba, justo mientras bajas por el portal: el tirón). En iPhone y en lo táctil (pantalla
+   * principal con el dedo: móviles y tabletas) se suelta todo como antes: allí soltarla evita quedarse sin memoria al jugar
+   * (pantalla negra, 02-11-2026). force: soltarla también en PC (game.js purgeGfx: sin memoria de lienzos).
+   */
+  const keepGPU = () => !(G.U && G.U.IOS) &&
+    !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+  function sleep(force = false) {
     if (!G.Village3D) return;
-    for (const n of npcs) G.Village3D.unsprite(n);
-    if (pl) G.Village3D.unsprite(pl);
-    if (holo) G.Village3D.unsprite(holo);
-    npcs = []; pl = null; followers = []; lastPartner = ''; pet = null; holo = null; homeKey = '';
     intro = null; zoom = 1; outro = null; back = true;      // (al volver, la salida por el portal: startOutro)
-    if (G.VillageLife) G.VillageLife.reset();
-    G.Village3D.free();
+    if (!force && keepGPU() && G.Village3D.ready && pl) {
+      followers.forEach(n => { n.mode = 'home'; }); followers = []; trail = [];
+    } else {
+      for (const n of npcs) G.Village3D.unsprite(n);
+      if (pl) G.Village3D.unsprite(pl);
+      if (holo) G.Village3D.unsprite(holo);
+      npcs = []; pl = null; followers = []; lastPartner = ''; pet = null; holo = null; homeKey = '';
+      if (G.VillageLife) G.VillageLife.reset();
+      G.Village3D.free();
+    }
     active = false; quick = false; lastShot = null;
     if (homeOpen && G.HomeUI) G.HomeUI.close(true);
     homeOpen = false; homePreview = null;
@@ -1419,7 +1432,10 @@ G.Village = (() => {
     guestsOut = []; guestKey = ''; runHold = false; runLatch = false;
   }
 
-  return { init, show, frame, sleep, go, walking, wanted, prepare, homePanel, previewHome, syncHome, nearest: () => near, takeFlash,
+  /** game.js (purgeGfx, en partida y sin memoria de lienzos): la aldea que se quedó montada, también fuera. */
+  function release() { if (!active && G.Village3D && G.Village3D.started) sleep(true); }
+
+  return { init, show, frame, sleep, release, go, walking, wanted, prepare, homePanel, previewHome, syncHome, nearest: () => near, takeFlash,
     enterHome, exitHome, running, paint: { pill, bubble, emo },
     get inside() { return !!(G.HomeIn && G.HomeIn.on); },
     get intro() { return !!intro; }, get outro() { return !!outro; },

@@ -12,6 +12,17 @@
  *   cardRarity   rareza de las cartas de nivel (bloque D)       shop     qué comprar a Kecleon (E)
  *   temple       quedarse o no en el templo (E)                 vitamin  qué vitamina coger (E)
  *   curse        aceptar o no la maldición (F)                  egg      llevar compañero o no (G)
+ *
+ * 1.5, bloque B (02-12-2026): lo nuevo de la 1.5, detrás de INTERRUPTORES (V15). Apagados = el bot de la 1.0 (así se midió
+ * docs/1.5-MEDIDA-ANTES.md). Cada bloque enciende el suyo en V15 al implementarlo (o se fuerzan con --v15 en curve.cjs).
+ * Contrato (lo que el bot espera del juego) en la cabecera de curve.cjs, «1.5».
+ *   rareza     (F) la rareza multiplica la mejora del nivel ×1/1,15/1,3/1,6: cardRarity(r, true)
+ *   decimales  (F) cantidad de proyectiles con decimales: curve.cjs apunta q= (suma de cantidades) y la sigue
+ *   reto       (C) premio del reto: elegir 1 de 1/2/3 objetos (reward); el reto sale al azar: va a por él con vida
+ *   trampa     (C) santuario maldito con la maldición al tope: «Ofrenda», 10 s encerrado por monedas (trap)
+ *   vinculo    (C) Kecleon vende un vínculo de fusión (shop, kind 'bond')
+ *   masPP      (C) Más PP sale aunque no sirva y va a un ataque al azar: vale según la parte de ataques con cantidad (vitamin)
+ *   buscar     (C) encuentros al azar por el mapa: sólo ve lo que tiene en pantalla y explora lo que no ha pisado (explore)
  */
 (function (root) {
   'use strict';
@@ -29,6 +40,24 @@
   };
   const EVO_SPECIAL = 1.5;     // el evolucionado gana una pasiva propia: su especial vale más
   const RAR_BONUS = [0, 6, 12, 20];
+  /** (1.5) Interruptores de lo nuevo de la 1.5. Cada bloque pone el suyo a true al implementarlo. */
+  const V15 = { rareza: false, decimales: false, reto: false, trampa: false, vinculo: false, masPP: false, buscar: false };
+  /** (1.5) Rareza suave (dueño, 02-12-2026): multiplica lo que sube el nivel. Puntos de carta: (×−1) × RAR_MULT_PTS. */
+  const RAR_MULT = [1, 1.15, 1.3, 1.6], RAR_MULT_PTS = 33;
+
+  /**
+   * Interruptores de una partida: spec 'todo' | 'nada' | 'a,b,-c' (sin signo enciende, con «-» apaga) sobre base (V15).
+   * Devuelve un objeto nuevo; no toca V15.
+   */
+  function v15(spec, base = V15) {
+    const out = Object.assign({}, base);
+    for (const w of String(spec || '').split(',').map(x => x.trim()).filter(Boolean)) {
+      if (w === 'todo') for (const k in out) out[k] = true;
+      else if (w === 'nada') for (const k in out) out[k] = false;
+      else { const off = w[0] === '-', k = off ? w.slice(1) : w; if (!(k in V15)) throw new Error('interruptor 1.5 desconocido: ' + k); out[k] = !off; }
+    }
+    return out;
+  }
 
   /** Estilo de una partida: rnd es el azar de la página (con semilla) o Math.random. */
   function style(rnd, force) {
@@ -99,8 +128,11 @@
     return best;
   }
 
-  /** Puntos de más de una carta de nivel por su rareza (bloque D: data-r en la carta; sin rareza, 0). */
-  const cardRarity = r => RAR_BONUS[Math.max(0, Math.min(3, r | 0))];
+  /**
+   * Puntos de más de una carta de nivel por su rareza (bloque D: data-r en la carta; sin rareza, 0).
+   * mult (1.5, interruptor rareza): la rareza multiplica la mejora (×1,15 / ×1,3 / ×1,6) en vez del extra de daño.
+   */
+  const cardRarity = (r, mult) => { const i = Math.max(0, Math.min(3, r | 0)); return mult ? Math.round((RAR_MULT[i] - 1) * RAR_MULT_PTS) : RAR_BONUS[i]; };
 
   /**
    * Templo de vitaminas: ¿se queda a cargarlo? ctx: { hpFrac, enemies (cerca), full (todas sus vitaminas al tope),
@@ -117,7 +149,7 @@
    * Qué vitamina. opts: [{ id, r }]; taken: { id: lo que ya lleva sumado }; caps: G.PowerBudget.VIT ({ id: { cap } });
    * phys: parte de sus ataques que son físicos (0-1). Devuelve el índice (−1 si todas están al tope).
    */
-  function vitamin(opts, taken, caps, phys, st) {
+  function vitamin(opts, taken, caps, phys, st, ppShare) {
     const pref = { atk: { protein: 30, calcium: 30, ppup: 34, hpup: 12, iron: 8, zinc: 8, carbos: 10 },
                    def: { protein: 14, calcium: 14, ppup: 16, hpup: 30, iron: 24, zinc: 24, carbos: 12 },
                    mix: { protein: 22, calcium: 22, ppup: 25, hpup: 22, iron: 15, zinc: 15, carbos: 11 } }[st.name];
@@ -126,6 +158,8 @@
       const c = caps[o.id]; if (!c || (taken[o.id] || 0) >= c.cap - 1e-9) return;
       let v = (pref[o.id] || 10) + RAR_BONUS[o.r | 0];
       if (o.id === 'protein') v *= 0.3 + phys; else if (o.id === 'calcium') v *= 1.3 - phys;
+      // (1.5, masPP) Más PP va a un ataque al azar y no hace nada si no tiene cantidad: vale según la parte que sí.
+      if (o.id === 'ppup' && ppShare != null) { v *= ppShare; if (v <= 0) return; }
       if (v > bv) { bv = v; best = i; }
     });
     return best;
@@ -169,6 +203,8 @@
         case 'egg': return ctx.eggOk && ctx.eggOk(o) ? 60 : 0;
         case 'luck': return (ctx.luck || 0) < (ctx.luckCap || 1) && ctx.minute < 22 ? 30 * (1 - ctx.minute / 30) : 0;
         case 'curse': return ctx.curseOk && ctx.curseOk(o) ? 25 : 0;
+        // (1.5, vínculo) Un vínculo de fusión: fusionar o una Sobrefusión antes de la grieta. Caro y raro: casi siempre lo quiere.
+        case 'bond': return ctx.bondOk && ctx.bondOk(o) ? 400 : 0;
         default: return 0;
       }
     };
@@ -177,7 +213,9 @@
     const out = [];
     for (const x of list) {
       const urgent = offers[x.i].kind === 'heal' && ctx.hpFrac < 0.45;
-      if (x.p <= budget || (urgent && x.p <= ctx.coins)) { out.push(x.i); budget -= x.p; ctx.coins -= x.p; }
+      // (1.5) El vínculo puede gastar hasta el 85 % de la bolsa: sale poco y una persona lo compraría.
+      const bond = offers[x.i].kind === 'bond' && x.p <= ctx.coins * 0.85;
+      if (x.p <= budget || bond || (urgent && x.p <= ctx.coins)) { out.push(x.i); budget = Math.max(0, budget - x.p); ctx.coins -= x.p; }
     }
     return out;
   }
@@ -197,7 +235,44 @@
     return best;
   }
 
-  const api = { STYLES, W, SPECIAL, RAR_BONUS, style, itemValue, pickItem, pickBond, forget, cardRarity, temple, vitamin, curse, egg, shop, machine };
+  /**
+   * (1.5, reto) Premio del reto: 1 de n objetos (gratis). gains: lo que mejora cada uno (≥ 0, como itemGain de la tienda;
+   * con huecos libres, su valor). Devuelve el índice del mejor (0 si ninguno mejora: un premio no se deja).
+   */
+  function reward(gains) {
+    let best = 0, bv = -1;
+    gains.forEach((g, i) => { if (g > bv) { bv = g; best = i; } });
+    return best;
+  }
+
+  /**
+   * (1.5, trampa) «Ofrenda» del santuario maldito con la maldición al tope: 10 s encerrado y monedas al acabar.
+   * ctx: { hpFrac, minute, recentFalls, style, roll (0-1), force ('si'|'no'|'auto') }. Con vida y sin caídas recientes,
+   * según el apetito de riesgo (el prudente, casi nunca).
+   */
+  function trap(ctx) {
+    if (ctx.force === 'si') return true;
+    if (ctx.force === 'no') return false;
+    if (ctx.recentFalls > 0 || ctx.hpFrac < 0.7 || ctx.minute > 28) return false;
+    return ctx.roll < 0.2 + 0.7 * ctx.style.risk;
+  }
+
+  /**
+   * (1.5, buscar) Hacia dónde explorar cuando no ve nada: de 8 direcciones, la que lleva a la casilla menos pisada a
+   * `ahead` px (visits: { 'cx,cy': veces }, casillas de cell px). heading: rumbo de ahora (a igualdad, el más parecido).
+   */
+  function explore(visits, x, y, heading, cell = 600, ahead = 1100) {
+    let best = heading || 0, bv = 1e9;
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * 6.2832, k = Math.floor((x + Math.cos(a) * ahead) / cell) + ',' + Math.floor((y + Math.sin(a) * ahead) / cell);
+      const turn = Math.abs(Math.atan2(Math.sin(a - (heading || 0)), Math.cos(a - (heading || 0))));
+      const v = (visits[k] || 0) * 10 + turn;
+      if (v < bv) { bv = v; best = a; }
+    }
+    return best;
+  }
+
+  const api = { STYLES, W, SPECIAL, RAR_BONUS, RAR_MULT, V15, v15, reward, trap, explore, style, itemValue, pickItem, pickBond, forget, cardRarity, temple, vitamin, curse, egg, shop, machine };
   root.BotDecide = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -966,7 +966,7 @@ G.Rift = (() => {
     }
     if (!rift) return null;
     return {
-      y: rift.y,
+      x: rift.x, y: rift.y,     // (1.5, bloque A: con su x, como la llegada de arriba)
       draw(ctx) {
         const P = G.Sprites.PX;
         const fadeIn = Math.min(1, rift.t * 2), fadeOut = Math.min(1, rift.ttl / 1.5);

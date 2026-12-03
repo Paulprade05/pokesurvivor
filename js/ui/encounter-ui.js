@@ -104,7 +104,9 @@ G.EncounterUI = (() => {
     const V = G.Vitamins;
     return { cls: 'is-up' + (v.r ? ' rar-on' : ''), rc: v.r ? G.Rarity.color(v.r) : '', icon: v.id, tile: 'tint', tileC: G.Rarity.color(v.r),
              eyebrow: P().rarBadge(v.r), title: G.T(V.NAME[v.id]),
-             desc: V.desc(pl, v.id, v.r, v.m) + `<span class="enc-note">${G.T('Llevas')} ${V.progress(pl, v.id)}</span>` };
+             desc: V.desc(pl, v.id, v.r, v.m) + `<span class="enc-note">${G.T('Llevas')} ${V.progress(pl, v.id)}</span>`,
+             // (1.5, bloque E) Lo que sube en número clásico: «Ataque 84 → 89».
+             cl: v.sold ? '' : G.Classic.box(G.Classic.vitDelta(pl, v.id, v.r)) };
   }
 
   /** Huevo (bloque G): qué Pokémon lleva, su ataque y, si ya tienes uno, a cuál sustituye. */

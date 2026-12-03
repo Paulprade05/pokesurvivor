@@ -144,10 +144,11 @@ test('dibujo: la zona en el suelo sólo mientras sirve; las piedras ordenadas po
   E.drawGround(ctx);
   assert.ok(arcs > 0 && arcs < a0, 'la del usado ya no');
   const d = E.drawables();
-  assert.equal(d.length, t.ring.length + cu.ring.length + 2);
+  // (1.5, bloque D) + la columna de luz del que sirve (el templo); el usado, sin columna.
+  assert.equal(d.length, t.ring.length + cu.ring.length + 2 + 1);
   assert.ok(d.every(x => Number.isFinite(x.x) && Number.isFinite(x.y)), 'con x e y (D3 los coloca por sus pies)');
   const m = E.models();
-  assert.equal(m.length, d.length);
+  assert.equal(m.length, d.length - 1);
   assert.deepEqual([...m.filter(x => !x.id.includes('s')).map(x => x.key)].sort(), ['curseU', 'temple']);
   assert.ok(m.filter(x => x.id.startsWith('e' + cu.id + 's')).every(x => x.key === 'zst_u'), 'las piedras del usado, apagadas');
   assert.ok(m.find(x => x.key === 'temple').glow, 'el templo encendido brilla');
@@ -225,4 +226,35 @@ test('arte: pixel art con volumen, más grande que antes (templo ≥ 50 px de ar
   for (const f of ['zst_t', 'zst_c', 'zst_k', 'zst_u']) assert.deepEqual(size(f), [16, 16], f);
   const px = source('tools/pxl/encuentros.px.js');
   for (const f of ['zst_t', 'zst_c', 'zst_k', 'zst_u']) assert.match(px, new RegExp('stone\\("' + f + '"'), f + ' en su fuente pxl');
+});
+
+// (1.5, bloque A) Premio del reto: contaba sólo dónde estabas en el último instante (y las élites salen en el borde) y el objeto
+// era uno cualquiera: si ya lo llevabas, «Ya llevas…» y nada. Ahora cuenta si estuviste dentro la mayor parte y es uno que no llevas.
+function runChallenge(where) {
+  const w = load();
+  const { E, G } = w, given = [];
+  const pl = G.Game.player = player({ items: [{ id: 'a', r: 3 }, { id: 'b', r: 1 }] });
+  G.Game.everyone = () => [pl];
+  G.Game.giveItem = k => given.push(k);
+  G.Items = { LIST: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], key: (id, r) => id + ':' + r };
+  const e = E.debugPlace('challenge', 0);
+  E.press(e);
+  assert.ok(E.challenge, 'empieza');
+  for (let t = 0; E.challenge; t += 0.1) { pl.x = e.x + (where(t) ? 0 : E.CHALLENGE_R + 100); E.update(0.1, pl); }
+  return { given, said: w.said };
+}
+test('reto: dentro la mayor parte y fuera al final, premio; el objeto, uno que no llevas', () => {
+  const { given } = runChallenge(t => t < 27);
+  assert.equal(given.length, 1);
+  assert.match(given[0], /^c:[23]$/, 'ni «a» ni «b», que ya llevas');
+});
+test('reto: fuera casi todo el rato (sin pasar de 6 s seguidos) y dentro al final, sin premio', () => {
+  const { given, said } = runChallenge(t => t % 6 >= 5 || t > 29);
+  assert.equal(given.length, 0);
+  assert.ok(said.includes('Reto superado, pero estabas fuera del círculo'));
+});
+test('reto: si los llevas todos, uno con menos rareza (sube); en grupo, el invitado cuenta lo suyo', () => {
+  const src = source('js/systems/encounters.js');
+  assert.match(src, /up = ids\.filter\(id => pl\.items\.some\(i => i\.id === id && i\.r < r\)\)/);
+  assert.match(src, /case 'ce': \{ const e = byId\(ev\[2\]\); if \(e\) \{ const share = ch && ch\.e === e/);
 });

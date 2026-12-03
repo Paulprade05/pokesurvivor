@@ -222,7 +222,7 @@ G.ShopUI = (() => {
     /** Alguien señala lo que miras (x en px de la pantalla). */
     function point(screenX) {
       if (!cv || intro) return;
-      const r = cv.getBoundingClientRect(), x = (screenX - r.left) / P;
+      const r = cv.getBoundingClientRect(), x = (screenX - r.left) / G.UIScale.k / P;   // (P: px de la interfaz; con zoom, la pantalla lo multiplica)
       const k = x > LW / 2 ? ks[1] : ks[0];
       k.think = 3.5; k.camTo = 1;
       walkTo(k, x, () => { face(k); k.a.play('Attack'); });
@@ -241,7 +241,7 @@ G.ShopUI = (() => {
       at(1400, () => { s.gone = 0; s.pop = T; sparkle(s.x + 6, s.y + 10, 3); });
       confetti(s.x + 6, s.y + 4, 24);
       const r = cv.getBoundingClientRect();
-      return { x: r.left + (s.x + 6) * P, y: r.top + (s.y + 6) * P };
+      return { x: r.left + (s.x + 6) * P * G.UIScale.k, y: r.top + (s.y + 6) * P * G.UIScale.k };
     }
 
     // ---------------- bucle ----------------
@@ -599,7 +599,8 @@ G.ShopUI = (() => {
     el.className = 'shop-fly';
     el.innerHTML = iconHtml;
     document.body.appendChild(el);
-    const x0 = from.x - 15, y0 = from.y - 15, x1 = to.left + to.width / 2 - 15, y1 = to.top + to.height / 2 - 15;
+    // (1.5, bloque H) Medidas de la pantalla; el que vuela cuelga de <body> con el zoom de la interfaz: en sus píxeles.
+    const z = G.UIScale.k, x0 = from.x / z - 15, y0 = from.y / z - 15, x1 = (to.left + to.width / 2) / z - 15, y1 = (to.top + to.height / 2) / z - 15;
     const mid = { x: (x0 + x1) / 2, y: Math.min(y0, y1) - 70 };
     const anim = el.animate([
       { transform: `translate(${x0}px, ${y0}px) scale(.5)`, opacity: 0 },

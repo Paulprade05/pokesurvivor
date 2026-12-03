@@ -179,7 +179,7 @@ G.RunUI = (() => {
     el.innerHTML = `<span class="key">${i + 1}</span>
       <span class="pc-art"><span class="ico-tile pc-ico${o.tile ? ' ' + o.tile : ''}"${o.tileC ? ` style="--tile-c:${o.tileC}"` : ''}>${G.Icons.html(o.icon, 60)}</span>${o.build ? buildMark() : ''}${o.badge || ''}</span>
       <span class="pc-txt">${o.eyebrow ? `<span class="pc-eyebrow">${o.eyebrow}</span>` : ''}<span class="nm">${o.title}</span>`
-      + `${o.chips ? `<span class="pc-chips">${o.chips}</span>` : ''}<span class="ds">${o.desc || ''}</span>${o.evo || ''}</span>`;
+      + `${o.chips ? `<span class="pc-chips">${o.chips}</span>` : ''}<span class="ds">${o.desc || ''}</span>${o.cl || ''}${o.evo || ''}</span>`;
     if (ownSfx) el.dataset.sfx = 'none';             // el juego pone su propio sonido al elegir
     el.onclick = onPick;
     return el;
@@ -312,6 +312,8 @@ G.RunUI = (() => {
       badge: slot && n > 0 ? lvBadge(n, true, passive ? 'purple' : 'ghost') : passive ? badge('Pasivo', 'purple') : badge('Mejora', 'ghost'),
       eyebrow: slot && !n ? slotNote('pas', G.LevelUp.passivesOf(pl).length, G.LevelUp.MAX_PASSIVES) : '',
       title: c.title, chips: '', desc: c.desc,
+      // (1.5, bloque E) Lo que sube en número clásico: «At. Esp. 211 → 230» (Vigor, Potencia, Carrera, Coraza).
+      cl: pl ? G.Classic.box(G.Classic.cardDelta(pl, id)) : '',
       evo: (c.evolves ? evolvesHtml(c.evolves) : unlocks ? `<span class="evo-hint">${c.tag}</span>` : '') + warn
     };
   }
@@ -401,6 +403,13 @@ G.RunUI = (() => {
   const ovTile = (icon, label, value, full = '') =>
     `<div class="ov-tile"${full ? ` title="${full}"` : ''}><span class="ico-tile s">${G.Icons.html(icon, 30)}</span><b>${value}</b><span>${label}</span></div>`;
 
+  /** (1.5, bloque E) Sus estadísticas clásicas al empezar → al acabar (G.Classic), en el resumen. */
+  function ovClassic(cl) {
+    if (!cl || !G.Classic) return '';
+    const C = G.Classic, name = G.Mons && G.Mons.name ? G.Mons.name(cl.name) : cl.name;
+    return `<div class="ov-cl"><span class="ov-lbl">${G.T('Tu Pokémon')} · <span translate="no">${name}</span> <small>(${G.T('al empezar → al acabar')})</small></span>
+      <div class="ov-cl-grid">${C.KEYS.map(k => C.change(C.NAME[k], cl.a[k], cl.b[k])).join('')}</div></div>`;
+  }
   function showOver(r, onBack) {
     $('over-title').textContent = r.dead ? 'Has caído…' : 'Run terminada';
     $('scr-over').classList.toggle('is-dead', !!r.dead);
@@ -430,6 +439,7 @@ G.RunUI = (() => {
           ${r.judge ? `<div class="ov-judge"><span class="ico-tile s t-gold">${G.Icons.html('ball4', 30)}</span>
             <div class="grow"><span class="ov-lbl">Ante Arceus</span><b>${G.U.mmss(r.judge.time)} · ${r.judge.bosses} ${r.judge.bosses === 1 ? 'legendario' : 'legendarios'}</b></div></div>` : ''}
           <div class="ov-tiles ov-dmg">${dmg('choiceband', 'Daño total', r.dealt)}${dmg('rockyhelmet', 'Daño recibido', r.taken)}${dmg('berry', 'Curación', r.healed)}</div>
+          ${ovClassic(r.cl)}
         </div>
       </div>
       <section class="fs-pg ov-sec ov-moves" data-pg="moves"><h3>Movimientos</h3>
@@ -689,7 +699,7 @@ G.RunUI = (() => {
    *    que pide para evolucionar, a qué nivel la llevas y lo que falta.
    *  - A la derecha, tus pasivas (con lo que evolucionan), tu Pokémon (todas sus
    *    estadísticas), el objeto y el movimiento Z o la megaevolución.
- *  (1.0) A pantalla completa y en tres páginas (LB / RB): Ataques · Pasivas y objetos · Estadísticas. Los botones
+ *  (1.0) A pantalla completa y en tres páginas (LB / RB): Ataques y pasivas · Objetos y build · Estadísticas (1.5, bloque H). Los botones
  *  (Continuar, Planear build, Compendio, Ajustes, Abandonar) van en la columna de la izquierda.
    * Es una rejilla: con columnas CSS y column-span, WebKit montaba unas tarjetas encima
    * de otras. El sonido ya no está aquí: va en Ajustes (botón de la propia pausa).
@@ -761,20 +771,27 @@ G.RunUI = (() => {
     for (let i = mine.length; i < MAX; i++) out.push(`<div class="pz-pas empty"><span class="pz-med s empty"></span><small>${G.T('Libre')}</small></div>`);
     return `<section class="ps-card pz-card pz-pases"><h3><span>Pasivas</span> <small>${mine.length}/${MAX}</small></h3><div class="pz-plist">${out.join('')}</div></section>`;
   }
-  /** Las estadísticas de tu Pokémon, en filas cortas de dos en dos (icono, nombre y cifra). */
+  /**
+   * (1.5, bloque E) Las seis estadísticas «clásicas» de tu Pokémon (G.Classic), como en los juegos: el número grande,
+   * su barra y, al lado, lo que tenía al empezar la partida → lo que ha subido. PS: la barra es tu vida de verdad.
+   */
+  function pzClassic(pl) {
+    const C = G.Classic, c = C.of(pl), c0 = pl.cl0 || null, n = pzN;
+    const rows = C.KEYS.map(k => {
+      const life = k === 'hp', d = c0 ? c[k] - c0[k] : 0;
+      const w = life ? pl.hp / Math.max(1, pl.maxHp) : Math.min(1, c[k] / C.BAR);
+      const from = c0 ? `<span class="pz-cl-from">${n(c0[k])} → <em class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${n(Math.abs(d))}</em></span>` : '';
+      return `<div class="pz-cl-row${life ? ' life' : ''}"><span class="pz-si">${G.Icons.html(C.ICON[k], 30)}</span><span class="pz-sl">${C.NAME[k]}</span>`
+        + `<b class="pz-cl-v">${n(c[k])}</b><i class="pz-cl-bar"><i style="width:${(Math.max(0, w) * 100).toFixed(1)}%;background:${C.COLOR[k]}"></i></i>`
+        + `<small>${life ? `<span class="pz-cl-life">${n(pl.hp)} / ${n(pl.maxHp)}</span>` : ''}${from}</small></div>`;
+    }).join('');
+    return `<div class="pz-cl"><p class="pz-cl-h"><span>Como en los juegos</span>${c0 ? ` <small>· <span>al empezar → ahora</span></small>` : ''}</p>${rows}</div>`;
+  }
+  /** Las estadísticas de tu Pokémon: las clásicas arriba y lo demás (en %), en filas cortas de dos en dos (icono, nombre y cifra). */
   function pzStats(pl) {
-    const n = pzN, k2 = v => '×' + v.toFixed(2).replace('.', ','), pct = v => Math.round(v * 100) + ' %';
-    const mon = pl.mon, fis = 1 - G.Stats.taken(mon, 'physical'), esp = 1 - G.Stats.taken(mon, 'special');
-    const guard = v => (v >= 0 ? '−' : '+') + Math.round(Math.abs(v) * 100) + ' %';
+    const n = pzN, pct = v => Math.round(v * 100) + ' %';
     const P = pl.pass || G.Moves.NO_PASS;
     const rows = [
-      ['hpup', 'Vida', n(pl.hp) + ' / ' + n(pl.maxHp)],
-      ['fist', 'Ataque', k2(pl.atkFor({ cat: 'physical' }))],
-      ['lifeorb', 'At. Esp.', k2(pl.atkFor({ cat: 'special' }))],
-      // (Redondeadas: con la naturaleza salía «85.80000000000001».)
-      ['rockyhelmet', 'Defensa', n(mon.df), guard(fis)],
-      ['assaultvest', 'Def. Esp.', n(mon.sd), guard(esp)],
-      ['boot', 'Velocidad', n(pl.spd)],
       ['scope-lens', 'Crítico', pct(pl.critChance || 0)],
       // (1.0, bloque D) Suerte: sube la rareza de las cartas de mejora y de los objetos que coges (systems/fortune.js).
       ['luck', 'Suerte', (G.Fortune ? G.Fortune.pct(pl) : 0) + ' %'],
@@ -793,7 +810,7 @@ G.RunUI = (() => {
       ['exp', 'Experiencia', '+' + pct((pl.xpMul || 1) - 1)]
     ].map(([ico, a, b, s]) => `<div class="pz-st-row"><span class="pz-si">${G.Icons.html(ico, 30)}</span><span class="pz-sl" title="${G.T(a)}">${a}</span><b>${b}${s ? `<small>${s}</small>` : ''}</b></div>`).join('');
     const name = G.Mons && pl.mon ? `<small class="pz-mon">${G.Mons.name ? G.Mons.name(pl.mon.name) : pl.mon.name} · <span>Nv.</span> ${pl.level}</small>` : '';
-    return `<section class="ps-card pz-card pz-stats"><h3><span>Tu Pokémon</span> ${name}</h3><div class="pz-sgrid">${rows}</div></section>`;
+    return `<section class="ps-card pz-card pz-stats"><h3><span>Tu Pokémon</span> ${name}</h3>${pzClassic(pl)}<div class="pz-sgrid">${rows}</div></section>`;
   }
   /**
    * Tu build en la pausa (21-11-2026, systems/build.js): cuánto llevas («5/8») y cada cosa planeada, encendida si ya la
@@ -838,9 +855,10 @@ G.RunUI = (() => {
         ${pl.items.map(i => `<div class="ps-item"><span class="ico-tile tint${i.evo ? ' it-evo-ico' : ''}" style="--tile-c:${G.Items.color(i.r)}">${G.Icons.html(i.id, 30)}</span>`
           + `<div><b>${G.Items.nameOf(i)}</b> ${rarBadge(i.r, i.evo)}<small>${itemLines(i.id, i.r, i.evo)}${itemProg(i)}</small></div></div>`).join('')}</section>` : '';
 
-    return `<div class="fs-pg" data-pg="atk"><section class="ps-card pz-card pz-atk"><h3><span>Ataques y evoluciones</span> <small>${pl.moves.length}/${pl.maxMoves}</small>
-        <span class="pz-legend"><span>Daño</span> · <span>%</span> · <span>Por segundo</span></span></h3><div class="pz-rows">${rows.join('')}</div></section></div>
-      <div class="fs-pg pz-side" data-pg="pas">${pzBuild(pl)}${pzPassives(pl, used)}${abil}${item}${zCard(pl)}</div>
+    // (1.5, bloque H) Página 1: ataques y pasivas juntos (se ve qué pasiva pide cada uno). Página 2: build, habilidad, objetos y Z.
+    return `<div class="fs-pg pz-main" data-pg="atk"><section class="ps-card pz-card pz-atk"><h3><span>Ataques y evoluciones</span> <small>${pl.moves.length}/${pl.maxMoves}</small>
+        <span class="pz-legend"><span>Daño</span> · <span>%</span> · <span>Por segundo</span></span></h3><div class="pz-rows">${rows.join('')}</div></section>${pzPassives(pl, used)}</div>
+      <div class="fs-pg pz-side" data-pg="pas">${pzBuild(pl)}${abil}${item}${zCard(pl)}</div>
       <div class="fs-pg" data-pg="stats">${pzStats(pl)}</div>`;
   }
 

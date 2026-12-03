@@ -37,6 +37,14 @@
  *  cualquier sitio de la zona (interact.js). Se ven en 3D en PC (world/props3d.js, ultra3d.js) y en pixel art grande con
  *  volumen en móvil (tools/pxl/encuentros.px.js, maldicion.px.js).
  *
+ * (1.5, bloque D, 02-12-2026; el dueño juega en Ultra y le costaba distinguir a los Pokémon con los que se puede hablar; decidió
+ *  la Propuesta 1.5 §1 tal cual, más Porygon) Cada Pokémon de encuentro lleva su decoración (sólo dibujo, no choca): Chansey,
+ *  nidos de huevos alrededor; Kecleon, su carro de madera con toldo y cajas; Smeargle, el suelo pintado y el rastro de su cola;
+ *  Porygon, su terminal (pixel art con pxl, tools/pxl/marcas.px.js; en PC, 3D en world/props3d.js). Y la MARCA AL VERLOS: mientras
+ *  está en tu pantalla, un aro suave en el suelo de su color y, encima, un bocadillo con su icono y una palabra (hud.js
+ *  drawMarks; se va al usarlo). Sin flechas: hay que encontrarlos. Para verlos de lejos, todos los encuentros sin usar (también
+ *  templos y santuarios) levantan una columna de luz sutil de su color (column): asoma desde fuera de la pantalla por abajo.
+ *
  * Cooperativo: el anfitrión los coloca y avisa ('enc', 'a': el invitado los pone en el mismo sitio). Lo demás es de cada
  *   uno (cada ordenador lo suyo, nada por la red): tu bolsa, tu templo, tu Smeargle, tu máquina. El reto es compartido: lo
  *   lleva el anfitrión (salen sus enemigos), y al acabar cada uno cobra si estaba en el círculo. Las oleadas del templo
@@ -170,6 +178,16 @@ G.Encounters = (() => {
     curse:     { art: 'curse', name: 'Santuario maldito', act: 'Tocar', zone: ZONE_R, col: '#b56cff', stone: 'zst_k' },   // bloque F (systems/curse.js)
     egg:       { dex: 113, name: 'Chansey', act: 'Hablar' }      // bloque G
   };
+  /*
+   * (1.5, bloque D) Marca y decoración de los Pokémon: color (el mismo en el aro, el bocadillo y la columna), palabra e icono del
+   * bocadillo (los de su pantalla, encounter-ui.js), radio y centro del aro (dx: el carro y el terminal van a un lado).
+   */
+  const MARK = {
+    shop:     { col: '#ffc23a', word: 'Tienda', ico: 'shop', R: 96, dx: 44 },
+    egg:      { col: '#ff8ab4', word: 'Huevo', ico: 'egg', R: 92, dx: 0 },
+    smeargle: { col: '#3ad8c8', word: 'Pintor', ico: 'book', R: 84, dx: 0 },
+    machine:  { col: '#6ab4ff', word: 'Mejora', ico: 'up', R: 64, dx: 20 }
+  };
   const authority = () => !G.Coop.active || G.Coop.isHost;
   const now = () => (G.Game.st ? G.Game.st.time || 0 : 0);
   const minute = () => now() / 60;
@@ -253,13 +271,39 @@ G.Encounters = (() => {
     return out;
   }
 
+  /**
+   * (1.5, bloque D) La decoración de un Pokémon de encuentro: [{ x, y, i, art, k3 (modelo 3D o null), flat (del suelo) }], sin las
+   * piezas que caen en pared o agua. Siempre la misma para el mismo sitio (en grupo, todos la ven igual sin mandar nada).
+   */
+  function decorOf(e) {
+    const out = [], W = G.World;
+    const ok = (x, y) => !(W && W.isFree && (!W.isFree(x, y, 10) || (W.isLiquid && W.isLiquid(x, y))));
+    const h = i => ((e.x * 7 + e.y * 13 + i * 31) % 17 + 17) % 17 / 17;          // 0..1, fijo por sitio
+    const put = (dx, dy, art, k3, flat) => {
+      const x = Math.round(e.x + dx), y = Math.round(e.y + dy);
+      if (ok(x, y)) out.push({ x, y, i: out.length, art, k3, flat: !!flat });
+    };
+    switch (e.type) {
+      case 'egg':        // 4 nidos alrededor (más anchos que hondos: se ve el suelo así)
+        for (let i = 0; i < 4; i++) { const a = (i + 0.15 + h(i) * 0.4) / 4 * 6.2832, d = 62 + h(i + 4) * 14; put(Math.cos(a) * d, Math.sin(a) * d * 0.62, 'nest', 'nest'); }
+        break;
+      case 'shop': put(48, -10, 'cart', 'cart'); break;              // el carro detrás y a la derecha: Kecleon, delante
+      case 'machine': put(36, -6, 'terminal', 'terminal'); break;
+      case 'smeargle':   // pintura alrededor y un rastro detrás (su cola)
+        for (let i = 0; i < 5; i++) { const a = (i + h(i) * 0.6) / 5 * 6.2832, d = 34 + h(i + 5) * 30; put(Math.cos(a) * d, Math.sin(a) * d * 0.6 + 6, 'paint' + (i % 4), null, true); }
+        for (let i = 0; i < 3; i++) put(-58 - i * 26, 14 + i * 9 - h(i + 9) * 8, 'paint' + ((i + 1) % 4), null, true);
+        break;
+    }
+    return out;
+  }
+
   function make(o) {
     const T = TYPES[o.type];
     const e = Object.assign({ id: nextId++, r: 18, used: false, done: false, charge: 0, seen: false, fade: 0, t0: now() }, o);
     e.enc = true;
     // (El bot lee p.r como el radio del círculo; interact.js saca el botón de reto y maldito en toda la zona.)
     if (T.zone) { e.zone = T.zone; e.r = T.zone; e.ring = ringOf(e); e.wt = 0; }
-    if (T.dex) { e.dex = T.dex; e.anim = new G.Sprites.Animator(T.dex, 1); e.anim.dir = 0; }
+    if (T.dex) { e.dex = T.dex; e.anim = new G.Sprites.Animator(T.dex, 1); e.anim.dir = 0; e.decor = decorOf(e); }
     list.push(e);
     // Sin sitio para todos: se va el más viejo sin usar que no se ve; antes uno que ya encontraste (28-11-2026: antes se
     // iba alguno que nadie había visto).
@@ -291,7 +335,7 @@ G.Encounters = (() => {
     moveTo(e, at[0], at[1]);
     if (G.Coop.isHost) G.Coop.broadcast(['enc', 'm', e.id, e.x, e.y]);
   }
-  function moveTo(e, x, y) { e.x = x; e.y = y; if (e.zone) e.ring = ringOf(e); }
+  function moveTo(e, x, y) { e.x = x; e.y = y; if (e.zone) e.ring = ringOf(e); if (e.decor) e.decor = decorOf(e); }
 
   function onScreen(e) {
     const p = G.Camera.toScreen(e.x, e.y), w = innerWidth, h = innerHeight;
@@ -488,7 +532,7 @@ G.Encounters = (() => {
   function startChallenge(e) {
     if (ch || e.used) return;
     e.used = true;
-    ch = { e, t: 0, away: 0, wave: 0 };
+    ch = { e, t: 0, away: 0, wave: 0, inT: 0 };
     G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' });
     G.Audio.sfx('boss');
     if (G.Coop.isHost) G.Coop.broadcast(['enc', 'cs', e.id]);
@@ -496,6 +540,10 @@ G.Encounters = (() => {
   function challengeTick(dt) {
     ch.t += dt;
     const e = ch.e;
+    // (1.5, bloque A) En cada ordenador, cuánto rato está dentro tu jugador: el premio mira la mayor parte del reto,
+    //  no el último instante (las élites salen en el borde y esquivándolas era fácil acabar fuera).
+    const me = G.Game.player;
+    if (me && !me.dead && G.U.dist2(me.x, me.y, e.x, e.y) < (CHALLENGE_R + 40) ** 2) ch.inT += dt;
     if (!authority()) return;                 // el invitado sólo lo ve; manda el anfitrión
     const in2 = CHALLENGE_R * CHALLENGE_R, all = G.Game.everyone();
     const someone = all.some(p => !p.dead && G.U.dist2(p.x, p.y, e.x, e.y) < in2);
@@ -505,23 +553,28 @@ G.Encounters = (() => {
     if (ch.t >= CHALLENGE_T) endChallenge(true);
   }
   function endChallenge(ok) {
-    const e = ch.e;
+    const e = ch.e, share = ch.t > 0 ? ch.inT / ch.t : null;
     ch = null;
     e.done = true;
     if (G.Coop.isHost) G.Coop.broadcast(['enc', 'ce', e.id, ok ? 1 : 0]);
-    reward(e, ok);
+    reward(e, ok, share);
   }
   /** En cada ordenador: si estabas en el círculo, el premio es tuyo. */
-  function reward(e, ok) {
+  // share: la parte del reto que estuviste dentro (null si no se sabe: entraste a la partida a mitad; entonces, el final).
+  function reward(e, ok, share = null) {
     const pl = G.Game.player;
     if (!pl) return;
-    const inside = !pl.dead && G.U.dist2(pl.x, pl.y, e.x, e.y) < (CHALLENGE_R + 40) ** 2;
+    const inside = !pl.dead && (share != null ? share >= 0.5 : G.U.dist2(pl.x, pl.y, e.x, e.y) < (CHALLENGE_R + 40) ** 2);
     if (!ok || !inside) { G.Spawner.say(G.T(ok ? 'Reto superado, pero estabas fuera del círculo' : 'Reto fallido'), 2.6, true); return; }
     G.Audio.sfx('legend');
     G.FX.ring(e.x, e.y - 20, 10, CHALLENGE_R, '#ffd23f', 0.6, 5);
     G.Fortune.add(pl, LUCK.challenge);
     G.Spawner.say(G.I18n.f('¡Reto superado! +{x} % de suerte', Math.round(LUCK.challenge * 100)), 3, true, { col: '#ffd23f' });
-    G.Game.giveItem(G.Items.key(G.U.pick(G.Items.LIST).id, Math.random() < 0.7 ? 2 : 3, true));
+    // (1.5, bloque A) Un objeto que no llevas (antes, uno cualquiera: si ya lo llevabas, «Ya llevas…» y te quedabas sin nada).
+    //  Si los llevas todos, uno que lleves con menos rareza (sube); si no queda ninguno, cualquiera.
+    const r = Math.random() < 0.7 ? 2 : 3, ids = G.Items.LIST.map(i => i.id);
+    const free = ids.filter(id => !pl.items.some(i => i.id === id)), up = ids.filter(id => pl.items.some(i => i.id === id && i.r < r));
+    G.Game.giveItem(G.Items.key(G.U.pick(free.length ? free : up.length ? up : ids), r, true));
   }
 
   // ---------------- red ----------------
@@ -531,8 +584,8 @@ G.Encounters = (() => {
       case 'a': if (!byId(ev[2])) { make({ id: ev[2], type: ev[3], x: ev[4], y: ev[5] }); nextId = Math.max(nextId, ev[2] + 1); } break;
       case 'm': { const e = byId(ev[2]); if (e && !e.used && !e.done) moveTo(e, ev[3], ev[4]); break; }   // (recolocado: relocate)
       case 'c': { const e = byId(ev[2]); if (e && G.Coop.isHost) startChallenge(e); break; }            // (de un invitado)
-      case 'cs': { const e = byId(ev[2]); if (e && !ch) { e.used = true; ch = { e, t: 0, away: 0, wave: 0 }; G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' }); } break; }
-      case 'ce': { const e = byId(ev[2]); if (e) { ch = null; e.done = true; reward(e, !!ev[3]); } break; }
+      case 'cs': { const e = byId(ev[2]); if (e && !ch) { e.used = true; ch = { e, t: 0, away: 0, wave: 0, inT: 0 }; G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' }); } break; }
+      case 'ce': { const e = byId(ev[2]); if (e) { const share = ch && ch.e === e && ch.t > 0 ? ch.inT / ch.t : null; ch = null; e.done = true; reward(e, !!ev[3], share); } break; }
       // (Bloque F) La maldición: un invitado la acepta (k, al anfitrión) y el anfitrión dice el nivel nuevo a todos (ku).
       case 'k': if (G.Coop.isHost && G.Curse.level < G.Curse.MAX) { const e = byId(ev[2]); if (e) e.used = true; G.Curse.setLevel(G.Curse.level + 1); G.Coop.broadcast(['enc', 'ku', G.Curse.level, ev[2] | 0]); } break;
       case 'ku': { const e = byId(ev[3]); if (e) e.used = true; G.Curse.setLevel(ev[2]); break; }
@@ -586,9 +639,47 @@ G.Encounters = (() => {
       }
       ctx.restore();
     }
+    // (1.5, bloque D) Los Pokémon: la pintura de Smeargle (del suelo) y el aro de la marca mientras se ven.
+    for (const e of list) {
+      const M = MARK[e.type];
+      if (!M || !sees(e.x, e.y, 200)) continue;
+      ctx.save();
+      if (e.decor) for (const d of e.decor) {
+        if (!d.flat) continue;
+        const im = img(d.art);
+        if (!im) continue;
+        ctx.globalAlpha = 0.92 * (1 - e.fade);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(im, Math.round((d.x - im.width) / 2) * 2, Math.round((d.y - im.height) / 2) * 2, im.width * 2, im.height * 2);
+      }
+      if (!e.used && !e.done) {
+        const im = ringImg(M.col, M.R);
+        ctx.globalAlpha = 0.85 + 0.15 * Math.sin(t * 2.4);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(im, e.x + M.dx - im.width / 2, e.y - 4 - im.height / 2);
+      }
+      ctx.restore();
+    }
+  }
+  /** (1.5, bloque D) El aro de la marca (óvalo suave con el borde a trazos), pintado una vez por color: una imagen, no un
+   *  trazado (con el motor WebGL2 un trazado se pinta en la CPU y se sube entero en cada fotograma). */
+  const ringImgs = {};
+  function ringImg(col, R) {
+    const key = col + R;
+    let c = ringImgs[key];
+    if (c) return c;
+    c = ringImgs[key] = document.createElement('canvas');
+    c.width = Math.ceil(R * 2 + 8); c.height = Math.ceil(R * 1.24 + 8);
+    const g = c.getContext('2d'), cx = c.width / 2, cy = c.height / 2;
+    g.fillStyle = col; g.globalAlpha = 0.1;
+    g.beginPath(); g.ellipse(cx, cy, R, R * 0.62, 0, 0, 6.2832); g.fill();
+    g.strokeStyle = col; g.lineWidth = 3; g.globalAlpha = 0.75; g.setLineDash([12, 9]);
+    g.beginPath(); g.ellipse(cx, cy, R, R * 0.62, 0, 0, 6.2832); g.stroke();
+    return c;
   }
 
-  /** Para ordenarlos por Y con el resto (game.js drawScene y D3): el encuentro y las piedras de su zona. */
+  /** Para ordenarlos por Y con el resto (game.js drawScene y D3): el encuentro, las piedras de su zona, la decoración de los
+   *  Pokémon (1.5, bloque D) y su columna de luz. */
   function drawables() {
     const out = [], u3 = !!(G.Ultra3D && G.Ultra3D.floraOn);
     for (const e of list) {
@@ -597,10 +688,65 @@ G.Encounters = (() => {
         if (!sees(s.x, s.y - 40, 60) || (u3 && G.Ultra3D.owns({ id: 'e' + e.id + 's' + s.i }))) continue;
         out.push({ x: s.x, y: s.y, draw: ctx => drawStone(ctx, e, s) });
       }
+      if (e.decor) for (const d of e.decor) {
+        if (d.flat || !sees(d.x, d.y - 40, 100) || (u3 && G.Ultra3D.owns({ id: 'e' + e.id + 'd' + d.i }))) continue;
+        out.push({ x: d.x, y: d.y, draw: ctx => drawDecor(ctx, e, d) });
+      }
       const own = u3 && !T.dex && G.Ultra3D.owns({ id: 'e' + e.id });     // (en 3D: aquí sólo su texto)
       out.push({ x: e.x, y: e.y, draw: ctx => drawOne(ctx, e, own) });
+      // La columna, detrás de lo que está en su sitio (asoma por arriba). Desde abajo de la pantalla también se ve.
+      if (!dead(e) && sees(e.x, e.y - COL_H / 2, COL_H / 2 + 40)) {
+        const y = e.y - (OFF[e.type] || 0) - 1;
+        out.push({ x: e.x, y, draw: ctx => column(ctx, e, y) });
+      }
     }
     return out;
+  }
+
+  function drawDecor(ctx, e, d) {
+    const im = img(d.art);
+    if (!im) return;
+    const w = im.width * 2, h = im.height * 2;
+    ctx.save();
+    if (e.fade) ctx.globalAlpha = 1 - e.fade;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(im, Math.round((d.x - w / 2) / 2) * 2, Math.round((d.y - h + 4) / 2) * 2, w, h);
+    ctx.restore();
+  }
+
+  /*
+   * (1.5, bloque D) Columna de luz sutil del color del encuentro (el dueño: que se encuentren dando vueltas, pero «fáciles de
+   * encontrar»; sin flechas). Alta (COL_H): asoma desde fuera de la pantalla por abajo y se ve entre árboles y rocas. Se suma a
+   * la luz (lighter) y se apaga al acercarte para no tapar la pelea. Un lienzo pequeño por color, hecho una vez.
+   */
+  const COL_H = 560, COL_W = 30, colImgs = {};
+  function colImg(col) {
+    let c = colImgs[col];
+    if (c) return c;
+    c = colImgs[col] = document.createElement('canvas');
+    c.width = 16; c.height = 128;
+    const g = c.getContext('2d');
+    const v = g.createLinearGradient(0, 0, 0, 128);
+    v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(0.55, 'rgba(255,255,255,.5)'); v.addColorStop(0.93, 'rgba(255,255,255,1)'); v.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = v; g.fillRect(0, 0, 16, 128);
+    // De lado, más fuerte en el centro; y el color, encima de lo que queda.
+    g.globalCompositeOperation = 'destination-in';
+    const hz = g.createLinearGradient(0, 0, 16, 0);
+    hz.addColorStop(0, 'rgba(0,0,0,0)'); hz.addColorStop(0.5, 'rgba(0,0,0,1)'); hz.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = hz; g.fillRect(0, 0, 16, 128);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = col; g.fillRect(0, 0, 16, 128);
+    return c;
+  }
+  function column(ctx, e, y) {
+    const pl = G.Game.player, d = pl ? Math.sqrt(G.U.dist2(pl.x, pl.y, e.x, e.y)) : 1e9;
+    const near = (e.zone || 0) + 140, k = G.U.clamp((d - near) / 260, 0.25, 1);
+    const t = performance.now() / 1000;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (0.5 + 0.1 * Math.sin(t * 1.7 + e.id)) * k;
+    ctx.drawImage(colImg(MARK[e.type] ? MARK[e.type].col : TYPES[e.type].col), e.x - COL_W / 2, y - COL_H, COL_W, COL_H + 8);
+    ctx.restore();
   }
 
   function drawStone(ctx, e, s) {
@@ -638,6 +784,20 @@ G.Encounters = (() => {
     ctx.restore();
   }
 
+  /**
+   * (1.5, bloque D) La marca al verlos (hud.js la dibuja encima de todo): los Pokémon de encuentro sin usar que están en tu
+   * pantalla. [{ e, x, y (mundo: encima de su cabeza), col, word, ico }]. Al usarlo, deja de salir.
+   */
+  function marks() {
+    const out = [];
+    for (const e of list) {
+      const M = MARK[e.type];
+      if (!M || e.used || e.done || e.fade || !onScreen(e)) continue;
+      out.push({ e, x: e.x, y: e.y - 64, col: M.col, word: M.word, ico: M.ico });
+    }
+    return out;
+  }
+
   /*
    * (Templos 3D) Lo que va en 3D en PC (ultra3d.js collect): el modelo de cada templo y santuario (props3d.js; U: apagado) y
    * las piedras de su zona, con su luz en el suelo. y: donde va el centro del modelo (sus pies, un poco al norte de e.y).
@@ -649,6 +809,8 @@ G.Encounters = (() => {
     const out = [];
     for (const e of list) {
       const T = TYPES[e.type];
+      // (1.5, bloque D) La decoración de los Pokémon que tiene modelo (nidos, carro, terminal); la pintura es del suelo.
+      if (e.decor) for (const d of e.decor) if (d.k3) out.push({ id: 'e' + e.id + 'd' + d.i, key: d.k3, x: d.x, y: d.y - 2 });
       if (T.dex || !e.zone) continue;
       const off = dead(e);
       out.push({ id: 'e' + e.id, key: T.art + (off ? 'U' : ''), x: e.x, y: e.y - OFF[e.type], glow: off ? null : GLOW[e.type] });
@@ -661,6 +823,7 @@ G.Encounters = (() => {
     const out = [];
     for (const e of list) {
       const T = TYPES[e.type];
+      if (e.decor) for (const d of e.decor) if (d.k3 && !out.includes(d.k3)) out.push(d.k3);
       if (T.dex || !e.zone) continue;
       for (const k of [T.art, T.art + 'U', T.stone, 'zst_u']) if (!out.includes(k)) out.push(k);
     }
@@ -668,13 +831,15 @@ G.Encounters = (() => {
   }
 
   return {
-    TYPES, CATALOG, PRICE, RAR_K, MACHINE, LUCK, LUCK_PER_SHOP, ZONE_R, TEMPLE_R, TEMPLE_T, TEMPLE_WAVE, CHALLENGE_R, CHALLENGE_T, TRAMO, MAX_ALIVE, AFTER_RIFT, MOVE_T, SEEN_R,
+    TYPES, MARK, COL_H, CATALOG, PRICE, RAR_K, MACHINE, LUCK, LUCK_PER_SHOP, ZONE_R, TEMPLE_R, TEMPLE_T, TEMPLE_WAVE, CHALLENGE_R, CHALLENGE_T, TRAMO, MAX_ALIVE, AFTER_RIFT, MOVE_T, SEEN_R,
     reset, update, makePlan, press, pressable, purse, price, machinePrice, shopOffers, canBuy, buy, forgettable, forget, upgradeItem,
-    near, drawables, drawGround, models, keys3d, onNet,
+    near, drawables, drawGround, models, keys3d, onNet, marks, decorOf,
     get list() { return list; }, get plan() { return plan; }, get challenge() { return ch; },
     /** Para pruebas: pone uno ya, cerca de ti (d px). */
     /** Para pruebas: dónde saldría uno de este tipo ahora (spotFor, sin ponerlo). */
     debugSpot(type) { return spotFor(G.Game.player, Math.random, TYPES[type].zone || 0); },
+    /** Para pruebas: lo lleva a (x, y) como si se recolocara (con su zona y su decoración). */
+    debugMove(e, x, y) { moveTo(e, x, y); return e; },
     debugPlace(type, d = 160) { const pl = G.Game.player; return make({ type, x: Math.round(pl.x + d), y: Math.round(pl.y) }); }
   };
 })();
