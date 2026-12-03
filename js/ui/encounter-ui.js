@@ -73,6 +73,7 @@ G.EncounterUI = (() => {
       box.appendChild(el);
     });
     $('enc-keys').innerHTML = cards.map((_, i) => '<kbd>' + (i + 1) + '</kbd>').join(' ');
+    box.classList.toggle('many', cards.length > 6);   // (1.5) Kecleon puede sacar 8: letra algo menor para no partir palabras
     P().fitCards(box);
     if (!first && G.Pad && G.Pad.refocus) G.Pad.refocus();
   }
