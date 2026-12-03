@@ -288,7 +288,9 @@ G.Ultra3D = (() => {
    * Textura de roca del bioma (128 px, se repite sin costura): sus 4 tonos de roca en tonos continuos, vetas, motas de
    * mineral y musgo del verde del mapa a manchas. Rota: grietas oscuras con el borde suave.
    */
-  function rockMat(bi, cracked) {
+  function rockMat(bi, cracked) { const it = rockMatG(bi, cracked, Infinity); let r; while (!(r = it.next()).done); return r.value; }
+  /** (1.5, bloque J) rockMat a trozos (prepare, en la grieta): su textura cede cada `ms` (softG). De una vez eran 15-30 ms. */
+  function* rockMatG(bi, cracked, ms = 2) {
     const k = bi + (cracked ? 'x' : '');
     let m = rockMats.get(k);
     if (m) return m;
@@ -298,8 +300,8 @@ G.Ultra3D = (() => {
     const S = mob ? 64 : 128;
     let cv;
     if (kit) {
-      const { soft, pn, tone, rgb, mixc, sstep } = kit, sc = S / 128;
-      cv = soft(S, S, (x, y) => {
+      const { softG, pn, tone, rgb, mixc, sstep } = kit, sc = S / 128;
+      cv = yield* softG(S, S, (x, y) => {
         const n = pn(x, y, 40 * sc, 31, S), d = pn(x, y, 10 * sc, 33, S);
         const vein = 0.5 + 0.5 * Math.sin((x * 0.6 + y + n * 40 * sc) * 6.2832 * 3 / S);
         let c = tone(tones, 0.15 + n * 0.75 + (d - 0.5) * 0.55 + (vein - 0.5) * 0.18);
@@ -307,7 +309,8 @@ G.Ultra3D = (() => {
         if (mo > 0.58) c = mixc(c, tone(moss, 0.2 + (d - 0.3) * 0.8), sstep(0.58, 0.68, mo) * 0.75);
         if (d > 0.8) c = mixc(c, rgb(tones[3]), (d - 0.8) * 2.5);
         return c;
-      });
+      }, ms);
+      if (rockMats.has(k)) { G.U.freeCanvas(cv); return rockMats.get(k); }   // (ya la hizo rockMat mientras tanto)
     } else {
       cv = document.createElement('canvas');
       cv.width = cv.height = 16;
@@ -714,7 +717,7 @@ G.Ultra3D = (() => {
       for (const e of chunks.values()) for (const r of e.rows) scene.remove(r.mesh);
       for (const it of props.values()) scene.remove(it.obj);
       for (const k of kinds.values()) { scene.remove(k.im); if (k.ih) scene.remove(k.ih); }
-      chunks.clear(); props.clear(); kinds.clear(); faceMats.clear(); rockMats.clear(); flashMats.clear(); shared = null; tinted = -1; shadowDirty = true;
+      chunks.clear(); props.clear(); kinds.clear(); faceMats.clear(); rockMats.clear(); rockPend.clear(); flashMats.clear(); shared = null; tinted = -1; shadowDirty = true;
       if (G.Props3D) G.Props3D.free(true);
       return;
     }
@@ -726,7 +729,7 @@ G.Ultra3D = (() => {
     for (const m of faceMats.values()) kill(m);
     for (const m of rockMats.values()) kill(m);
     for (const m of flashMats.values()) m.dispose();
-    faceMats.clear(); rockMats.clear(); flashMats.clear();
+    faceMats.clear(); rockMats.clear(); rockPend.clear(); flashMats.clear();
     if (shared) {
       for (const r of shared.rocks) { r.g.dispose(); r.hull.dispose(); }
       for (const c of [shared.chest, shared.big]) { c.body.dispose(); c.lid.dispose(); for (const h of c.hulls) h.dispose(); for (const k in c.m) kill(c.m[k]); }
@@ -907,7 +910,9 @@ G.Ultra3D = (() => {
     const wl = Math.min(lim, Math.ceil(Wd * KL / Kd) + 2), hl = Math.min(lim, Math.ceil(Hd * KL / Kd) + 2);
     // (El atlas crece en render(). tirones, 20-11-2026: en el PC nace con 2 pantallas de alto, lo que piden la arena o una horda:
     //  así no crece en mitad de la partida. Sólo crece, ver grow.)
-    if (wl !== Wl || hl !== Hl) { Wl = wl; Hl = hl; grow(Wl, Math.min(Math.max(lim, Hl), Hl * (mob ? 1 : 2))); }
+    // (1.5, bloque J) Con 4, lo más que pide render(): medido, la arena aún lo hacía crecer al llegar (2164 → 2600 px de alto en
+    //  Ultra a 1080p) y la GPU se paraba 50-250 ms justo al salir del túnel.
+    if (wl !== Wl || hl !== Hl) { Wl = wl; Hl = hl; grow(Wl, Math.min(Math.max(lim, Hl), Hl * (mob ? 1 : 4))); }
     R = Kd / KL;
     // Cámara pegada a la rejilla de píxeles del lienzo 3D (sin «nadar» al moverse); el resto se corrige al pasarlo a la pantalla.
     const hw = cam.w / 2, hh = cam.h / 2, a = cam.persp / hh, b = a;
@@ -1019,11 +1024,24 @@ G.Ultra3D = (() => {
    * arena): un paso cada vez y, los modelos, hasta ms. true cuando está todo. Antes, al llegar, el atlas de texturas del bioma
    * (~80 ms) y los primeros modelos se hacían en un solo fotograma: el tirón de 150-200 ms de la grieta.
    */
+  const rockPend = new Map();                              // rockMatG a medias (prepare)
   function prepare(bi, ms) {
     if (!on() || !G.Props3D || !sharedParts()) return true;
     if (!G.World.pmdOn(bi)) return false;                    // (con el tileset del bioma: sus tonos)
-    if (!G.Props3D.prepare(bi)) return false;
+    if (!G.Props3D.prepare(bi, performance.now() + ms)) return false;
     if (!rockWalls() && !faceMat(bi)) return false;        // (como begin)
+    // (1.5, bloque J) Las texturas de roca, a trozos antes que los modelos (kindOf las haría de una vez: 15-30 ms cada una).
+    const until = performance.now() + ms;
+    for (const cr of [false, true]) {
+      const rk = bi + (cr ? 'x' : '');
+      if (rockMats.has(rk)) { rockPend.delete(rk); continue; }
+      let it = rockPend.get(rk);
+      if (!it) rockPend.set(rk, it = rockMatG(bi, cr));
+      let r = it.next();
+      while (!r.done && performance.now() < until) r = it.next();
+      if (!r.done) return false;
+      rockPend.delete(rk);
+    }
     const keys = warmKeys(bi);
     buildUntil = performance.now() + ms;
     try { for (const k of keys) { if (performance.now() > buildUntil) break; if (!kinds.has(bi + ':' + k)) kindOf(bi + ':' + k); } }
