@@ -112,3 +112,48 @@ test('máquina de Porygon (bloque E): el objeto que más gana por moneda, sin pa
   assert.equal(D.machine(offers, { coins: 300, style: st }), -1);
   assert.equal(D.machine([{ id: 'a', r: 0, price: 400, gain: 0 }], { coins: 5000, style: st }), -1, 'si no gana nada, no paga');
 });
+
+// ---- 1.5, bloque B (02-12-2026): interruptores de lo nuevo de la 1.5 ----
+test('1.5: interruptores apagados por defecto y --v15 los fuerza', () => {
+  assert.ok(Object.values(D.V15).every(v => v === false), 'apagados: el bot de la 1.0 (medida «antes»)');
+  const all = D.v15('todo');
+  for (const k of ['rareza', 'decimales', 'reto', 'trampa', 'vinculo', 'masPP', 'buscar']) assert.equal(all[k], true, k);
+  assert.deepEqual(D.v15('reto,buscar,-reto'), Object.assign({}, D.V15, { buscar: true }));
+  assert.equal(D.v15('todo,-buscar').buscar, false);
+  assert.throws(() => D.v15('decimal'), /desconocido/);
+});
+
+test('1.5: rareza que multiplica la mejora (×1 / ×1,15 / ×1,3 / ×1,6)', () => {
+  assert.deepEqual(D.RAR_MULT, [1, 1.15, 1.3, 1.6]);
+  const pts = [0, 1, 2, 3].map(r => D.cardRarity(r, true));
+  assert.equal(pts[0], 0);
+  assert.ok(pts[1] < pts[2] && pts[2] < pts[3], 'más rara, más puntos');
+  assert.equal(D.cardRarity(3, false), D.RAR_BONUS[3], 'sin el interruptor, como en la 1.0');
+});
+
+test('1.5: premio del reto, trampa, vínculo, Más PP y explorar', () => {
+  assert.equal(D.reward([0, 50, 40]), 1, 'el objeto que más le mejora');
+  assert.equal(D.reward([0, 0]), 0, 'un premio no se deja');
+  const T = o => D.trap(Object.assign({ hpFrac: 0.9, minute: 15, recentFalls: 0, style: MIX, roll: 0.1, force: 'auto' }, o));
+  assert.equal(T({}), true);
+  assert.equal(T({ hpFrac: 0.5 }), false, 'con poca vida, no se encierra');
+  assert.equal(T({ recentFalls: 1 }), false);
+  assert.equal(T({ roll: 0.95, style: { name: 'def', risk: 0.3 } }), false, 'el prudente, casi nunca');
+  assert.equal(T({ hpFrac: 0.2, force: 'si' }), true);
+  // El vínculo se compra aunque pase de lo que gastaría en lo demás.
+  const offers = [{ kind: 'bond', id: 'bond', r: 0, price: 900 }, { kind: 'luck', id: 'luck', r: 0, price: 250 }];
+  const ctx = { coins: 1100, hpFrac: 1, minute: 8, style: { name: 'mix', risk: 0.3 }, bondOk: () => true, luck: 0, luckCap: 1 };
+  assert.deepEqual(D.shop(offers, Object.assign({}, ctx)), [0]);
+  assert.deepEqual(D.shop(offers, Object.assign({}, ctx, { bondOk: () => false })), [1]);
+  // Más PP con ningún ataque con cantidad: no la coge; con todos, como en la 1.0.
+  const caps = G.PowerBudget.VIT, opts = [{ id: 'ppup', r: 0 }, { id: 'carbos', r: 0 }];
+  assert.equal(D.vitamin(opts, {}, caps, 0.5, ATK), 0);
+  assert.equal(D.vitamin(opts, {}, caps, 0.5, ATK, 0), 1, 'sin ataques con cantidad, Más PP no vale');
+  assert.equal(D.vitamin(opts, {}, caps, 0.5, ATK, 1), 0);
+  // Explorar: hacia la casilla que no ha pisado.
+  const visits = {}, key = a => Math.floor(Math.cos(a) * 1100 / 600) + ',' + Math.floor(Math.sin(a) * 1100 / 600);
+  for (let i = 0; i < 8; i++) if (i !== 5) visits[key(i / 8 * 6.2832)] = 5;
+  const a = D.explore(visits, 0, 0, 0);
+  assert.ok(Math.abs(a - 5 / 8 * 6.2832) < 1e-3, 'la única libre: ' + a);
+  assert.equal(D.explore({}, 0, 0, 1.2), 2 / 8 * 6.2832, 'sin pisar nada, la más parecida a su rumbo');
+});

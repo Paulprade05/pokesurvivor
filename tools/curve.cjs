@@ -55,6 +55,26 @@
  *     - Cartas de nivel con rareza: data-r en la .pick-card (bloque D).
  *     - En el jugador: pl.coins, pl.fortune (suerte), pl.curse (nivel de maldición), pl.vit ({ id: lo sumado }) y
  *       pl.companion ({ dex, evolved, dead, dealt }). Topes en G.PowerBudget (FORTUNE.MAX, VIT, ...); maldición: G.Curse.MAX.
+ *
+ * 1.5, bloque B (02-12-2026): lo nuevo de la 1.5 va detrás de interruptores (BotDecide.V15 en tools/bot-decide.js; cada
+ *   bloque enciende el suyo al implementarlo). --v15 todo|nada|a,b,-c los fuerza para una tanda (p. ej. medir con y sin).
+ *   Apagados, el bot juega como en la 1.0 (más quedarse dentro del reto en marcha, que vale para el juego de hoy).
+ *   CONTRATO 1.5 (lo que el bot espera del juego cuando cada interruptor está encendido):
+ *     rareza     cartas de nivel con data-r; la rareza multiplica la mejora (×1/1,15/1,3/1,6, G.PowerBudget.V15.CARD_MULT).
+ *     decimales  la cantidad de cada ataque, con decimales, en m.count (lanza la parte entera). Se apunta q= cada minuto.
+ *     reto       premio del reto en #scr-encounter: sólo cartas data-kind="item" sin data-price (elige 1); el reto sale al
+ *                azar por el mapa (type 'challenge'), G.Encounters.challenge = el reto en marcha ({ e }).
+ *     trampa     santuario maldito con la maldición al tope (G.Curse.level >= G.Curse.MAX): sigue sin used y su pantalla trae
+ *                una carta data-kind="trap" («Ofrenda»); aceptada, encierra 10 s en su zona.
+ *     vinculo    Kecleon: carta data-kind="bond" con data-price; comprada, sale #scr-bond como en la grieta.
+ *     masPP      Más PP (vitamina ppup) se ofrece aunque no sirva y va a un ataque al azar: el bot la valora según la parte
+ *                de sus ataques con cantidad.
+ *     buscar     encuentros en sitios al azar de todo el mapa: el bot sólo «ve» los que tiene en pantalla (G.Camera.sees), su
+ *                columna de luz si asoma (G.Encounters.COL_H, bloque D) o a G.Encounters.MARK_R si algún bloque lo da; se acuerda
+ *                de ellos y, si no ve nada, explora lo que no ha pisado.
+ *   Medidas 1.5 (en todas las partidas, encendido o no): q= en cada minuto (suma de cantidades de sus ataques) y en RESULT
+ *   «e15=»: encuentros por tipo (colocados / encontrados / usados / minuto del 1.º encontrado), retos (minuto, dentro al
+ *   acabar), bolsa al final y lo gastado. El informe da sus medianas («1.5 max/zero»).
  */
 'use strict';
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os');
@@ -73,6 +93,9 @@ function report(dirs) {
   const agg = { max: G2(), zero: G2() };
   const P1 = () => ({ atk: [], red: [], hp: [], dealt: [], st: {}, dec: {}, rar: [0, 0, 0, 0], items: { n: 0, evo: 0, r: [0, 0, 0, 0] } });
   const V1 = { max: P1(), zero: P1() };
+  // (1.5, bloque B) Cantidad de proyectiles (q), encuentros, retos y bolsa.
+  const P15 = () => ({ n: 0, q: [], enc: {}, ret: 0, retIn: 0, purse: [], spent: [], v15: {} });
+  const E15 = { max: P15(), zero: P15() };
   for (const dir of dirs) {
     console.log('== ' + dir);
     for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.txt')).sort()) {
@@ -113,6 +136,18 @@ function report(dirs) {
           for (const k in d) if (k !== 'rar') P.dec[k] = (P.dec[k] || 0) + d[k];
           (d.rar || []).forEach((n, i) => { P.rar[i] += n; });
         }
+        const e15 = /RESULT .*? e15=(\{.*?\}) q=([\d.]+) /.exec(s);
+        if (e15) {
+          const E = E15[gg], o = JSON.parse(e15[1]);
+          E.n++; E.v15[o.v15] = (E.v15[o.v15] || 0) + 1; E.purse.push(o.purse); E.spent.push(o.spent);
+          E.ret += o.ret.length; E.retIn += o.ret.filter(r => r.in).length;
+          const byT = {};
+          for (const id in o.enc) { const r = o.enc[id], b = byT[r.type] || (byT[r.type] = { p: 0, f: 0, u: 0, f1: null });
+            b.p++; if (r.f != null) { b.f++; if (b.f1 == null || r.f < b.f1) b.f1 = r.f; } if (r.u != null) b.u++; }
+          for (const t in byT) { const A = E.enc[t] || (E.enc[t] = { p: [], f: [], u: [], f1: [] }); A.p.push(byT[t].p); A.f.push(byT[t].f); A.u.push(byT[t].u); if (byT[t].f1 != null) A.f1.push(byT[t].f1); }
+        }
+        const qs = [...s.matchAll(/\[\s*(\d+):\d+\] .*? q=([\d.]+) /g)].map(m => ({ m: +m[1], q: +m[2] })).filter(x => x.m <= 29).pop();
+        if (qs && qs.m >= 28) E15[gg].q.push(qs.q);
         const it = /RESULT .*? it=(\S+) bot=/.exec(s);
         if (it && it[1] !== '-') for (const x of it[1].split(',')) { P.items.n++; P.items.r[+x.split(':')[1][0] || 0]++; if (x.endsWith('*')) P.items.evo++; }
       }
@@ -155,6 +190,16 @@ function report(dirs) {
     console.log(`         estilos ${JSON.stringify(P.st)} · decisiones ${JSON.stringify(P.dec)} · rareza de cartas cogidas ${P.rar.join('/')}`);
     console.log(`         objetos al final: ${P.items.n} (común/raro/épico/legendario ${P.items.r.join('/')}, evolucionados ${P.items.evo})`);
   }
+  // (1.5, bloque B) Encuentros por partida (media de colocados / encontrados / usados; minuto mediano del 1.º encontrado),
+  // retos (y cuántos acabó dentro), cantidad de proyectiles al final y bolsa.
+  const avg = a => a.length ? Math.round(10 * a.reduce((x, y) => x + y, 0) / a.length) / 10 : 0;
+  for (const g of ['max', 'zero']) {
+    const E = E15[g]; if (!E.n) continue;
+    const per = t => { const A = E.enc[t], k = x => avg(x.concat(Array(E.n - x.length).fill(0))); return `${t} ${k(A.p)}/${k(A.f)}/${k(A.u)} (1.º m${md(A.f1)})`; };
+    console.log(`1.5 ${g.padEnd(4)}: ${E.n} partidas · interruptores ${JSON.stringify(E.v15)} · cantidad de proyectiles m29 ${md(E.q)} · bolsa al final ${md(E.purse)} · gastado ${md(E.spent)}`);
+    console.log(`         encuentros por partida (colocados/encontrados/usados): ${Object.keys(E.enc).sort().map(per).join(' · ')}`);
+    console.log(`         retos ${E.ret} (dentro al acabar ${E.retIn})`);
+  }
 }
 
 // ---------------------------------------------------------------- el bot (se ejecuta en la página)
@@ -165,7 +210,8 @@ window.home = async () => {
   if (document.querySelector('.scr:not(.hidden):not(#scr-menu)')) { G.Flow.goMenu(); await sleep(300); }
 };
 window.BOT = { on: false, log: [], wander: Math.random() * 6.28, wt: 0, seen: {}, spin: Math.random() < 0.5 ? 1 : -1, target: null,
-  style: BotDecide.style(Math.random), dec: { keep: 0, swap: 0, bond: 0, over: 0, buy: 0, spent: 0, vit: 0, temple: 0, curseY: 0, curseN: 0, eggY: 0, eggN: 0, forget: 0, mach: 0, rar: [0, 0, 0, 0] } };
+  style: BotDecide.style(Math.random), v15: BotDecide.v15(''),
+  dec: { keep: 0, swap: 0, bond: 0, over: 0, buy: 0, spent: 0, vit: 0, temple: 0, curseY: 0, curseN: 0, eggY: 0, eggN: 0, forget: 0, mach: 0, trapY: 0, trapN: 0, retoPick: 0, bondBuy: 0, rar: [0, 0, 0, 0] } };
 BOT.dmin = () => (G.Game.st ? (G.Game.st.time || 0) : 0) / 60;
 BOT.hpFrac = () => { const pl = G.Game.player; return window.V ? V.hp / pl.maxHp : pl.hp / pl.maxHp; };
 BOT.isSupport = m => G.Moves.nonAttacking(m.kind || (m.def && m.def.kind));
@@ -190,7 +236,7 @@ BOT.pick = function (cards, cardInfo) {
     const mv = byName[c.title], atk = mv && (!G.Moves.nonAttacking(mv.kind) || (BOT.want && BOT.want.includes(mv.id)));
     if (BOT.want && mv && BOT.want.includes(mv.id) && /is-new/.test(c.cls)) return 95;
     // (1.0, bloque D) La rareza de la carta (data-r) suma: entre dos mejoras parecidas, la más rara.
-    const rar = BotDecide.cardRarity(c.r);
+    const rar = BotDecide.cardRarity(c.r, BOT.v15 && BOT.v15.rareza);
     if (/is-up/.test(c.cls)) { const own = pl.moves.find(m => m.id === (mv && mv.id)); return atk ? 60 + (own ? own.lvl : 0) * 2 + (BOT.want && mv ? (BOT.want.length - BOT.want.indexOf(mv.id)) * 5 : 0) + rar : 12; }
     if (/is-new/.test(c.cls)) return atk ? (attacks < 2 ? 75 : attacks < 3 ? 48 : 22) + rar : 4;
     if (c.title === 'Baya Zidra') return pl.hp < pl.maxHp * 0.5 ? 70 : 1;
@@ -245,14 +291,19 @@ BOT.pick = function (cards, cardInfo) {
     const fl = G.BossSig && G.BossSig.botFields ? G.BossSig.botFields() : [];
     let tx = null, ty = null, tw = 0;
     const gem = pl.evo && pl.evo.item;
+    // (1.5, bloque B) Reto en marcha: quedarse dentro del círculo (el premio mira dónde estás al acabar).
+    const chE = G.Encounters && G.Encounters.challenge && G.Encounters.challenge.e;
+    const chOut = chE && (chE.x - pl.x) ** 2 + (chE.y - pl.y) ** 2 > ((chE.r || 220) * 0.55) ** 2;
     if (gem) { tx = gem.x; ty = gem.y; tw = 1.6; }
+    else if (chOut) { tx = chE.x; ty = chE.y; tw = 1.5; }
+    else if (chE) { /* dentro: esquivar sin salir */ }
     else if (BOT.target) { tx = BOT.target.x; ty = BOT.target.y; tw = 1.4; }
     else {
       // (4-11-2026) Como una persona: el cofre grande (hay que quedarse al lado), el altar, el manantial si va mal de vida
       // y los cofres pequeños (cerca, antes que seguir recogiendo). Se abren en G.Input.axis, de abajo.
       const low = window.V ? V.hp / pl.maxHp < 0.55 : pl.hp / pl.maxHp < 0.55;
       let gd = 1e12, goal = null;
-      for (const p of G.World.specialsNear(pl.x, pl.y, 620)) {
+      for (const p of BOT.spots(pl)) {
         const ok = p.type === 'bigchest' || (p.type === 'altar' && !p.used) || (p.type === 'spring' && low && !p.dry) || BOT.wantsSpot(p, pl);
         if (!ok) continue;
         const d2 = ((p.x - pl.x) ** 2 + (p.y - pl.y) ** 2) * (p.type === 'spring' ? 0.3 : p.type === 'altar' || p.type === 'temple' ? 0.8 : 1);
@@ -294,7 +345,7 @@ BOT.pick = function (cards, cardInfo) {
       let gain = 0;
       if (tx != null && (dx || dy)) { const l = Math.hypot(tx - pl.x, ty - pl.y) || 1; gain += ((tx - pl.x) * dx + (ty - pl.y) * dy) / l * tw; }
       if (tx == null && (dx || dy)) {
-        BOT.wt -= 1 / 600; if (BOT.wt <= 0) { BOT.wander += (Math.random() - 0.5) * 1.6; BOT.wt = 2.5; }
+        BOT.wt -= 1 / 600; if (BOT.wt <= 0) { BOT.wander = BOT.v15.buscar ? BotDecide.explore(BOT.visits, pl.x, pl.y, BOT.wander) : BOT.wander + (Math.random() - 0.5) * 1.6; BOT.wt = 2.5; }
         gain += (Math.cos(BOT.wander) * dx + Math.sin(BOT.wander) * dy) * 0.5;
       }
       if (near && (dx || dy)) gain += ((near.x - pl.x) * dx + (near.y - pl.y) * dy) / (nd || 1) * (nd > D ? 1.2 : nd < D * 0.6 ? -0.8 : 0);
@@ -317,6 +368,21 @@ BOT.pick = function (cards, cardInfo) {
   }
   // (1.0, bloque A) Encuentros del mapa (contrato arriba): a cuáles va. El templo, mientras quiera quedarse a cargarlo.
   const SPOTS = { shop: 1, temple: 1, curse: 1, challenge: 1, egg: 1, smeargle: 1, machine: 1 };
+  // (1.5, buscar) Lo que ve: sin el interruptor, todo a 620 px (como en la 1.0); con él, los encuentros sólo si los ha tenido en
+  // pantalla (o a G.Encounters.MARK_R, la marca del bloque D), y se acuerda de ellos aunque salgan de la pantalla.
+  BOT.known = new Set(); BOT.visits = {};
+  BOT.spots = pl => {
+    if (!BOT.v15.buscar) return G.World.specialsNear(pl.x, pl.y, 620);
+    const out = G.World.specialsNear(pl.x, pl.y, 620).filter(p => !p.enc);
+    // (Bloque D de la 1.5: columna de luz de COL_H px sobre cada encuentro, se ve asomando por la pantalla.)
+    const mark = (G.Encounters && G.Encounters.MARK_R) || 0, col = (G.Encounters && G.Encounters.COL_H) || 0;
+    for (const e of (G.Encounters && G.Encounters.list) || []) {
+      if (!BOT.known.has(e) && (G.Camera.sees(e.x, e.y, (e.zone || 0) * 0.5) || (col && G.Camera.sees(e.x, e.y - col / 2, col / 2 + 40)) ||
+        (mark && (e.x - pl.x) ** 2 + (e.y - pl.y) ** 2 < mark * mark))) BOT.known.add(e);
+      if (BOT.known.has(e) && !e.fade) out.push(e);
+    }
+    return out;
+  };
   BOT.wantsSpot = (p, pl) => {
     if (!SPOTS[p.type] || p.used || p.done) return false;
     if (p.type === 'temple') {
@@ -326,9 +392,17 @@ BOT.pick = function (cards, cardInfo) {
       if (stay && (p.charge || 0) > 0 && !p._botIn) { p._botIn = 1; BOT.dec.temple++; }
       return stay;
     }
-    if (p.type === 'curse') return BOT.force.curse !== 'no';
+    if (p.type === 'curse') {
+      // (1.5, trampa) Con la maldición al tope, el santuario es la «Ofrenda»: decide una vez por santuario.
+      if (G.Curse && G.Curse.level >= G.Curse.MAX) {
+        if (!BOT.v15.trampa) return false;
+        if (p._botTrap == null) p._botTrap = BOT.trapOk();
+        return p._botTrap;
+      }
+      return BOT.force.curse !== 'no';
+    }
     if (p.type === 'egg') return BOT.force.egg !== 'no';
-    if (p.type === 'challenge') return BOT.hpFrac() > 0.5;
+    if (p.type === 'challenge') return BOT.hpFrac() > (BOT.v15.reto ? 0.4 : 0.5);
     return true;
   };
   G.Input.axis = function () {
@@ -381,7 +455,9 @@ BOT.pick = function (cards, cardInfo) {
     const PB = G.PowerBudget || {}, min = BOT.dmin(), hp = BOT.hpFrac();
     const coins = G.Encounters && G.Encounters.purse ? G.Encounters.purse(pl) : pl.coins || 0;
     const atks = pl.moves.filter(m => !BOT.isSupport(m)), phys = atks.length ? atks.filter(m => m.cat === 'physical').length / atks.length : 0.5;
-    const vitOk = c => BotDecide.vitamin([c], pl.vit || {}, PB.VIT || {}, phys, BOT.style) === 0;
+    // (1.5, masPP) Parte de sus ataques que tienen cantidad (Más PP va a uno al azar).
+    const ppShare = BOT.v15.masPP ? (atks.length ? atks.filter(m => typeof m.count === 'number' && G.Moves.passiveKeys(m.kind, 'amt').includes('count')).length / atks.length : 0) : undefined;
+    const vitOk = c => BotDecide.vitamin([c], pl.vit || {}, PB.VIT || {}, phys, BOT.style, ppShare) === 0;
     const curseOk = () => BotDecide.curse({ hpFrac: hp, minute: min, upg: BOT.upg, recentFalls: window.V ? V.deaths.filter(d => d > min * 60 - 120).length : 0,
       level: pl.curse || 0, cap: (G.Curse && G.Curse.MAX) || 3, style: BOT.style, roll: Math.random(), force: BOT.force.curse });
     const bst = d => (G.DEX_BY[d] && G.DEX_BY[d].bst) || 0;
@@ -393,9 +469,17 @@ BOT.pick = function (cards, cardInfo) {
       return BotDecide.pickItem({ mine: pl.items.map(i => ({ id: i.id, r: i.r, evo: i.evo, t: i.t })), offer: o, same: -1, now: min * 60, EVO_T: G.Items.EVO_T, END: 1800, vals: G.Items.vals, style: BOT.style, minute: min }) >= 0 ? 40 : 0;
     };
     if (only('vitamin')) {                     // templo: elige una (o se va si todas están al tope)
-      const v = C.filter(c => c.kind === 'vitamin'), i = BotDecide.vitamin(v, pl.vit || {}, PB.VIT || {}, phys, BOT.style);
+      const v = C.filter(c => c.kind === 'vitamin'), i = BotDecide.vitamin(v, pl.vit || {}, PB.VIT || {}, phys, BOT.style, ppShare);
       if (i >= 0) { BOT.dec.vit++; v[i].el.click(); } else leave();
       return;
+    }
+    // (1.5, trampa) «Ofrenda» del santuario maldito al tope.
+    if (kinds.has('trap')) { const y = BOT.v15.trampa && BOT.trapOk(); BOT.dec[y ? 'trapY' : 'trapN']++; if (y) C.find(c => c.kind === 'trap').el.click(); else leave(); return; }
+    // (1.5, reto) Premio del reto: 1 de 1/2/3 objetos gratis.
+    if (BOT.v15.reto && C.length && C.every(c => c.kind === 'item' && !c.price)) {
+      const i = BotDecide.reward(C.map(c => itemGain(c) + (c.r || 0)));
+      BOT.dec.retoPick++; BOT.log.push(Math.round(min * 60) + 's premio reto ' + C[i].id + ':' + C[i].r + ' de ' + C.length);
+      C[i].el.click(); return;
     }
     if (only('curse')) { const y = curseOk(); BOT.dec[y ? 'curseY' : 'curseN']++; if (y) C.find(c => c.kind === 'curse').el.click(); else leave(); return; }
     if (only('egg')) { const c = C.find(x => x.kind === 'egg'), y = eggOk(c); BOT.dec[y ? 'eggY' : 'eggN']++; if (y) c.el.click(); else leave(); return; }
@@ -414,14 +498,35 @@ BOT.pick = function (cards, cardInfo) {
     }
     // Tienda: una compra por vuelta (la pantalla se vuelve a pintar tras cada una); sin nada que comprar, se va.
     const buy = BotDecide.shop(C.map(c => ({ kind: c.kind, id: c.id, r: c.r, price: c.price })), { coins, hpFrac: hp, minute: min, style: BOT.style,
-      itemGain, vitOk, eggOk, curseOk, luck: pl.fortune || 0, luckCap: (PB.FORTUNE || {}).MAX || 1 });
+      itemGain, vitOk, eggOk, curseOk, luck: pl.fortune || 0, luckCap: (PB.FORTUNE || {}).MAX || 1,
+      // (1.5, vínculo) Le sirve si tiene 2 ataques o más y no ha llegado al tope de Sobrefusión.
+      bondOk: () => BOT.v15.vinculo && pl.moves.length >= 2 && (pl.over || 0) < ((G.Player && G.Player.OVER_MAX) || 8) });
     if (!buy.length) { leave(); return; }
     const c = C[buy[0]]; BOT.dec.buy++; BOT.dec.spent += c.price;
     if (c.kind === 'curse') BOT.dec.curseY++;
     if (c.kind === 'egg') BOT.dec.eggY++;
+    if (c.kind === 'bond') BOT.dec.bondBuy++;
     BOT.log.push(Math.round(min * 60) + 's compra ' + c.kind + ':' + c.id + ':' + c.r + ' por ' + c.price);
     c.el.click();
   }
+  BOT.trapOk = () => BotDecide.trap({ hpFrac: BOT.hpFrac(), minute: BOT.dmin(), recentFalls: window.V ? V.deaths.filter(d => d > BOT.dmin() * 60 - 120).length : 0,
+    style: BOT.style, roll: Math.random(), force: BOT.force.curse });
+  // (1.5, bloque B) Encuentros de la partida (colocados, encontrados, usados), retos y casillas pisadas (para explorar).
+  BOT.enc = {}; BOT.ret = [];
+  setInterval(() => {
+    const pl = G.Game.player;
+    if (!BOT.on || !pl || !G.Encounters || G.Game.state === 'ui') return;
+    const m = +BOT.dmin().toFixed(1), k = Math.floor(pl.x / 600) + ',' + Math.floor(pl.y / 600);
+    if (!G.Rift.inArena) BOT.visits[k] = (BOT.visits[k] || 0) + 1;
+    for (const e of G.Encounters.list) {
+      const r = BOT.enc[e.id] || (BOT.enc[e.id] = { type: e.type, at: m, f: null, u: null });
+      if (r.f == null && (e.found || BOT.known.has(e) || e.seen)) r.f = m;
+      if (r.u == null && (e.used || e.done)) r.u = m;
+    }
+    const ch = G.Encounters.challenge;
+    if (ch && !BOT.chNow) BOT.chNow = { m, e: ch.e };
+    else if (!ch && BOT.chNow) { const e = BOT.chNow.e, R = (e.r || 220) + 40; BOT.ret.push({ m: BOT.chNow.m, in: (pl.x - e.x) ** 2 + (pl.y - e.y) ** 2 < R * R ? 1 : 0 }); BOT.chNow = null; }
+  }, 500);
   setInterval(() => {
     if (!BOT.on) return;
     try {
@@ -591,6 +696,7 @@ async function one(dex, upg, tag, speed, cap, want, pref, v1) {
       BOT.upg = upg;
       BOT.force = { curse: v1.curse || 'auto', egg: v1.egg || 'auto' };
       if (v1.style) BOT.style = BotDecide.style(Math.random, v1.style);
+      BOT.v15 = BotDecide.v15(v1.v15 || '');
       if (want) {       // (--quiere: sólo esos ataques en las cartas y el primero, de inicio)
         BOT.want = want;
         BOT.cerca = true;
@@ -719,6 +825,9 @@ async function one(dex, upg, tag, speed, cap, want, pref, v1) {
           ai: Object.assign({}, AI),
           // (1.0, bloque A) Poder: multiplicador de ataque, reducción de daño y vida máxima (presupuesto: power-budget.js).
           pw: [+(pl.atkMul || 1).toFixed(2), +(pl.reduction || 0).toFixed(2), Math.round(pl.maxHp)],
+          // (1.5, bloque B) Suma de la cantidad de sus ataques (con decimales si los hay) y lo de la 1.5 (e15 en RESULT).
+          q: +pl.moves.filter(m => !G.Moves.nonAttacking(m.kind || (m.def && m.def.kind)) && typeof m.count === 'number').reduce((a, m) => a + m.count, 0).toFixed(2),
+          e15: { v15: Object.keys(BOT.v15).filter(k => BOT.v15[k]).join(',') || '-', enc: BOT.enc, ret: BOT.ret, purse: G.Encounters ? G.Encounters.purse(pl) : 0, spent: pl.spent || 0 },
           it: (pl.items || []).map(i => i.id + ':' + i.r + (i.evo ? '*' : '')).join(',') || '-',
           v1: { fortune: pl.fortune || 0, curse: pl.curse || 0, vit: pl.vit || null, comp: pl.companion ? { dex: pl.companion.dex, evo: pl.companion.evolved ? 1 : 0, dealt: Math.round(pl.companion.dealt || 0),
             // (bloque G) su vida en s, tu daño desde que nació y lo de todos tus compañeros de la partida: su trozo = dealt / (dealt + own)
@@ -736,7 +845,7 @@ async function one(dex, upg, tag, speed, cap, want, pref, v1) {
         log(`${tag} [${String(Math.floor(s.t / 60)).padStart(2)}:${String(s.t % 60).padStart(2, '0')}] Nv.${s.lv} ${s.form} v${s.vhp}/${s.max} en=${s.en} dmg/min=${Math.round(dm)} (${(dm / s.max).toFixed(1)}x) caídas=${nd} ` +
             `bajas=${s.kills - lastKills} mg=${s.mg} hecho=${s.dealt - lastDealt} ttk=${ttks.length ? med(ttks).toFixed(2) : '-'} sdps=${s.sdps} dir=${s.dir} tk=${s.t1}/${s.t10} m5=${s.m5} ev=${s.ev} cartas=${cards || '-'} ` +
             `ia=${s.ai.live > lastAi.live ? (100 * (s.ai.stuck - lastAi.stuck) / (s.ai.live - lastAi.live)).toFixed(1) : '-'}%/${s.ai.n > lastAi.n ? ((s.ai.under - lastAi.under) / (s.ai.n - lastAi.n)).toFixed(1) : '-'}/${s.ai.n > lastAi.n ? ((s.ai.swim - lastAi.swim) / (s.ai.n - lastAi.n)).toFixed(1) : '-'} ` +
-            `${s.boss ? 'JEFE ' + s.boss : ''}${s.arena ? ' ARENA' : ''}${s.judge ? ' SENTENCIA' : ''} t/p/h/s=${Math.round(s.dmg.touch)}/${Math.round(s.dmg.proj)}/${Math.round(s.dmg.hz)}/${Math.round(s.dmg.sig)} pw=${s.pw.join('/')} it=${s.it} | ${s.moves}`);
+            `${s.boss ? 'JEFE ' + s.boss : ''}${s.arena ? ' ARENA' : ''}${s.judge ? ' SENTENCIA' : ''} t/p/h/s=${Math.round(s.dmg.touch)}/${Math.round(s.dmg.proj)}/${Math.round(s.dmg.hz)}/${Math.round(s.dmg.sig)} pw=${s.pw.join('/')} q=${s.q} it=${s.it} | ${s.moves}`);
         lastKills = s.kills; lastDealt = s.dealt; ttks = []; lastAi = s.ai;
       }
       // (Al empezar la Sentencia, 2 s más para ver lo que pasa al llegar.)
@@ -745,11 +854,11 @@ async function one(dex, upg, tag, speed, cap, want, pref, v1) {
     }
     const blog = await page.evaluate(() => BOT.log.filter(l => /evolu|aviso: ¡|err/.test(l)).slice(-30).join(' | '));
     const meas = await page.evaluate(() => ({ boss: M.boss.map(b => ({ n: b.name, l: b.legend ? 1 : 0, min: b.min, hp: b.hp, ttk: b.ttk, atk: b.atk, sig: b.sig, dmg: Math.round(b.dmg) })), arenas: M.arenas, opened: M.opened || [] }));
-    const reg = await page.evaluate(() => { try { const r = G.Reg.build(), o = {}; for (const id in r.moves) { const m = r.moves[id]; o[id] = { d: m.dealt, b: m.boss, a: m.active, l: m.lvl, e: m.evolved ? 1 : 0, g: m.group, h: m.hits, k: m.kills }; } return { dur: r.dur, lvl: r.lvl, kills: r.kills, dealt: r.dealt, taken: r.taken, healed: r.healed, bossesN: r.bossesN, item: r.item, cards: r.statsTaken, moves: o, en: r.tl.map(x => x[7]), keys: r.tlKeys, tl: r.tl, ev: r.ev, takenBy: r.takenBy, bosses: r.bosses, kinds: r.kinds }; } catch (e) { return null; } });
+    const reg = await page.evaluate(() => { try { const r = G.Reg.build(), o = {}; for (const id in r.moves) { const m = r.moves[id]; o[id] = { d: m.dealt, b: m.boss, a: m.active, l: m.lvl, e: m.evolved ? 1 : 0, g: m.group, h: m.hits, k: m.kills }; } return { dur: r.dur, lvl: r.lvl, kills: r.kills, dealt: r.dealt, taken: r.taken, healed: r.healed, bossesN: r.bossesN, item: r.item, cards: r.statsTaken, moves: o, en: r.tl.map(x => x[7]), keys: r.tlKeys, tl: r.tl, ev: r.ev, takenBy: r.takenBy, bosses: r.bosses, kinds: r.kinds, v1: r.v1 }; } catch (e) { return null; } });
     if (reg) log(`${tag} REG ${JSON.stringify(reg)}`);
     if (process.argv.includes('--atascos')) log(`${tag} ATASCOS ${JSON.stringify(await page.evaluate(() => STK.report()))}`);
     log(`${tag} RESULT dex=${dex} upg=${upg} INMORTAL primera=${s.deaths[0] || '-'} caídas=${JSON.stringify(s.deaths)} t=${s.t} lv=${s.lv} kills=${s.kills} tk=${s.t1}/${s.t10} real=${Math.round((Date.now() - t0) / 1000)}s errores=${errors} fus=${s.fz} sobre=${s.ov} ` +
-        `dealt=${s.dealt} estilo=${s.style} pw=${s.pw.join('/')} it=${s.it} bot=${JSON.stringify(s.dec)} v1=${JSON.stringify(s.v1)} ` +
+        `dealt=${s.dealt} estilo=${s.style} pw=${s.pw.join('/')} it=${s.it} bot=${JSON.stringify(s.dec)} v1=${JSON.stringify(s.v1)} e15=${JSON.stringify(s.e15)} q=${s.q} ` +
         `abiertas=${JSON.stringify(meas.opened)} jefes=${JSON.stringify(meas.boss)} grietas=${JSON.stringify(meas.arenas)} log=${blog}`);
   } catch (e) { log(`${tag} FALLO ${e && e.stack || e}`); }
   finally { await browser.close(); server.close(); }
@@ -762,11 +871,12 @@ async function main() {
   if (flag('one')) {
     const [dex, upg, tag] = args;
     const want = opt('quiere', ''), pref = opt('pref', '');
-    const v1 = { style: opt('estilo', ''), curse: opt('maldicion', ''), egg: opt('companero', '') };
+    const v1 = { style: opt('estilo', ''), curse: opt('maldicion', ''), egg: opt('companero', ''), v15: opt('v15', '') };
     return one(+dex, upg, tag, +opt('speed', 2), +opt('cap', 1860), want ? want.split(',') : null, pref ? pref.split(',') : null, v1);
   }
   const par = +opt('par', 6), speed = opt('speed', '2'), cap = opt('cap', '1860'), chrome = opt('chrome', ''), want = opt('quiere', ''), pref = opt('pref', '');
-  const estilo = opt('estilo', ''), maldicion = opt('maldicion', ''), companero = opt('companero', '');
+  const estilo = opt('estilo', ''), maldicion = opt('maldicion', ''), companero = opt('companero', ''), v15 = opt('v15', '');
+  if (v15) require('./bot-decide.js').v15(v15);      // (un interruptor mal escrito para aquí, no en cada partida)
   const pp0 = opt('pp', process.env.PUPPETEER_CORE || ''), pp = pp0 && path.resolve(pp0);
   const out = path.resolve(opt('out', path.join(os.tmpdir(), 'ps-curve-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-'))));
   const jobs = args.filter(a => /^\d+:(max|zero)(:\d+)?$/.test(a));
@@ -791,6 +901,7 @@ async function main() {
       if (estilo) a.push('--estilo', estilo);
       if (maldicion) a.push('--maldicion', maldicion);
       if (companero) a.push('--companero', companero);
+      if (v15) a.push('--v15', v15);
       spawn(process.execPath, a, { stdio: ['ignore', f, f] }).on('exit', () => { running--; console.log('hecha', j.tag); next(); });
     };
     // (Escalonadas: si arrancan todas a la vez, Chrome tarda tanto en cargar que alguna falla.)

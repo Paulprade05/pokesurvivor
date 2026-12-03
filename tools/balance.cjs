@@ -85,6 +85,26 @@ const load = f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), s
 for (const f of ['js/core/util.js', 'js/core/registro.js', 'js/data/types.js', 'js/systems/stats.js', 'js/data/moves.js', 'js/systems/levelup.js',
                  'js/entities/projectile.js', 'js/systems/combat.js']) load(f);
 const G = sandbox.G;
+// (1.5, bloque B, 02-12-2026) --ups-k K: cada mejora de nivel sube K veces lo que dice (la rareza de la 1.5 «agranda lo que
+// sube ese nivel»: ×1,15 / ×1,3 / ×1,6). Lo que multiplica (daño, recarga, área…) va de m a 1 + (m − 1)·K; lo que suma
+// (cantidad, perforación, pilas…), ×K. Para el presupuesto de poder 1.5 (js/data/power-budget.js, V15): K = 1,6 es
+// «todas las cartas legendarias»; K = media de la tabla, una partida normal. Las mejoras que no son números no cambian.
+{
+  const i = argv.indexOf('--ups-k');
+  if (i >= 0) {
+    const K = +argv[i + 1]; argv.splice(i, 2);
+    const MUL = ['dmg', 'cd', 'speed', 'radius', 'dur', 'amount', 'arc', 'width', 'spread', 'life', 'size', 'rate', 'pull', 'knock', 'stun', 'charge',
+                 'height', 'turn', 'ring', 'grav', 'curl', 'heal', 'blast'], ADD = ['count', 'pierce', 'stacks', 'bounce', 'pct'];
+    const done = new Set();          // (las escaleras de mejoras se comparten entre ataques del mismo tipo: una vez cada una)
+    for (const id in G.Moves.BY_ID) for (const u of G.Moves.BY_ID[id].ups || []) {
+      if (done.has(u)) continue;
+      done.add(u);
+      const m = u.m = Object.assign({}, u.m);
+      for (const k in m) if (typeof m[k] === 'number') { if (MUL.includes(k)) m[k] = 1 + (m[k] - 1) * K; else if (ADD.includes(k)) m[k] *= K; }
+    }
+    console.log('(mejoras de nivel ×' + K + ')');
+  }
+}
 // (26-10-2026) Daño fijo (Tinieblas) en «ataque 1»: se divide entre el ataque típico del minuto REF.min.
 G.BAL_ATK = REF.atk;
 

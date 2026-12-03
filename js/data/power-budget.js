@@ -19,6 +19,14 @@
  *   G.Vitamins.VIT                          vitaminas del templo y de la tienda (bloque E): { id: { stat, step[4], cap } }
  *   G.Companion.SHARE                       trozo del daño del compañero (bloque G)
  *   G.Items.DMG_CAP, CAP                    objetos (ya existen; la tienda de Kecleon y la máquina no los suben)
+ *
+ * 1.5 (bloque B, 02-12-2026): V15 es el presupuesto de la 1.5 con lo que decidió el dueño («Decisiones del dueño», 1.5;
+ * nota del vault «Bloque B - Medir»; docs/1.5-MEDIDA-ANTES.md). SÓLO DATOS: el juego todavía no lee nada de V15. Cada
+ * bloque (C encuentros, F decimales y rareza, G Danza Dragón) toma de aquí sus números al implementarlo y
+ * tests/power-budget.test.cjs comprueba que caben (total15 y verify15). Dos clases de límite:
+ *   - por fuentes (como la 1.0, sobre la 0.10): lo máximo con todo a la vez, total15() ≤ LIMIT;
+ *   - por resultados (OUTCOME), medidos con el bot (tools/curve.cjs) contra la medida «antes» de la 1.5: lo que no puede
+ *     cruzar una tanda con todo lo de la 1.5 encendido (primera caída, nivel m29, vida al final, jefes del final…).
  */
 G.PowerBudget = (() => {
   /** Lo máximo que puede crecer cada eje sobre hoy, sumando todo lo de la 1.0. */
@@ -58,6 +66,53 @@ G.PowerBudget = (() => {
 
   // ---- Objetos (ya existen): la 1.0 no sube sus topes; la tienda y la máquina de rareza venden dentro de ellos ----
   const ITEMS = { DMG_CAP: 2, CAP: { atk: 0.9, red: 0.35, hp: 0.6, spd: 0.6 }, LEGEND_MAX: 0.07 };
+
+  // ---- 1.5 (bloque B): lo decidido, sólo datos (ver cabecera) ----
+  const V15 = (() => {
+    const ADD = 0.04;                                   // vitaminas: +4 puntos por toma, topes igual (dueño, §18)
+    const VIT15 = {};
+    for (const id in VIT) VIT15[id] = id === 'ppup' ? { stat: VIT[id].stat, step: VIT[id].step.slice(), cap: VIT[id].cap, dmgEq: VIT[id].dmgEq }
+      : { stat: VIT[id].stat, step: VIT[id].step.map(x => Math.round((x + ADD) * 100) / 100), cap: VIT[id].cap };
+    return {
+      VIT_ADD: ADD, VIT: VIT15,
+      // Más PP: +1 de cantidad, tope 2 tomas como hoy; sale aunque no sirva y va a un ataque al azar (misma probabilidad).
+      PPUP: { random: true, noEffectOk: true },
+      // Rareza: multiplica lo que sube el nivel (común, raro, épico, legendario); sustituye CARD.EXTRA de la 1.0. Las mejoras que
+      // no son números: la rareza da daño (CARD_DMG_NONNUM, el extra de la 1.0). CARD_CAP: lo que puede sumar la rareza a UN ataque
+      // al nivel máximo (medido con tools/balance.cjs --ups-k; docs/1.5-MEDIDA-ANTES.md). Hay que recortarlo en el bloque F.
+      CARD_MULT: [1, 1.15, 1.3, 1.6], CARD_DMG_NONNUM: CARD.EXTRA.slice(), CARD_CAP: 0.15,
+      // Proyectiles con decimales: se lanza la parte entera; el anfitrión acepta cantidades con decimales (netPass).
+      DECIMALS: { floor: true },
+      // Kecleon: 2 objetos, 2 vitaminas, suerte, maldición; curarte sólo con menos de la mitad de vida; sin huevos;
+      // vínculo de fusión con probabilidad 4 % + 26 % × suerte por visita, 900 monedas (+5 %/min). Cuenta dentro del tope de
+      // Sobrefusión (OVER.MAX).
+      SHOP: { items: 2, vitamins: 2, healBelow: 0.5, egg: false, bond: { p0: 0.04, pLuck: 0.26, price: 900 } },
+      // Reto: al azar en cualquier minuto, máximo 3 por partida; premio 1.º 1 objeto (épico 75 % / legendario 25 %), 2.º elegir
+      // de 2, 3.º elegir de 3 (objetos que no llevas, épico o legendario con tu suerte). Dentro de los topes de los objetos.
+      CHALLENGE: { max: 3, picks: [1, 2, 3], epic1: 0.75 },
+      // Trampa del santuario maldito al tope: 10 s encerrado, 100 + 10 monedas por minuto (× el extra de monedas de la maldición).
+      TRAP: { secs: 10, coins: 100, perMin: 10 },
+      // Danza Dragón: pilas de ataque 3 → 5, velocidad 2 → 4; evolucionada 6 / 5 y 5 pilas de Defensa, Def. Esp. o At. Esp.
+      DRAGON_DANCE: { atk: [3, 5], spd: [2, 4], evo: { atk: 6, spd: 5, other: 5 } },
+      /**
+       * Límites de resultado: medianas de una tanda del bot con mejoras al máximo (12+ partidas) contra la medida «antes»
+       * (docs/1.5-MEDIDA-ANTES.md), con todo lo de la 1.5 encendido. Cociente después / antes. min: no puede bajar de eso.
+       */
+      OUTCOME: {
+        dealt:     { max: 1.5 },     // daño total de la partida
+        atkEnd:    { max: 1.35 },    // multiplicador de ataque (pw) al minuto 29
+        hpEnd:     { max: 1.15 },    // vida máxima al minuto 29
+        lvl29:     { max: 1.15 },    // nivel al minuto 29
+        first:     { max: 2.0 },     // primera caída (más tarde es más fácil; el dueño quiere ≥ 15 min, sin pasarse)
+        bossLate:  { min: 0.67 },    // segundos para tumbar a los jefes del final (24-27): como mucho 1,5 veces más rápido
+        arena:     { min: 0.67 },    // segundos en la arena de la grieta (legendarios)
+        q29:       { max: 1.3 },     // cantidad de proyectiles al minuto 29 (FPS en móvil)
+        purse:     { max: 1.35 }     // bolsa (monedas) al final
+      },
+      /** Reparto entre bloques del límite de daño total (producto ≤ OUTCOME.dealt.max). */
+      SHARE: { C: 1.15, F: 1.25, G: 1 }
+    };
+  })();
 
   const vitMax = id => VIT[id].cap;
   /** Trozo de cada fuente en cada eje (1 = no cambia ese eje). */
@@ -119,5 +174,29 @@ G.PowerBudget = (() => {
     return bad;
   }
 
-  return { LIMIT, EXPECT, CARD, VIT, FORTUNE, COMPANION, OVER, ITEMS, SOURCES, total, verify };
+  /**
+   * (1.5) Lo máximo con todo lo de la 1.5, sobre la 0.10 (como total()): la rareza nueva sustituye a la de la 1.0, con su tope
+   * por ataque (CARD_CAP). El resto de lo nuevo (vitaminas más grandes, 2.ª vitamina y vínculo de Kecleon, reto con 3 objetos,
+   * trampa, Smeargle con fusionados, decimales) va dentro de topes que ya existen: no mueve el máximo, sí lo esperado. Danza
+   * Dragón baja (≤ 1).
+   */
+  function total15() {
+    const t = total();
+    t.dmg = t.dmg / SOURCES.cardRarity.k.dmg * (1 + V15.CARD_CAP);
+    return t;
+  }
+  /** (1.5) Lo que no cabe: el presupuesto 1.5 y, si se le pasa (o), lo que el juego tenga cargado de la 1.5. */
+  function verify15(g) {
+    const bad = [], t = total15();
+    for (const ax in LIMIT) if (t[ax] > LIMIT[ax] + 1e-9) bad.push(`1.5 total ${ax} ×${r3(t[ax])} > ×${LIMIT[ax]}`);
+    for (const id in V15.VIT) { const v = V15.VIT[id]; if (v.cap !== VIT[id].cap) bad.push(`1.5 vitamina ${id}: el tope cambia`); if (v.step.some(s => s > v.cap)) bad.push(`1.5 vitamina ${id}: una toma pasa de su tope`); }
+    let k = 1; for (const b in V15.SHARE) k *= V15.SHARE[b];
+    if (k > V15.OUTCOME.dealt.max + 1e-9) bad.push(`1.5 reparto ×${r3(k)} > ×${V15.OUTCOME.dealt.max}`);
+    const C = g && g.CardRarity;
+    if (C && C.MULT) C.MULT.forEach((x, i) => { if (x > V15.CARD_MULT[i]) bad.push(`1.5 rareza MULT[${i}] ${x} > ${V15.CARD_MULT[i]}`); });
+    if (C && C.CAP15 != null && C.CAP15 > V15.CARD_CAP) bad.push(`1.5 rareza CAP15 ${C.CAP15} > ${V15.CARD_CAP}`);
+    return bad;
+  }
+
+  return { LIMIT, EXPECT, CARD, VIT, FORTUNE, COMPANION, OVER, ITEMS, SOURCES, V15, total, verify, total15, verify15 };
 })();
