@@ -689,7 +689,7 @@ G.RunUI = (() => {
    *    que pide para evolucionar, a qué nivel la llevas y lo que falta.
    *  - A la derecha, tus pasivas (con lo que evolucionan), tu Pokémon (todas sus
    *    estadísticas), el objeto y el movimiento Z o la megaevolución.
- *  (1.0) A pantalla completa y en tres páginas (LB / RB): Ataques · Pasivas y objetos · Estadísticas. Los botones
+ *  (1.0) A pantalla completa y en tres páginas (LB / RB): Ataques y pasivas · Objetos y build · Estadísticas (1.5, bloque H). Los botones
  *  (Continuar, Planear build, Compendio, Ajustes, Abandonar) van en la columna de la izquierda.
    * Es una rejilla: con columnas CSS y column-span, WebKit montaba unas tarjetas encima
    * de otras. El sonido ya no está aquí: va en Ajustes (botón de la propia pausa).
@@ -838,9 +838,10 @@ G.RunUI = (() => {
         ${pl.items.map(i => `<div class="ps-item"><span class="ico-tile tint${i.evo ? ' it-evo-ico' : ''}" style="--tile-c:${G.Items.color(i.r)}">${G.Icons.html(i.id, 30)}</span>`
           + `<div><b>${G.Items.nameOf(i)}</b> ${rarBadge(i.r, i.evo)}<small>${itemLines(i.id, i.r, i.evo)}${itemProg(i)}</small></div></div>`).join('')}</section>` : '';
 
-    return `<div class="fs-pg" data-pg="atk"><section class="ps-card pz-card pz-atk"><h3><span>Ataques y evoluciones</span> <small>${pl.moves.length}/${pl.maxMoves}</small>
-        <span class="pz-legend"><span>Daño</span> · <span>%</span> · <span>Por segundo</span></span></h3><div class="pz-rows">${rows.join('')}</div></section></div>
-      <div class="fs-pg pz-side" data-pg="pas">${pzBuild(pl)}${pzPassives(pl, used)}${abil}${item}${zCard(pl)}</div>
+    // (1.5, bloque H) Página 1: ataques y pasivas juntos (se ve qué pasiva pide cada uno). Página 2: build, habilidad, objetos y Z.
+    return `<div class="fs-pg pz-main" data-pg="atk"><section class="ps-card pz-card pz-atk"><h3><span>Ataques y evoluciones</span> <small>${pl.moves.length}/${pl.maxMoves}</small>
+        <span class="pz-legend"><span>Daño</span> · <span>%</span> · <span>Por segundo</span></span></h3><div class="pz-rows">${rows.join('')}</div></section>${pzPassives(pl, used)}</div>
+      <div class="fs-pg pz-side" data-pg="pas">${pzBuild(pl)}${abil}${item}${zCard(pl)}</div>
       <div class="fs-pg" data-pg="stats">${pzStats(pl)}</div>`;
   }
 

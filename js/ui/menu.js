@@ -1042,8 +1042,10 @@ G.MenuUI = (() => {
     const tabs = $('upg-tabs');
     tabs.innerHTML = [...G.Upgrades.GROUPS.map(g => [g.id, g.name, grpN(g)]), ['binds', 'Atajos', null]].map(([id, name, n]) =>
       `<button class="gen-tab${id === upgTab ? ' on' : ''}" type="button" role="tab" aria-selected="${id === upgTab}" data-utab="${id}"><b>${G.T(name)}</b>${n ? `<small>${n[0]}/${n[1]}</small>` : ''}</button>`).join('');
+    // (1.5, bloque H) Todos los apartados van seguidos en una lista: la pestaña (LB / RB) salta al suyo y se enciende
+    // la del apartado por el que vas (upgSpy). Se vuelve a pintar para que el mando empiece en ese apartado (pad-ui first).
     tabs.querySelectorAll('[data-utab]').forEach(b => {
-      b.onclick = () => { if (upgTab === b.dataset.utab) return; upgTab = b.dataset.utab; upgInfo = null; G.Audio.sfx('select'); renderUpgrades(); const bd = document.querySelector('#scr-upgrades .upg-body'); if (bd) bd.scrollTop = 0; };
+      b.onclick = () => { upgTab = b.dataset.utab; upgInfo = null; G.Audio.sfx('select'); renderUpgrades(); upgJump(upgTab); };
     });
 
     // La lista del apartado (sin perder por dónde ibas: se rehace entera al comprar).
@@ -1051,11 +1053,11 @@ G.MenuUI = (() => {
     const box = $('upg-list');
     box.innerHTML = '';
     box.classList.toggle('mode-max', upgMode === 0);
+    const mark = (from, id) => { for (let i = from; i < box.children.length; i++) box.children[i].dataset.sec = id; };
     for (const g of G.Upgrades.GROUPS) {
-      if (g.id !== upgTab) continue;
       const list = G.Upgrades.LIST.filter(u => u.grp === g.id);
       if (!list.length) continue;
-      const [gd, ga] = grpN(g);
+      const [gd, ga] = grpN(g), from = box.children.length;
       box.insertAdjacentHTML('beforeend', `<h3 class="upg-h"><span>${g.name}</span><small>${gd}/${ga}</small></h3>`);
       for (const u of list) {
         box.appendChild(upgRow(u, levels, mon));
@@ -1065,8 +1067,13 @@ G.MenuUI = (() => {
         if (u.id === 'start2' && lvl > 0 && start2Open) box.appendChild(start2Picker());
       }
       if (g.id === 'moves') { box.appendChild(ringCard(mon)); for (const id of G.Shop.megaIds(upgDex)) box.appendChild(megaCard(mon, id)); if (zTypeOpen && zTypeCan()) box.appendChild(zTypePicker(mon)); }
+      mark(from, g.id);
     }
-    if (upgTab === 'binds') box.appendChild(bindPanel());
+    const bFrom = box.children.length;
+    box.insertAdjacentHTML('beforeend', `<h3 class="upg-h"><span>${G.T('Atajos')}</span></h3>`);
+    box.appendChild(bindPanel());
+    mark(bFrom, 'binds');
+    upgSecOn();
     // (1.0, bloque J) El orden del mando (ui/nav.js): cada tarjeta, una fila (sus botones); los chips y los atajos, otra.
     box.querySelectorAll('.upg-card').forEach(c => { c.setAttribute('data-nav-row', ''); c.dataset.navCols = '9'; });
     box.querySelectorAll('.upg-chips, .upg-slots').forEach(c => c.setAttribute('data-nav-row', ''));
@@ -1074,6 +1081,37 @@ G.MenuUI = (() => {
     if (body) body.scrollTop = top;
     upgBump = null;
   }
+
+  // ---- (1.5, bloque H) Mejoras en una lista seguida: saltar a un apartado y encender el de por dónde vas ----
+  let upgLock = 0;                // tras saltar, un momento sin mirar por dónde vas (el último apartado no llega arriba)
+  /** Lo que se desplaza en Mejoras (la hoja entera en el ordenador; en el móvil, lo mismo). */
+  const upgScroller = () => document.querySelector('#scr-upgrades .upg-body');
+  /** Marca lo del apartado de ahora (.sec-on: el mando empieza ahí) y su pestaña. */
+  function upgSecOn() {
+    for (const el of $('upg-list').children) el.classList.toggle('sec-on', el.dataset.sec === upgTab);
+    for (const b of $('upg-tabs').querySelectorAll('[data-utab]')) {
+      const on = b.dataset.utab === upgTab;
+      b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
+    }
+  }
+  /** Desliza la lista hasta el título del apartado `id`. */
+  function upgJump(id) {
+    const sc = upgScroller(), h = $('upg-list').querySelector(`h3.upg-h[data-sec="${id}"]`);
+    if (!sc || !h) return;
+    upgLock = performance.now() + 500;
+    sc.scrollTop += (h.getBoundingClientRect().top - sc.getBoundingClientRect().top) / G.UIScale.k - 6;
+  }
+  /** Al desplazar: el apartado cuyo título está arriba (o el último que se ve, si ya no se puede bajar más). */
+  function upgSpy() {
+    const sc = upgScroller();
+    if (!sc || performance.now() < upgLock || !G.UI.isOpen('scr-upgrades')) return;
+    const top = sc.getBoundingClientRect().top + 40 * G.UIScale.k;
+    let id = null;
+    for (const h of $('upg-list').querySelectorAll('h3.upg-h[data-sec]')) { if (h.getBoundingClientRect().top <= top) id = h.dataset.sec; else break; }
+    id = id || (G.Upgrades.GROUPS[0] && G.Upgrades.GROUPS[0].id);
+    if (id && id !== upgTab) { upgTab = id; upgSecOn(); }
+  }
+  { const sc = upgScroller(); if (sc) sc.addEventListener('scroll', upgSpy, { passive: true }); }
 
   /** (1.0, bloque J) Con mando: qué hace la mejora de la tarjeta `card` (nombre, efecto por nivel y explicación). */
   function upgDetail(card) {

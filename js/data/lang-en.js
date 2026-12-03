@@ -3242,6 +3242,8 @@ G.I18n.add({
   "Cambiar de Pokémon": "Change Pokémon",
   // 1.0, bloque B: plantillas a pantalla completa (pausa y resumen)
   "Pasivas y objetos": "Passives and items",
+  "Ataques y pasivas": "Moves and passives",
+  "Objetos y build": "Items and build",
   "Shinies": "Shinies",
   "Páginas": "Pages",
   "Cooperativo: la partida sigue.": "Co-op: the game keeps going.",

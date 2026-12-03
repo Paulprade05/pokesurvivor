@@ -6,6 +6,18 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-02', title: ["Menús a tu pantalla", "Menus that fit your screen"], new: [
+    ["Los menús crecen con la pantalla: en 1080p, 1440p o 4K (y en la app de Windows a pantalla completa) las letras, los botones y los paneles ya no se ven pequeños con medio menú vacío. En el móvil no cambia nada.",
+     "Menus now grow with your screen: at 1080p, 1440p or 4K (and in the Windows app in full screen) text, buttons and panels no longer look tiny with half the menu empty. Nothing changes on phones."],
+    ["Ajuste «Tamaño de la interfaz» (Ajustes › Gráficos › Pantalla): Automático (crece con la pantalla), Normal (como antes) o Grande.",
+     "New «Interface size» setting (Settings › Graphics › Display): Automatic (grows with the screen), Normal (as before) or Large."]],
+  chg: [
+    ["Pausa: tus ataques y tus pasivas, juntos en la primera página («Ataques y pasivas»); la build, la habilidad y los objetos, en la segunda («Objetos y build»).",
+     "Pause: your moves and passives are together on the first page («Moves and passives»); your build, ability and items are on the second («Items and build»)."],
+    ["Pokédex en el ordenador: la ficha es más ancha y el Pokémon va al lado de su nombre, así las estadísticas se ven sin bajar.",
+     "Pokédex on computer: the info panel is wider and the Pokémon sits next to its name, so the stats show without scrolling."],
+    ["Mejoras: todos los apartados van seguidos en una sola lista; las pestañas de arriba (y LB / RB con mando) saltan a cada uno y se encienden según por dónde vas.",
+     "Upgrades: all sections are now in one continuous list; the tabs at the top (and LB / RB on a controller) jump to each one and light up as you scroll."]] },
   { d: '2026-12-02', title: ["Filtros por cualquier cosa", "Filter by anything"], new: [
     ["Filtros para buscar lo que quieras: en la Pokédex, el Compendio y al elegir Pokémon en Mejoras, el botón «Filtros» abre una hoja con tipos (con dos, los que tienen los dos), región, rareza, tengo / me faltan, favoritos, shiny, legendario o singular, con mega, inicial, fases de evolución, si ataca con físico o especial y total de estadísticas. Se combinan entre sí.",
      "Filters to find whatever you want: in the Pokédex, the Compendium and when choosing a Pokémon in Upgrades, the «Filters» button opens a sheet with types (with two, those that have both), region, rarity, owned / missing, favourites, shiny, legendary or mythical, has a mega, starter, evolution stages, physical or special attacker and base stat total. They all combine."],

@@ -2548,6 +2548,21 @@ body.touch .dx-tab { min-height: var(--tap); }
   .dx-hero { gap: 5px; }
 }
 
+/* ---- (1.5, bloque H) Pokédex en el ordenador: ficha más ancha y su cabecera en fila ----
+ * El Pokémon a la izquierda y, a su lado, nombre, rareza, tipos y Normal / Shiny; debajo, «Compañero» y «Planear
+ * build» lado a lado. Así las estadísticas se ven sin bajar (antes la ficha las cortaba). La rejilla pierde una
+ * columna. (La interfaz ya crece con la pantalla: estas medidas son las de 1280×720.) */
+@media (min-width: 900px) and (min-height: 600px) {
+  .dex-main { grid-template-columns: minmax(0, 1fr) clamp(400px, 47%, 560px); }
+  .dx-hero { display: grid; grid-template-columns: 168px minmax(0, 1fr); column-gap: 14px; row-gap: 8px; align-content: start; }
+  .dx-hero > * { grid-column: 2; min-width: 0; }
+  .dx-stage { grid-column: 1; grid-row: 1 / span 3; height: 140px; }
+  .dx-id { align-self: end; }
+  .dx-seg { justify-self: start; }
+  .dx-hero > .dx-foot { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); align-items: center; gap: 8px; }
+  .dx-foot > * { margin: 0; }
+}
+
 /* ---- Mejoras (rehecha el 26-10-2026): el Pokémon y una fila baja por mejora ----
  * A la izquierda (tumbado y ordenador; arriba de pie) el Pokémon: escenario, la «cara»
  * del selector (un <select> nativo invisible encima: en el iPhone abre su rueda), tipos y
@@ -5769,6 +5784,24 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
 :is(.fs-scroll[data-page="atk"] > [data-pg="atk"], .fs-scroll[data-page="stats"] > [data-pg="stats"],
   .fs-scroll[data-page="sum"] > [data-pg="sum"], .fs-scroll[data-page="moves"] > [data-pg="moves"], .fs-scroll[data-page="caught"] > [data-pg="caught"]) { display: block; }
 .fs-scroll[data-page="pas"] > [data-pg="pas"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+/* (1.5, bloque H) Pausa, página 1: ataques y, debajo, las pasivas. En pantalla de ordenador (la interfaz ya crece con
+   ella), las 4 pasivas en una fila y las filas de ataque más bajas: todo cabe sin bajar. */
+.pz-main > .pz-pases { margin-top: 12px; }
+@media (min-width: 900px) and (min-height: 600px) {
+  .pz-main .pz-plist { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pz-main .pz-pas { gap: 10px; min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+  .pz-main .pz-row { grid-template-columns: 48px minmax(0, 1.15fr) 30px minmax(0, 1fr); min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+  .pz-main .pz-row > .pz-med { width: 48px; height: 48px; }
+  .pz-main .pz-name > b { font-size: 17px; }
+  .pz-main .pz-lv { margin-top: 1px; }
+  .pz-main .pz-dmg { margin-top: 1px; }
+  .pz-main .pz-dmg > b { font-size: 16px; }
+  .pz-main .pz-bar { margin-top: 3px; }
+  .pz-main .pz-row.empty { min-height: 48px; }
+  .pz-main .pz-rows { gap: 4px; }
+  .pz-main .pz-card > h3 { margin-bottom: 4px; }
+  .pz-main > .pz-pases { margin-top: 6px; }
+}
 .fs-read > .pause-hint { flex: none; margin-top: 10px; }
 
 /* En grupo la partida sigue: borde rojo siempre y, si te dan, un destello (run-ui.js coopTick). */
