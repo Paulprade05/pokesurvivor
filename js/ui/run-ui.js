@@ -275,6 +275,21 @@ G.RunUI = (() => {
     return null;
   }
 
+  /**
+   * (1.5, bloque G) «Antes → después» de un potenciador (Danza Dragón, Danza Espada, Maquinación...): lo que da con todas
+   * sus pilas, «Ataque ×1,24 → ×1,32 (3 → 4 pilas)»; la defensa, lo que frena del daño. evo: al evolucionar.
+   */
+  const BUFF_NAME = { atk: 'Ataque', patk: 'Ataque', satk: 'At. Esp.', spd: 'Velocidad', def: 'Defensa', regen: 'Regeneración',
+                      dd3: 'Defensa o At. Esp.' };
+  function buffBox(m, evo) {
+    const rows = (m ? G.Moves.buffRows(m, evo) : []).filter(r => r.a[0] !== r.b[0] || r.a[1] !== r.b[1]);     // (lo que no cambia, fuera)
+    const n2 = v => v.toLocaleString(G.I18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const val = (k, [n, v]) => !n ? '—' : k === 'def' ? '−' + Math.round(v * 100) + ' %' : k === 'regen' ? '+' + n2(v) + '/s'
+      : k === 'dd3' ? G.I18n.f('{x} pilas', n) : '×' + n2(1 + v);
+    return G.Classic.box(rows.map(r => ({ label: BUFF_NAME[r.k], a: val(r.k, r.a), b: val(r.k, r.b), up: 1,
+      extra: r.k !== 'dd3' && r.a[0] !== r.b[0] ? `<span class="cl-l">${G.I18n.f('({x} pilas)', r.a[0] + ' → ' + r.b[0])}</span>` : '' })));
+  }
+
   /** Lo que lleva cada carta de nivel según su clase (ver systems/levelup.js). */
   function levelCard(c) {
     const m = moveOf(c);
@@ -285,7 +300,8 @@ G.RunUI = (() => {
     if (ev && c.type === 'up' && ev.has && m.lvl + 1 >= ev.lvl) ev = Object.assign({}, ev, { max: true, ready: true });
     const evo = m ? evoHtml(m, ev, 'pc-evo') : '';
     const pl = G.Game.player;
-    if (c.type === 'evo') return { cls: 'evo', icon: c.icon, tile: 't-gold', badge: badge('EVOLUCIÓN', 'gold'), title: c.title, chips, desc: c.desc, evo };
+    if (c.type === 'evo') return { cls: 'evo', icon: c.icon, tile: 't-gold', badge: badge('EVOLUCIÓN', 'gold'), title: c.title, chips, desc: c.desc, evo,
+                                   cl: buffBox(m, true) };
     // (El que hace evolucionar a tu Pokémon —Tangela con Poder Pasado—, dorado y lo dice arriba.)
     if (c.type === 'new') return { cls: 'is-new' + (c.evoTo ? ' unlocks' : ''), icon: c.icon, tile: 'tint', tileC: c.color, badge: badge('¡Nuevo!'), title: c.title, chips: chips + zChip(m), desc: c.desc, evo,
                                    eyebrow: c.evoTo && G.DEX_BY[c.evoTo] ? `<span class="pc-slot evo-mon">${G.I18n.f('¡Evoluciona a {x}!', G.T(G.DEX_BY[c.evoTo].name))}</span>`
@@ -296,7 +312,8 @@ G.RunUI = (() => {
       const r = c.r | 0, rc = G.Rarity.color(r);
       return { cls: 'is-up rar-on r' + r, rc, icon: c.icon, tile: 'tint', tileC: c.color, badge: lvBadge(m ? m.lvl : 1, true), title: c.title, chips,
                eyebrow: atkRar(r),
-               desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''), evo };
+               desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''), evo,
+               cl: buffBox(m) };
     }
     // Mejora de la run (stat o pasivo): los ataques que hace evolucionar. Si
     // desbloquea ya una evolución (el ataque está al máximo), dorada. Una pasiva que

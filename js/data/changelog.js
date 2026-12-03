@@ -6,6 +6,15 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-03', title: ["Danza Dragón y las danzas, más justas", "Fairer Dragon Dance and dances"], chg: [
+    ["Danza Dragón: ahora se nota cada nivel y ya no está rota. Empieza con 3 pilas de ataque y 2 de velocidad y sube hasta 5 y 4 (antes 5 → 7 de las dos): al nivel 5, ataque ×1,78 (antes ×2,10) y velocidad ×1,47 (antes ×1,82). Evolucionada (Estruendo Escama): ataque 6 pilas, velocidad 5 y 5 pilas más de defensa o de At. Esp., una al azar para toda la partida (antes subía todo a la vez).",
+     "Dragon Dance: every level now shows and it's no longer broken. It starts with 3 Attack stacks and 2 Speed stacks and goes up to 5 and 4 (before 5 → 7 of both): at level 5, Attack ×1.78 (before ×2.10) and Speed ×1.47 (before ×1.82). Evolved (Clangorous Soul): 6 Attack stacks, 5 Speed stacks and 5 more stacks of Defense or Sp. Atk, one at random for the whole run (before it raised everything at once)."],
+    ["Danza Espada y Maquinación, como Danza Dragón: de 3 a 5 pilas con algo menos por pila: ×1,33 al nivel 1 y ×2,08 al 5 (antes ×1,65 y ×2,78). Evolucionadas, 6 pilas: Tambor ×2,29 (antes ×3,55); Geocontrol da 1 pila de At. Esp. de golpe (antes 3), además de su velocidad y su defensa.",
+     "Swords Dance and Nasty Plot work like Dragon Dance: from 3 to 5 stacks with a bit less per stack: ×1.33 at level 1 and ×2.08 at level 5 (before ×1.65 and ×2.78). Evolved, 6 stacks: Belly Drum ×2.29 (before ×3.55); Geomancy gives 1 Sp. Atk stack at once (before 3), plus its Speed and Defense."],
+    ["Las cartas de los potenciadores dicen «antes → después» con todas sus pilas: «Ataque ×1,24 → ×1,32 (3 → 4 pilas)».",
+     "Stat-boosting move cards show «before → after» with all their stacks: «Attack ×1.24 → ×1.32 (3 → 4 stacks)»."],
+    ["Poder Pasado explica mejor su extra: cada roca que sale tiene un 10 % de subirte 1 pila de todo (hasta 3, 5 s). No cambia cuánto da.",
+     "Ancient Power explains its bonus better: each rock that shoots off has a 10% chance to give you 1 stack of every stat (up to 3, 5 s). How much it gives is unchanged."]] },
   { d: '2026-12-03', title: ["Estadísticas como en los juegos", "Stats like in the games"], new: [
     ["Estadísticas como en los juegos: en vez de «Ataque ×2,89», tu Pokémon tiene números clásicos («At. Esp. 242»). Parten de su número oficial (Charizard, At. Esp. 109) y suben en la misma proporción que de verdad, con tus Mejoras ya dentro desde el minuto 0. Sólo cambia cómo se ven: el daño, la vida y la velocidad son los mismos.",
      "Stats like in the games: instead of «Attack ×2.89», your Pokémon has classic numbers («Sp. Atk 242»). They start from its official stat (Charizard, Sp. Atk 109) and grow in the same proportion as the real ones, with your Upgrades already included from minute 0. Only how they look changes: damage, HP and speed are the same."],

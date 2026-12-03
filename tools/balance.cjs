@@ -94,7 +94,7 @@ const G = sandbox.G;
   if (i >= 0) {
     const K = +argv[i + 1]; argv.splice(i, 2);
     const MUL = ['dmg', 'cd', 'speed', 'radius', 'dur', 'amount', 'arc', 'width', 'spread', 'life', 'size', 'rate', 'pull', 'knock', 'stun', 'charge',
-                 'height', 'turn', 'ring', 'grav', 'curl', 'heal', 'blast'], ADD = ['count', 'pierce', 'stacks', 'bounce', 'pct'];
+                 'height', 'turn', 'ring', 'grav', 'curl', 'heal', 'blast'], ADD = ['count', 'pierce', 'stacks', 'bounce', 'pct', 'stacks2', 'stacks3'];
     const done = new Set();          // (las escaleras de mejoras se comparten entre ataques del mismo tipo: una vez cada una)
     for (const id in G.Moves.BY_ID) for (const u of G.Moves.BY_ID[id].ups || []) {
       if (done.has(u)) continue;

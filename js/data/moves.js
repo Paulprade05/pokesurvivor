@@ -394,12 +394,13 @@
 
     { id: 'swords-dance', name: 'Danza Espada', type: 'normal', kind: 'buff',
       desc: 'No hace daño: acumula ATAQUE. Con el máximo, dos espadas giran a tu alrededor.',
-      cd: 0.85, stat: 'patk', amount: 0.13, dur: 7, stacks: 5 },
+      // (1.5, bloque G) Como Danza Dragón: 3 pilas → 5 y 11 % por pila (antes 5 → 7 y 13 %: nivel 5 ×2,78).
+      cd: 0.85, stat: 'patk', amount: 0.11, dur: 7, stacks: 3 },
     // Como Danza Espada, para los especiales (en los juegos es Siniestro; aquí
     // va en el grupo Normal para que la pueda aprender cualquiera).
     { id: 'nasty-plot', name: 'Maquinación', type: 'normal', kind: 'buff',
       desc: 'No hace daño: acumula AT. ESP. Al llegar al máximo, el siguiente golpe especial es crítico.',
-      cd: 0.85, stat: 'satk', amount: 0.13, dur: 7, stacks: 5 },
+      cd: 0.85, stat: 'satk', amount: 0.11, dur: 7, stacks: 3 },              // (1.5, bloque G: como Danza Espada)
 
     { id: 'agility', name: 'Agilidad', type: 'normal', kind: 'buff',
       desc: 'No hace daño: acumula VELOCIDAD. Con el máximo, a veces esquivas los golpes.',
@@ -585,8 +586,10 @@
       cd: 1.0, dmg: 20, radius: 230, width: 34 },
 
     { id: 'dragon-dance', name: 'Danza Dragón', type: 'dragon', kind: 'buff',
-      desc: 'No hace daño: cada pila sube a la vez tu ATAQUE (físico) y tu VELOCIDAD.',
-      cd: 0.7, stat: 'patk', amount: 0.08, dur: 7, stacks: 5 },
+      desc: 'No hace daño: acumula ATAQUE (físico) y VELOCIDAD. Empieza con 3 pilas de ataque y 2 de velocidad; sube hasta 5 y 4.',
+      // (1.5, bloque G, decidido por el dueño) Pilas: ataque 3 → 5 (stacks), velocidad 2 → 4 (stacks2, k2 de la potencia
+      // por pila); su escalera, en LADDER_BY_ID. Antes 5 → 7 de las dos: nivel 5 ×2,10 de ataque y ×1,82 de velocidad.
+      cd: 0.7, stat: 'patk', amount: 0.08, dur: 7, stacks: 3, stat2: 'spd', k2: 0.75, stacks2: 2 },
 
     // ---------------- HADA ----------------
     { id: 'fairy-wind', name: 'Viento Feérico', type: 'fairy', kind: 'nova',
@@ -738,7 +741,7 @@
       desc: 'Caen seis rocas en anillo alrededor del enemigo: lo encierran 3 s, lo frenan y no dejan entrar a nadie. Paran los disparos.',
       cd: 1.7, dmg: 42, radius: 56, stun: 0.5, slow: 0.4, wall: 3 },
     { id: 'ancient-power', name: 'Poder Pasado', type: 'rock', kind: 'orbit',
-      desc: 'Rocas antiguas giran a tu alrededor y cada 2 s salen disparadas al enemigo más cercano y vuelven a crecer. A veces te suben todas las stats.',
+      desc: 'Rocas antiguas giran a tu alrededor y cada 2 s salen disparadas al enemigo más cercano y vuelven a crecer. Cada roca que sale tiene un 10 % de subirte 1 pila de todo (hasta 3, 5 s).',
       cd: 0.28, dmg: 13, count: 3, radius: 70, speed: 2.6, size: 9 },
     // (bounce: las veces que se parte la gema, no rebotes; ver LADDER_BY_ID.)
     { id: 'power-gem', name: 'Joya de Luz', type: 'rock', kind: 'bounce',
@@ -1042,6 +1045,15 @@
     ]
   });
   // -- fin: ataques únicos (Lucha, Veneno, Tierra, Volador, Psíquico, Bicho) --
+  // (1.5, bloque G) Danza Dragón: ataque 3 → 5 pilas y velocidad 2 → 4 (dueño); la potencia por pila sube como en las demás.
+  Object.assign(LADDER_BY_ID, {
+    'dragon-dance': [
+      { t: '+1 pila de ataque',                       m: { stacks: 1 } },
+      { t: '+1 pila de velocidad y +40% potencia',    m: { stacks2: 1, amount: 1.40 } },
+      { t: '+1 pila de ataque y +50% duración',       m: { stacks: 1, dur: 1.50 } },
+      { t: '+1 pila de velocidad y +40% potencia',    m: { stacks2: 1, amount: 1.40 } }
+    ]
+  });
   /*
    * (7-11-2026, auditoría de ataques, tools/auditoria-ataques.cjs) Cartas que prometían algo que su mecánica no usa:
    * Púas no explota (son abrojos: el radio es su tamaño); Fuego Fatuo se relanza antes de acabar (la duración nunca
@@ -1206,7 +1218,7 @@
                 'pull', 'knock', 'stun', 'charge',
                 // familias del 22-10-2026
                 'height', 'turn', 'ring', 'grav', 'curl', 'heal', 'blast'];
-  const ADD = ['count', 'pierce', 'stacks', 'bounce', 'pct'];
+  const ADD = ['count', 'pierce', 'stacks', 'bounce', 'pct', 'stacks2', 'stacks3'];    // (stacks2/3: Danza Dragón, 1.5 bloque G)
   // -- ataques únicos (Lucha, Veneno, Tierra, Volador, Psíquico, Bicho): crit2 = crítico de más, se suma --
   ADD.push('crit2');
 
@@ -1230,6 +1242,26 @@
   /** Texto de la próxima mejora, para la carta de subida de nivel. */
   function nextUpText(s) {
     return s.lvl >= s.def.maxLvl ? null : s.def.ups[s.lvl - 1].t;
+  }
+
+  /**
+   * (1.5, bloque G) Lo que da un potenciador con todas sus pilas, antes y después de su siguiente carta (o de evolucionar,
+   * evo), para el «antes → después» de las cartas: [{ k: stat, a: [pilas, total], b: [pilas, total] }], total = pilas ×
+   * potencia. Danza Dragón, también la velocidad y, evolucionada, la que sale al azar (k 'dd3' mientras no ha salido).
+   * [] si no es un potenciador o ya no sube.
+   */
+  function buffRows(m, evo) {
+    if (!m || !m.def || m.kind !== 'buff' || (evo ? m.evolved : m.lvl >= m.def.maxLvl)) return [];
+    const at = (lvl, ev) => { const s = instance(m.id, lvl); if (ev && evoMods(s)) applyMods(s, evoMods(s)); return s; };
+    const A = at(m.lvl, m.evolved), B = evo ? at(m.lvl, true) : at(m.lvl + 1, m.evolved);
+    const of = s => {
+      const r = { [s.stat]: [s.stacks | 0, (s.stacks | 0) * s.amount] };
+      if (s.stat2) r[s.stat2] = [s.stacks2 | 0, (s.stacks2 | 0) * s.amount * s.k2];
+      if (s.stacks3) { const k = m.dd3 || 'dd3'; r[k] = [s.stacks3 | 0, (s.stacks3 | 0) * s.amount * (k === 'def' ? 0.5 : 1)]; }
+      return r;
+    };
+    const a = of(A), b = of(B);
+    return Object.keys(b).map(k => ({ k, a: a[k] || [0, 0], b: b[k] }));
   }
 
   /** Movimiento inicial según el tipo principal (si el Pokémon no trae uno). */
@@ -1473,8 +1505,10 @@
     // Dragón
     'dragon-rage':   { t: '×1,6 daño y más grueso. Caen 5 cometas a lo largo del rayo.',
                        mods: { dmg: 1.6, width: 1.4, radius: 1.2, cd: 0.9, comets: 5 } },
-    'dragon-dance':  { t: 'Cada uso sube 1 pila de TODO: ataque, at. esp., velocidad y defensa. Al llegar al máximo, un rugido asusta a los de alrededor.',
-                       mods: { all: 1 } },
+    // (1.5, bloque G) 6 / 5 pilas y 5 de otra al azar al evolucionar, para toda la partida (dueño): Defensa o Def. Esp. son
+    // la misma defensa, que frena todo (2 de cada 3), o At. Esp. (1 de 3). Ver MECH['dragon-dance'] en combat.js.
+    'dragon-dance':  { t: 'Ataque hasta 6 pilas y velocidad hasta 5. Además, 5 pilas de Defensa o Def. Esp. (las dos son la misma defensa) o de At. Esp., una al azar para toda la partida. Al llegar al máximo, un rugido asusta a los de alrededor.',
+                       mods: { stacks: 1, stacks2: 1, stacks3: 5, all: 1 } },
     'dragon-breath': { t: '×1,35 daño. El aliento sale igual y, además, una onda con forma de cabeza de dragón avanza 200 px atravesando a todos y al final muerde lo que pilla.',
                        mods: { dmg: 1.35, pulse: 6.4 } },
     'dragon-claw':   { t: '×3,1 daño. Embistes en semicírculo alrededor del blanco cortando todo lo del arco y acabas detrás de él.',
@@ -1545,9 +1579,9 @@
                        mods: { dmg: 1.25, radius: 1.2, arc: 1.4 } },
     'quick-attack':  { t: '×2,4 daño y −15% de recarga. Si un enemigo o un disparo va a tocarte, cruzas solo a través de él con ×1,5 de daño (una vez cada 1,2 s).',
                        mods: { dmg: 2.4, radius: 1.15, cd: 0.85 } },
-    'swords-dance':  { t: '+3 pilas máximas. Con más de la mitad de vida las pilas saltan al máximo de golpe; al máximo, cuatro espadas giran a tu alrededor.',
-                       mods: { stacks: 3 } },
-    'nasty-plot':    { t: 'Quieto 1,5 s, las runas del suelo te dan de golpe 3 pilas de at. esp., 2 de velocidad y 2 de defensa (moverte corta la carga).',
+    'swords-dance':  { t: '+1 pila máxima (6). Con más de la mitad de vida las pilas saltan al máximo de golpe; al máximo, cuatro espadas giran a tu alrededor.',
+                       mods: { stacks: 1 } },                // (1.5, bloque G: antes +3)
+    'nasty-plot':    { t: 'Quieto 1,5 s, las runas del suelo te dan de golpe 1 pila más de at. esp. (6), 2 de velocidad y 2 de defensa (moverte corta la carga).',
                        mods: {} },
     'agility':       { t: 'Mientras dure, cada 2% de velocidad de más te da un 1% más de daño (hasta +40%).',
                        mods: {} },
@@ -1947,7 +1981,7 @@
   /** Un movimiento por su id: los de siempre y los Z (los de la red: ghostCast). */
   const get = id => (typeof id === 'string' ? BY_ID[id] || Z_BY_ID[id] || null : null);
 
-  G.Moves = { ALL: RAW, BY_ID, POOL, poolFor, instance, levelUp, nextUpText, startFor,
+  G.Moves = { ALL: RAW, BY_ID, POOL, poolFor, instance, levelUp, nextUpText, buffRows, startFor,
               EVO, NEED_NAME, evoInfo, evolve,
               PASSIVE_RULES, NO_PASS, EXTRA_MAX, levelCount, applyPassives, rebake, rebakeAll, passiveAffects, passiveKeys, nonAttacking,
               Z: Z_BY_TYPE, Z_BY_ID, Z_DUR, Z_CD, zPower, zInstance, get };
