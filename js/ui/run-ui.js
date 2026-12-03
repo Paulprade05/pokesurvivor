@@ -266,6 +266,59 @@ G.RunUI = (() => {
     $('cards').classList.toggle('discarding', on);
   }
 
+  /*
+   * (1.5, bloque F, 03-12-2026) «Antes → después» de la carta de subir un ataque: lo que sube ese nivel, ya agrandado por su
+   * rareza (G.Moves.preview), en números («Proyectiles 2 → 3,3», «Recarga 0,52 s → 0,39 s»). La cantidad lleva decimales (se
+   * lanza la parte entera) y unos cuadritos: uno por proyectil y el último a medias con lo que falta para el siguiente.
+   * Daño: el de cada golpe con tu ataque; recarga, duración y demás tiempos, en segundos; el resto, en % del nivel 1.
+   */
+  const UP_KEYS = {
+    count: { l: 'Cantidad', d: 1 }, pierce: { l: 'Perforación', d: 1 }, bounce: { l: 'Rebotes', d: 1 }, stacks: { l: 'Pilas', d: 1 },
+    dmg: { l: 'Daño' }, cd: { l: 'Recarga', s: 2 }, rate: { l: 'Cadencia', s: 2 }, dur: { l: 'Duración', s: 1 }, stun: { l: 'Aturdimiento', s: 1 },
+    pct: { l: 'Efecto', p: 1 }, radius: { l: 'Área' }, size: { l: 'Tamaño' }, width: { l: 'Ancho' }, height: { l: 'Alto' }, life: { l: 'Alcance' },
+    speed: { l: 'Velocidad' }, turn: { l: 'Giro' }, pull: { l: 'Atracción' }, knock: { l: 'Empuje' }, amount: { l: 'Potencia' },
+    charge: { l: 'Carga' }, heal: { l: 'Curación' }, ring: { l: 'Círculo' }, blast: { l: 'Explosión' }, grav: { l: 'Caída' }, curl: { l: 'Espiral' }
+  };
+  const nf = (v, d = 0) => (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toLocaleString(G.I18n.locale);
+  /** Cuadritos de una cantidad b (a: la de antes, para marcar los nuevos): enteros llenos y el último a medias. */
+  function qBoxes(a, b, MAXB = 10) {
+    const n = Math.floor(b + 1e-6), fr = b - n, old = Math.floor(a + 1e-6);
+    const part = fr > 0.005, from = Math.max(0, n - (MAXB - (part ? 1 : 0)));
+    let out = from > 0 ? '<i class="qb-more">…</i>' : '';
+    for (let i = from; i < n; i++) out += `<i class="qb${i >= old ? ' new' : ''}"></i>`;
+    if (part) out += `<i class="qb part" style="--f:${Math.round(fr * 100)}%"></i>`;
+    return `<span class="qboxes" aria-hidden="true">${out}</span>`;
+  }
+  /** Las líneas «antes → después» de la carta de subir el ataque m con rareza r (para G.Classic.box). */
+  function upRows(m, r) {
+    const pl = G.Game.player, pv = m && m.def && G.Moves.preview ? G.Moves.preview(m, r, pl && pl.pass) : null;
+    if (!pv) return [];
+    const { a, b } = pv, lv1 = G.Moves.instance(m.id, 1) || {}, rows = [];
+    const keys = Object.keys(pv.mods).filter(k => UP_KEYS[k] && typeof a[k] === 'number' && typeof b[k] === 'number' && Math.abs(b[k] - a[k]) > 1e-9);
+    keys.sort((x, y) => (y === 'count') - (x === 'count'));
+    for (const k of keys) {
+      const K = UP_KEYS[k];
+      let label = K.l, va, vb, extra = '';
+      if (k === 'count') {
+        label = G.Moves.passiveAffects(m.kind, 'amt') ? 'Proyectiles' : 'Cantidad';
+        va = nf(a.count, 1); vb = nf(b.count, 1); extra = qBoxes(a.count, b.count);
+      } else if (K.d) { va = nf(a[k], K.d); vb = nf(b[k], K.d); }
+      else if (k === 'dmg') {
+        const atk = pl ? pl.atkFor(m) : 1, x = a.dmg * atk, y = b.dmg * atk, d = y < 10 ? 1 : 0;
+        va = nf(x, d); vb = nf(y, d);
+      } else if (K.s) { va = nf(a[k], K.s) + ' s'; vb = nf(b[k], K.s) + ' s'; }
+      else if (K.p) { va = nf(a[k] * 100) + ' %'; vb = nf(b[k] * 100) + ' %'; }
+      else {
+        const base = lv1[k];
+        if (!(base > 0)) continue;
+        va = nf(a[k] / base * 100) + ' %'; vb = nf(b[k] / base * 100) + ' %';
+      }
+      if (va === vb) continue;
+      rows.push({ label, a: va, b: vb, up: 1, extra });
+    }
+    return rows;
+  }
+
   /** El movimiento de una carta de nivel (definición o el tuyo), o null. */
   function moveOf(c) {
     const id = String(c.key || '').split(':')[1] || '';
@@ -296,7 +349,9 @@ G.RunUI = (() => {
       const r = c.r | 0, rc = G.Rarity.color(r);
       return { cls: 'is-up rar-on r' + r, rc, icon: c.icon, tile: 'tint', tileC: c.color, badge: lvBadge(m ? m.lvl : 1, true), title: c.title, chips,
                eyebrow: atkRar(r),
-               desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''), evo };
+               desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''),
+               // (1.5, bloque F) Lo que sube, en números y ya con su rareza: «Proyectiles 2 → 3,3» con cuadritos.
+               cl: m ? G.Classic.box(upRows(m, r)) : '', evo };
     }
     // Mejora de la run (stat o pasivo): los ataques que hace evolucionar. Si
     // desbloquea ya una evolución (el ataque está al máximo), dorada. Una pasiva que
@@ -747,14 +802,19 @@ G.RunUI = (() => {
         <div class="pz-dmg">${dmg}</div></div>
       ${need}</div>`;
   }
-  /** (1.0, bloque D) El extra de rareza que lleva el ataque (de sus cartas de mejora), del color de la más alta que cogió. */
+  /**
+   * (1.0, bloque D) La rareza de sus cartas de mejora, del color de la más alta que cogió. (1.5, bloque F) Ya no es un extra
+   * aparte (va en sus números): dice cuántas de cada una («Épico ×1 · Raro ×2») y, si su cantidad lleva decimales, cuánta
+   * con sus cuadritos («Cantidad 3,3»).
+   */
   function pzRar(m) {
     const CR = G.CardRarity, b = CR ? CR.best(m) : -1;
-    if (b < 1) return '';
-    const p = v => Math.round(v * 100), d = p(m.rx || 0), a = p(m.ra || 0);
-    const txt = d && a ? G.I18n.f('+{x} % de daño y +{x} % de área', d, a) : d ? G.I18n.f('+{x} % de daño', d) : G.I18n.f('+{x} % de área', a);
+    const q = typeof m.count === 'number' && m.count % 1 > 0.005 && !G.Moves.nonAttacking(m.kind)
+      ? `<span class="pz-tag qty">${G.I18n.f(G.Moves.passiveAffects(m.kind, 'amt') ? 'Proyectiles {x}' : 'Cantidad {x}', nf(m.count, 1))}${qBoxes(m.count, m.count, 6)}</span>` : '';
+    if (b < 1) return q;
+    const txt = [3, 2, 1].filter(i => m.rc[i]).map(i => `${G.T(G.Rarity.name(i))} ×${m.rc[i]}`).join(' · ');
     // (28-11-2026) Delante, su chapa con rombos y nombre (cada una puede bajar de línea si no cabe).
-    return atkRar(b, '', 'sm', G.T('Extra de rareza')) + `<span class="pz-tag rar" style="--rc:${G.Rarity.color(b)}">${txt}</span>`;
+    return atkRar(b, '', 'sm', G.T('Rareza de sus mejoras')) + `<span class="pz-tag rar" style="--rc:${G.Rarity.color(b)}">${txt}</span>` + q;
   }
   /** Tus pasivas: su nivel y qué ataques tuyos evolucionan con ella (los que la usan, en verde). */
   function pzPassives(pl, used) {

@@ -114,8 +114,9 @@ test('máquina de Porygon (bloque E): el objeto que más gana por moneda, sin pa
 });
 
 // ---- 1.5, bloque B (02-12-2026): interruptores de lo nuevo de la 1.5 ----
-test('1.5: interruptores apagados por defecto y --v15 los fuerza', () => {
-  assert.ok(Object.values(D.V15).every(v => v === false), 'apagados: el bot de la 1.0 (medida «antes»)');
+test('1.5: interruptores encendidos sólo los de lo ya hecho (bloque F: rareza y decimales) y --v15 los fuerza', () => {
+  const ON = ['rareza', 'decimales'];
+  for (const k in D.V15) assert.equal(D.V15[k], ON.includes(k), k);
   const all = D.v15('todo');
   for (const k of ['rareza', 'decimales', 'reto', 'trampa', 'vinculo', 'masPP', 'buscar']) assert.equal(all[k], true, k);
   assert.deepEqual(D.v15('reto,buscar,-reto'), Object.assign({}, D.V15, { buscar: true }));

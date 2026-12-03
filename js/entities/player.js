@@ -193,8 +193,8 @@ G.Player = class Player {
    */
   moveK(m) {
     if (!m || m.z) return 1;
-    // (1.0, bloque D) Y el extra de las cartas de mejora con rareza (m.rx, systems/fortune.js).
-    return (m.evolved ? Player.EVO_K : Player.MOVE_K) * this.overK(m) * (m.rx ? 1 + m.rx : 1);
+    // (La rareza de las cartas de mejora ya va en los números del ataque: 1.5, bloque F, G.Moves.upMods.)
+    return (m.evolved ? Player.EVO_K : Player.MOVE_K) * this.overK(m);
   }
   static get EVO_K() { return 0.74; }
   static get MOVE_K() { return 1.08; }

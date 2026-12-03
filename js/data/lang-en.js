@@ -187,9 +187,11 @@ G.I18n.add({
   '¡Vínculo!': 'Bond!', 'Vínculo': 'Bond', 'Atrás': 'Back',
   'Los movimientos unidos se lanzan a la vez. Sigues teniendo como mucho 4 ataques': 'Bonded moves fire at the same time. You still have 4 moves at most',
   // (1.0, bloque D) Suerte y rareza en las mejoras de ataque (systems/fortune.js)
-  'Suerte': 'Luck', '¡Suerte! Sube a {x}': 'Lucky! Upgraded to {x}', 'Extra de rareza': 'Rarity bonus',
-  '+{x} % de daño y +{x} % de área': '+{x}% damage and +{x}% area', '+{x} % de daño': '+{x}% damage', '+{x} % de área': '+{x}% area',
-  'Ya tiene todo el extra de rareza': 'Already has the full rarity bonus',
+  'Suerte': 'Luck', '¡Suerte! Sube a {x}': 'Lucky! Upgraded to {x}',
+  '+{x} % de daño': '+{x}% damage',
+  // (1.5, bloque F) La rareza agranda lo que sube el nivel; «antes → después» de la carta y cantidad con decimales.
+  'Mejora ×{x}': 'Upgrade ×{x}', 'Rareza de sus mejoras': 'Rarity of its upgrades', 'Cantidad {x}': 'Amount {x}', 'Proyectiles {x}': 'Projectiles {x}',
+  'Proyectiles': 'Projectiles', 'Cadencia': 'Fire rate', 'Pilas': 'Stacks', 'Ancho': 'Width', 'Empuje': 'Knockback', 'Círculo': 'Ring',
   'Elige qué movimiento se une a {x}': 'Choose which move joins {x}',
   '¿Con cuál unes {x}?': 'Which move do you bond {x} with?',
   'Elige el primer movimiento que vas a unir': 'Choose the first move to bond',

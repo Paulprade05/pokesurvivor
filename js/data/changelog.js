@@ -6,6 +6,16 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-03', title: ["La rareza agranda la mejora", "Rarity boosts the upgrade"], new: [
+    ["Proyectiles con decimales: la cantidad de un ataque puede ir por partes («2,6») y lanza los enteros; las partes se van sumando hasta hacer un proyectil más. La carta lo enseña con cuadritos: uno por proyectil y el último a medias.",
+     "Projectiles with decimals: an attack's amount can go in parts («2.6») and it fires the whole ones; the parts add up until they make one more projectile. The card shows it with little squares: one per projectile and the last one half-filled."],
+    ["Cartas de subir un ataque con «antes → después» en números: «Proyectiles 2 → 3,3», «Daño 20 → 22», «Recarga 0,52 s → 0,39 s»…",
+     "Cards that level up an attack show «before → after» in numbers: «Projectiles 2 → 3.3», «Damage 20 → 22», «Cooldown 0.52 s → 0.39 s»…"]],
+  chg: [
+    ["La rareza de las cartas de ataque ya no da un extra aparte de daño y área: agranda lo que sube ese nivel. Rara ×1,15, épica ×1,3, legendaria ×1,6: «+1 proyectil» legendaria da +1,6 y «−25 % recarga» épica, −32,5 %. Si la mejora no tiene números, da daño como antes.",
+     "Attack card rarity no longer gives a separate damage and area bonus: it boosts what that level upgrades. Rare ×1.15, epic ×1.3, legendary ×1.6: a legendary «+1 projectile» gives +1.6 and an epic «−25% cooldown», −32.5%. If the upgrade has no numbers, it gives damage as before."],
+    ["Pausa: cada ataque dice cuántas cartas de cada rareza lleva y, si su cantidad va por partes, cuánta con sus cuadritos.",
+     "Pause: each attack shows how many cards of each rarity it has and, if its amount is in parts, how much with its squares."]] },
   { d: '2026-12-03', title: ["Estadísticas como en los juegos", "Stats like in the games"], new: [
     ["Estadísticas como en los juegos: en vez de «Ataque ×2,89», tu Pokémon tiene números clásicos («At. Esp. 242»). Parten de su número oficial (Charizard, At. Esp. 109) y suben en la misma proporción que de verdad, con tus Mejoras ya dentro desde el minuto 0. Sólo cambia cómo se ven: el daño, la vida y la velocidad son los mismos.",
      "Stats like in the games: instead of «Attack ×2.89», your Pokémon has classic numbers («Sp. Atk 242»). They start from its official stat (Charizard, Sp. Atk 109) and grow in the same proportion as the real ones, with your Upgrades already included from minute 0. Only how they look changes: damage, HP and speed are the same."],

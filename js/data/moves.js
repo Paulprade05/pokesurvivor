@@ -1184,14 +1184,16 @@
    * Instancia de movimiento en una run: los números base de `def` con todas
    * las mejoras de la escalera hasta `lvl` ya aplicadas. null si no existe.
    */
-  function instance(id, lvl = 1) {
+  function instance(id, lvl = 1, rr) {
     const def = typeof id === 'string' ? BY_ID[id] || Z_BY_ID[id] : null;      // (también los movimientos Z, abajo)
     if (!def) return null;
     // El nivel puede venir de un compañero (red): entre 1 y el máximo (con más de 5 se colgaba).
     lvl = typeof lvl === 'number' && lvl > 1 ? Math.min(def.maxLvl, Math.floor(lvl)) : 1;
     const s = Object.assign({}, def, { id, def, lvl, t: 0 });
     delete s.ups;
-    for (let i = 0; i < lvl - 1; i++) applyMods(s, def.ups[i].m);
+    // (1.5, bloque F) rr: la rareza de la carta de cada nivel (rr[i], la que lo subió del nivel i + 1 al i + 2).
+    if (Array.isArray(rr) && rr.length) s.rr = rr;
+    for (let i = 0; i < lvl - 1; i++) applyMods(s, upMods(def, i, rr && rr[i]));
     if (s.dmg != null) s.dmg *= dmgK(id, lvl, def);
     return s;
   }
@@ -1218,10 +1220,45 @@
     }
   }
 
-  /** Sube de nivel una instancia ya creada. */
-  function levelUp(s) {
+  /*
+   * (1.5, bloque F, 03-12-2026) La rareza agranda lo que sube ese nivel (dueño, «Decisiones del dueño», 1.5): la carta de rareza r
+   * multiplica su mejora por k = G.CardRarity.MULT[r] (×1 / ×1,15 / ×1,3 / ×1,6). Lo que multiplica va de v a 1 + (v − 1)·k
+   * («+40 % daño» → +46 / +52 / +64 %; «−25 % recarga» → −28,75 / −32,5 / −40 %); lo que suma, ×k («+1 proyectil» → +1,15 /
+   * +1,3 / +1,6: la cantidad lleva decimales y se lanza la parte entera, combat.js `count | 0`). Sólo lo que MEJORA: una pega
+   * («−10 % daño») no crece. No cambian la forma (spread: el abanico; arc: los 360°). Una mejora sin números que agrandar: la
+   * rareza da daño (G.CardRarity.NONNUM, +2 / +4 / +7 %). Sin tope (dueño, 03-12-2026). Sustituye al extra de la 1.0 (m.rx, m.ra).
+   */
+  const FIXED = ['spread', 'arc'], LOWER = ['cd', 'rate', 'charge'];
+  const r4 = v => Math.round(v * 10000) / 10000;
+  /** La mejora m agrandada k veces → { m, num } (num: si había algo que agrandar). k = 1: la misma. */
+  function scaleUp(m, k) {
+    if (!(k > 1) || !m) return { m, num: true };
+    const out = {};
+    let num = false;
+    for (const key in m) {
+      const v = m[key];
+      out[key] = v;
+      if (typeof v !== 'number' || FIXED.includes(key)) continue;
+      if (MULT.includes(key) && (LOWER.includes(key) ? v < 1 : v > 1)) { out[key] = r4(1 + (v - 1) * k); num = true; }
+      else if (ADD.includes(key) && v > 0) { out[key] = r4(v * k); num = true; }
+    }
+    return { m: out, num };
+  }
+  /** Lo que sube la carta i de la escalera de def con rareza r (0-3), ya agrandado. */
+  function upMods(def, i, r) {
+    const m = def.ups[i].m, C = G.CardRarity;
+    if (!(r > 0) || !C) return m;
+    const sc = scaleUp(m, C.MULT[r]);
+    if (sc.num) return sc.m;
+    return Object.assign({}, m, { dmg: r4((m.dmg || 1) * (1 + C.NONNUM[r])) });
+  }
+
+  /** Sube de nivel una instancia ya creada. r: la rareza de la carta (1.5, bloque F; 0 o nada, común). */
+  function levelUp(s, r) {
     if (s.lvl >= s.def.maxLvl) return false;
-    applyMods(s, s.def.ups[s.lvl - 1].m);
+    r = Math.max(0, Math.min(3, r | 0));
+    applyMods(s, upMods(s.def, s.lvl - 1, r));
+    if (r || s.rr) { if (!s.rr) s.rr = []; while (s.rr.length < s.lvl - 1) s.rr.push(0); s.rr[s.lvl - 1] = r; }
     if (s.dmg != null) s.dmg *= dmgK(s.id, s.lvl + 1, s.def) / dmgK(s.id, s.lvl, s.def);
     s.lvl++;
     return true;
@@ -1726,12 +1763,12 @@
    */
   const EXTRA_MAX = 4;
 
-  /** Cantidad (count) que lanza la instancia s sólo con su nivel (sin evolución ni pasivos). */
+  /** Cantidad (count) que lanza la instancia s sólo con su nivel (sin evolución ni pasivos; con la rareza de sus cartas, s.rr). */
   function levelCount(s) {
     const d = s.def || BY_ID[s.id];
-    if (!d || !d.ups) return s.count | 0;
+    if (!d || !d.ups) return s.count || 0;
     let c = d.count | 0;
-    for (let i = 0; i < s.lvl - 1 && i < d.ups.length; i++) c += d.ups[i].m.count | 0;
+    for (let i = 0; i < s.lvl - 1 && i < d.ups.length; i++) c += upMods(d, i, s.rr && s.rr[i]).count || 0;
     return c;
   }
 
@@ -1759,29 +1796,35 @@
   // hecho, los orbes ni los escudos guardados). (range: el de las torretas, con Amplitud.)
   const BAKE = MULT.concat(ADD, ['follow', 'range']);
 
-  /** Rehace una instancia con su nivel, su evolución y los pasivos P. */
-  function rebake(m, P) {
-    const s = instance(m.id, m.lvl);
-    if (!s) return m;
+  /** El ataque m hecho de nuevo a su nivel lvl, con la rareza de sus cartas rr, su evolución, sus pasivos P y su Más PP. */
+  function bake(m, lvl, rr, P) {
+    const s = instance(m.id, lvl, rr);
+    if (!s) return null;
     if (m.evolved && evoMods(s)) applyMods(s, evoMods(s));
     applyPassives(s, P);
-    if (m.ra) rarityArea(s, m.ra);
     // (1.0, bloque E) Más PP del templo: +1 por toma, SIN el tope EXTRA_MAX (dueño, 24-11-2026); su tope es el de la vitamina.
     const pr = m.pp > 0 && PASSIVE_RULES[s.kind];
     if (pr && pr.n && typeof s.count === 'number') s.count += pr.n * m.pp;
+    return s;
+  }
+  /** Rehace una instancia con su nivel, la rareza de sus cartas (m.rr), su evolución y los pasivos P. */
+  function rebake(m, P) {
+    const s = bake(m, m.lvl, m.rr, P);
+    if (!s) return m;
     for (const k of BAKE) if (s[k] !== undefined) m[k] = s[k];
     m.pk = s.pk;
     return m;
   }
-
   /**
-   * (1.0, bloque D) Área de más de las cartas de mejora con rareza (m.ra, systems/fortune.js): como Amplitud, pero sólo
-   * en ese ataque y aparte de los pasivos (m.pk no cambia: por la red viajan los de siempre, que el anfitrión acepta).
+   * (1.5, bloque F) Para la carta de subir de nivel: el ataque m ahora y con la carta de rareza r cogida (los dos rehechos igual,
+   * con los pasivos P) → { a, b, mods } (mods: lo que sube la carta, ya agrandado); null si ya está al máximo.
    */
-  function rarityArea(s, ra) {
-    const r = PASSIVE_RULES[s.kind];
-    if (!r || !(ra > 0)) return;
-    mulKeys(s, r.a, 1 + ra); mulKeys(s, r.ah, 1 + ra / 2);
+  function preview(m, r, P) {
+    if (!m || !m.def || m.lvl >= m.def.maxLvl) return null;
+    const rr = (m.rr || []).slice(0, m.lvl - 1);
+    while (rr.length < m.lvl - 1) rr.push(0);
+    const a = bake(m, m.lvl, rr, P), b = bake(m, m.lvl + 1, rr.concat([Math.max(0, Math.min(3, r | 0))]), P);
+    return a && b ? { a, b, mods: upMods(m.def, m.lvl - 1, r) } : null;
   }
 
   /** Todos los movimientos de un jugador (tras coger una carta). */
@@ -1947,7 +1990,7 @@
   /** Un movimiento por su id: los de siempre y los Z (los de la red: ghostCast). */
   const get = id => (typeof id === 'string' ? BY_ID[id] || Z_BY_ID[id] || null : null);
 
-  G.Moves = { ALL: RAW, BY_ID, POOL, poolFor, instance, levelUp, nextUpText, startFor,
+  G.Moves = { ALL: RAW, BY_ID, POOL, poolFor, instance, levelUp, nextUpText, startFor, MULT, ADD, FIXED, scaleUp, upMods, preview,
               EVO, NEED_NAME, evoInfo, evolve,
               PASSIVE_RULES, NO_PASS, EXTRA_MAX, levelCount, applyPassives, rebake, rebakeAll, passiveAffects, passiveKeys, nonAttacking,
               Z: Z_BY_TYPE, Z_BY_ID, Z_DUR, Z_CD, zPower, zInstance, get };

@@ -104,9 +104,12 @@ test('1.5: el presupuesto cabe y falla si algo se pasa', () => {
   const G = load(), B = G.PowerBudget;
   assert.deepEqual(J(B.verify15(G)), []);
   const t = B.total15();
-  for (const ax in B.LIMIT) assert.ok(t[ax] <= B.LIMIT[ax] + 1e-9, ax + ' ×' + t[ax]);
+  // (bloque F) Sin tope de rareza (dueño, 03-12-2026): el daño de la 1.5 tiene su propio límite, el que aceptó (×2,15).
+  for (const ax in B.V15.LIMIT) assert.ok(t[ax] <= B.V15.LIMIT[ax] + 1e-9, ax + ' ×' + t[ax]);
+  assert.equal(B.V15.LIMIT.dmg, 2.15); assert.equal(B.V15.CARD_CAP, null);
+  for (const ax of ['def', 'hp', 'spd']) assert.equal(B.V15.LIMIT[ax], B.LIMIT[ax]);
   for (const k in B.V15.OUTCOME) assert.ok(B.V15.OUTCOME[k].max != null || B.V15.OUTCOME[k].min != null, k);
   // Rareza cargada en el juego (cuando la haga el bloque F) por encima de lo decidido.
   G.CardRarity = { MULT: [1, 1.25, 1.5, 2], CAP15: 0.5 };
-  assert.match(B.verify15(G).join('|'), /MULT\[1\].*CAP15/);
+  assert.match(B.verify15(G).join('|'), /MULT\[1\]/);
 });

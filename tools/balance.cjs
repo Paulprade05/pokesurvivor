@@ -93,14 +93,12 @@ const G = sandbox.G;
   const i = argv.indexOf('--ups-k');
   if (i >= 0) {
     const K = +argv[i + 1]; argv.splice(i, 2);
-    const MUL = ['dmg', 'cd', 'speed', 'radius', 'dur', 'amount', 'arc', 'width', 'spread', 'life', 'size', 'rate', 'pull', 'knock', 'stun', 'charge',
-                 'height', 'turn', 'ring', 'grav', 'curl', 'heal', 'blast'], ADD = ['count', 'pierce', 'stacks', 'bounce', 'pct'];
+    // (bloque F, 03-12-2026) Con la misma regla que el juego (G.Moves.scaleUp: sólo lo que mejora; ni abanico ni 360°).
     const done = new Set();          // (las escaleras de mejoras se comparten entre ataques del mismo tipo: una vez cada una)
     for (const id in G.Moves.BY_ID) for (const u of G.Moves.BY_ID[id].ups || []) {
       if (done.has(u)) continue;
       done.add(u);
-      const m = u.m = Object.assign({}, u.m);
-      for (const k in m) if (typeof m[k] === 'number') { if (MUL.includes(k)) m[k] = 1 + (m[k] - 1) * K; else if (ADD.includes(k)) m[k] *= K; }
+      u.m = G.Moves.scaleUp(u.m, K).m;
     }
     console.log('(mejoras de nivel ×' + K + ')');
   }
