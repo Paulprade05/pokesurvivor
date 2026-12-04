@@ -900,6 +900,15 @@ body.pad .pad-bar.on { opacity: 1; transform: translate(-50%, 0); }
 .pad-bar .pb-i > .pbtn + .pbtn { margin-left: -2px; }
 .pad-bar b { font-weight: 600; }
 .pbtn.pb-dpad { padding: 0 5px; font-size: 14px; }
+/* (1.5, bloque I) Que siempre se vea cómo volver: el botón que pulsa B lleva encima el del mando (ui/pad-ui.js backBadge). */
+:is(button, a):has(> .pb-back) { position: relative; }
+body.pad span.pad-hint.pb-back { position: absolute; right: -7px; bottom: -7px; z-index: 1; pointer-events: none; }
+.pb-back > .pbtn { min-width: 20px; width: 20px; height: 20px; font-size: 11px; }
+/* (1.5, bloque I) Pantallas de dos zonas a la vista (lista y ficha, [data-nav-zone]): con mando, un marco dice cuál tiene
+   el cursor (continuo) y cuál es la otra (a rayas); la cruceta cruza de una a otra en el borde (gamepad.js cross). */
+body.pad [data-nav-zone] { outline: 2px dashed var(--line-2); outline-offset: -2px; border-radius: 14px; transition: outline-color var(--t-fast); }
+body.pad [data-nav-zone]:not([data-nav-skip]) { outline: 2px solid rgba(var(--hl-rgb), .6); }
+body.pad #upg-list[data-nav-zone] { padding: 6px; }
 @media (max-height: 520px) { .pad-bar { bottom: 4px; padding: 3px 10px; font-size: 12px; gap: 2px 10px; } }
 /* Desplegable abierto con mando: la fila elegida, como la selección. */
 body.pad .dd-opt.act { outline: 2px solid var(--c-yellow); outline-offset: -2px; }
@@ -2709,6 +2718,10 @@ body.pad .upg-detail:not(:empty) { display: grid; gap: 4px; padding: 10px 12px; 
 @media (min-width: 900px) and (min-height: 600px) {
   .upg-box .upg-body { grid-template-columns: 236px minmax(0, 1fr); gap: 16px; align-items: start; }
   .upg-mon { position: sticky; top: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; padding: 12px; }
+  /* (1.5, bloque I) Si no cabe, la columna del Pokémon se desliza sola (como en el móvil tumbado): a 1080p «Tus Pokémon»
+     quedaba cortado abajo, sin llegar con el ratón ni ver el cursor del mando. 100cqh: lo que mide la hoja por dentro. */
+  .upg-box .upg-body { container-type: size; }
+  .upg-mon { max-height: 100cqh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .upg-stage { width: 100%; height: 150px; }
   .upg-who, .upg-quick { flex: none; }
   .upg-qgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

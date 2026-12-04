@@ -20,6 +20,10 @@
  *   data-nav-auto                           (bloque J; en la zona o en una fila) las filas son las líneas en que se ve lo de
  *                                           dentro, en orden de lectura (listas que cambian: misiones, ranking, amigos...).
  *   [data-nav-skip]                         no entra en el orden.
+ *   [data-nav-zone]                         (1.5, bloque I; en la zona) pantalla de dos zonas a la vista (lista y ficha):
+ *                                           la que no tiene el cursor lleva data-nav-skip; la cruceta cruza en el borde.
+ *   data-nav-first="sel"                    (en una zona de esas) dónde se entra al cruzar (si no, donde estabas o lo
+ *                                           que cae a la altura de la selección).
  *   .fs-bar                                 la barra de abajo: qué hace cada botón del mando ahí (sólo con mando).
  */
 G.Nav = (() => {
@@ -68,6 +72,15 @@ G.Nav = (() => {
     if (!root || !root.querySelectorAll) return null;
     for (const z of root.querySelectorAll('[data-nav]')) if (shown(z)) return z;
     return null;
+  }
+
+  /**
+   * (1.5, bloque I) Las zonas de una pantalla de dos zonas ([data-nav][data-nav-zone]: lista y ficha), se vean o no con
+   * el cursor (la que no lo tiene lleva data-nav-skip). La cruceta cruza de una a otra en el borde (gamepad.js cross).
+   */
+  function zones(root) {
+    if (!root || !root.querySelectorAll) return [];
+    return [...root.querySelectorAll('[data-nav][data-nav-zone]')].filter(z => z.getClientRects().length && !z.closest('.hidden'));
   }
 
   /** Columnas de una fila sin data-nav-cols: las que caben en su primera línea. */
@@ -130,5 +143,5 @@ G.Nav = (() => {
     return null;
   }
 
-  return { step, zone, rows, locate, lines, ITEM };
+  return { step, zone, zones, rows, locate, lines, ITEM };
 })();
