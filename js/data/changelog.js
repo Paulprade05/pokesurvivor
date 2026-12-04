@@ -6,6 +6,11 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-04', title: ["Mapa con borde y mapa en la pausa", "A map with edges and a map in the pause menu"], new: [
+    ["El mapa ya no es infinito: es grande (unos 30 minutos para recorrerlo entero a paso normal) y acaba en acantilados, bosques cerrados y agua, como en Mundo Misterioso. Nada sale del mapa: ni tú, ni tu compañero, ni los Pokémon salvajes, ni los ataques.",
+     "The map is no longer endless: it's big (about 30 minutes to cover it all at a normal pace) and ends in cliffs, thick forests and water, like in Mystery Dungeon. Nothing leaves the map: not you, your partner, wild Pokémon or attacks."],
+    ["Pausa › Mapa (LB / RB, tocando la pestaña o con la tecla M): lo que ya has explorado, con la niebla en lo que no; dónde estás tú y tus compañeros de grupo, los encuentros que has visto con el color de su marca y cuánto llevas explorado.",
+     "Pause › Map (LB / RB, tapping the tab or the M key): what you have already explored, with fog over the rest; where you and your teammates are, the encounters you've seen in their marker colour and how much you've explored."]] },
   { d: '2026-12-03', title: ["La rareza agranda la mejora", "Rarity boosts the upgrade"], new: [
     ["Proyectiles con decimales: la cantidad de un ataque puede ir por partes («2,6») y lanza los enteros; las partes se van sumando hasta hacer un proyectil más. La carta lo enseña con cuadritos: uno por proyectil y el último a medias.",
      "Projectiles with decimals: an attack's amount can go in parts («2.6») and it fires the whole ones; the parts add up until they make one more projectile. The card shows it with little squares: one per projectile and the last one half-filled."],
@@ -45,11 +50,6 @@ G.CHANGELOG = [
      "Smeargle also lets you forget a fused attack: it leaves its fusion (the bond isn't returned) and, if you break the group of 4, the second item slot stays."],
     ["Vitaminas más grandes: cada toma da 4 puntos más (6/7/8/10 %, Más PS 7/9/11/14 %), con los mismos topes. Más PP sale aunque no te sirva y va a uno de tus ataques al azar (si no lanza varios, no hace nada).",
      "Bigger vitamins: each dose gives 4 more points (6/7/8/10 %, HP Up 7/9/11/14 %), with the same caps. PP Up shows up even if it doesn't help you and goes to one of your attacks at random (if it doesn't fire several, it does nothing)."]] },
-  { d: '2026-12-04', title: ["Mapa con borde y mapa en la pausa", "A map with edges and a map in the pause menu"], new: [
-    ["El mapa ya no es infinito: es grande (unos 30 minutos para recorrerlo entero a paso normal) y acaba en acantilados, bosques cerrados y agua, como en Mundo Misterioso. Nada sale del mapa: ni tú, ni tu compañero, ni los Pokémon salvajes, ni los ataques.",
-     "The map is no longer endless: it's big (about 30 minutes to cover it all at a normal pace) and ends in cliffs, thick forests and water, like in Mystery Dungeon. Nothing leaves the map: not you, your partner, wild Pokémon or attacks."],
-    ["Pausa › Mapa (LB / RB, tocando la pestaña o con la tecla M): lo que ya has explorado, con la niebla en lo que no; dónde estás tú y tus compañeros de grupo, los encuentros que has visto con el color de su marca y cuánto llevas explorado.",
-     "Pause › Map (LB / RB, tapping the tab or the M key): what you have already explored, with fog over the rest; where you and your teammates are, the encounters you've seen in their marker colour and how much you've explored."]] },
   { d: '2026-12-03', title: ["Mando en Pokédex y Mejoras", "Controller in Pokédex and Upgrades"], new: [
     ["Pokédex, Mejoras y Compendio con dos zonas (la lista y la ficha): con la cruceta, al llegar al borde de una pasas a la otra. La zona en la que estás se marca y la barra de abajo lo recuerda («Cambiar de zona»).",
      "Pokédex, Upgrades and Compendium have two areas (the list and the entry): with the D-pad, at the edge of one you move to the other. The area you're in is highlighted and the bar at the bottom reminds you («Switch area»)."],
@@ -62,7 +62,6 @@ G.CHANGELOG = [
      "Upgrades with a controller: you can now reach the button to choose a Pokémon (it opens the list with the most upgraded first)."],
     ["Mejoras en 1080p: «Tus Pokémon» ya no se corta por abajo.",
      "Upgrades at 1080p: «Your Pokémon» is no longer cut off at the bottom."]] },
-  { d: '2026-12-03', title: ["Estadísticas como en los juegos", "Stats like in the games"], new: [
   { d: '2026-12-03', title: ["Viaje de la grieta nuevo", "New rift journey"], new: [
     ["Viaje de la grieta nuevo: el túnel es un pasillo del color del tipo del legendario y, al fondo, su silueta (o las de todos, si son varios) se acerca hasta que llegas. Más distorsión: el pasillo ondula y se mece, los anillos se desdoblan en rojo y cian, salen ondas del fondo, la señal se corta a ratos y la grieta tira del aire al absorberte. Con «Menos sacudidas y destellos», sin lo que se mueve.",
      "New rift journey: the tunnel is a corridor in the colour of the legendary's type and, at the end, its silhouette (or all of them, if there are several) gets closer until you arrive. More distortion: the corridor ripples and sways, the rings split into red and cyan, waves come out of the end, the signal glitches now and then and the rift pulls the air in when it absorbs you. With «Less shaking and flashing», without the moving parts."]],
