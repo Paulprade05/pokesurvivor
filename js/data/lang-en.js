@@ -1996,8 +1996,8 @@ G.I18n.add({
   "×2,45 daño y +2 orbes. Cada orbe que impacta abre una grieta: medio segundo después sale de ella un rayo de sombra.": "×2.45 damage and +2 orbs. Every orb that hits opens a crack: half a second later a shadow ray bursts out of it.",
   "Una llamarada dracónica en línea que se enfurece si sigues atacando al mismo enemigo: +25% cada vez, hasta ×2.": "A draconic blaze in a straight line that grows angrier if you keep attacking the same enemy: +25% each time, up to ×2.",
   "×1,6 daño y más grueso. Caen 5 cometas a lo largo del rayo.": "×1.6 damage and thicker. 5 comets fall along the beam.",
-  "No hace daño: cada pila sube a la vez tu ATAQUE (físico) y tu VELOCIDAD.": "Deals no damage: each stack raises your (physical) ATTACK and your SPEED at the same time.",
-  "Cada uso sube 1 pila de TODO: ataque, at. esp., velocidad y defensa. Al llegar al máximo, un rugido asusta a los de alrededor.": "Each use adds 1 stack of EVERYTHING: Attack, Sp. Atk, Speed and Defense. When it maxes out, a roar frightens everyone around you.",
+  "No hace daño: acumula ATAQUE (físico) y VELOCIDAD. Empieza con 3 pilas de ataque y 2 de velocidad; sube hasta 5 y 4.": "Deals no damage: stacks (physical) ATTACK and SPEED. Starts with 3 Attack stacks and 2 Speed stacks; goes up to 5 and 4.",
+  "Ataque hasta 6 pilas y velocidad hasta 5. Además, 5 pilas de Defensa o Def. Esp. (las dos son la misma defensa) o de At. Esp., una al azar para toda la partida. Al llegar al máximo, un rugido asusta a los de alrededor.": "Attack up to 6 stacks and Speed up to 5. Plus 5 stacks of Defense or Sp. Def (both are the same defense) or of Sp. Atk, one at random for the whole run. When it maxes out, a roar frightens everyone around you.",
   "Un aliento de dragón en abanico que atraviesa a todos: pega más de cerca que de lejos y a veces paraliza.": "A fan of dragon breath that pierces everyone: it hits harder up close than far away and sometimes paralyzes.",
   "×1,35 daño. El aliento sale igual y, además, una onda con forma de cabeza de dragón avanza 200 px atravesando a todos y al final muerde lo que pilla.": "×1.35 damage. The breath still goes out and a dragon-head wave also advances 200 px through everyone and bites whatever it catches at the end.",
   "Un zarpazo de dragón que además lanza tres cortes de energía hacia delante.": "A dragon swipe that also launches three energy slashes forward.",
@@ -2056,7 +2056,7 @@ G.I18n.add({
   "×2,1 daño. Los que pasan 2 s dentro se duermen y los dormidos pierden un 3% de su vida por segundo.": "×2.1 damage. Enemies that stay inside for 2 s fall asleep, and sleeping enemies lose 3% of their HP per second.",
   "Caen seis rocas en anillo alrededor del enemigo: lo encierran 3 s, lo frenan y no dejan entrar a nadie. Paran los disparos.": "Six rocks fall in a ring around the enemy: they trap it for 3 s, slow it down and let no one else in. They also block shots.",
   "×1,55 daño y tumba más grande. Te lanzas de cabeza a la tumba y los muros estallan hacia fuera como metralla.": "×1.55 damage and a bigger tomb. You dive headfirst into the tomb and the walls blast outward as shrapnel.",
-  "Rocas antiguas giran a tu alrededor y cada 2 s salen disparadas al enemigo más cercano y vuelven a crecer. A veces te suben todas las stats.": "Ancient rocks orbit you and every 2 s shoot off at the nearest enemy, then grow back. They sometimes raise all your stats.",
+  "Rocas antiguas giran a tu alrededor y cada 2 s salen disparadas al enemigo más cercano y vuelven a crecer. Cada roca que sale tiene un 10 % de subirte 1 pila de todo (hasta 3, 5 s).": "Ancient rocks orbit you and every 2 s shoot off at the nearest enemy, then grow back. Each rock that shoots off has a 10% chance to give you 1 stack of every stat (up to 3, 5 s).",
   "+2 rocas y ×1,7 daño. Son diamantes: estallan en esquirlas al impactar y cada impacto te da +1 de defensa (hasta 5).": "+2 rocks and ×1.7 damage. They're diamonds: they burst into shards on impact, and each impact gives you +1 Defense (up to 5).",
   "Una gema que se parte en dos cada vez que golpea a un enemigo (hasta 4 ramas).": "A gem that splits in two every time it hits an enemy (up to 4 branches).",
   "×1,2 daño y +1 gema. Las ramas que fallan vuelven a ti (+1 de at. esp.); con 3 guardadas disparas un rayo de meteoros.": "×1.2 damage and +1 gem. Branches that miss come back to you (+1 Sp. Atk); with 3 stored, you fire a meteor beam.",
@@ -2151,8 +2151,8 @@ G.I18n.add({
   "+50% de parálisis": "+50% paralysis",
   "×1,25 daño y más alcance. Embistes 40 px hacia delante y los bolos estallan al chocar con otro enemigo (los jefes, que no ruedan, reciben ×1,5).": "×1.25 damage and more reach. You charge 40 px forward and the bowling pins explode when they hit another enemy (bosses, which don’t roll, take ×1.5).",
   "×2,4 daño y −15% de recarga. Si un enemigo o un disparo va a tocarte, cruzas solo a través de él con ×1,5 de daño (una vez cada 1,2 s).": "×2.4 damage and −15% cooldown. If an enemy or a shot is about to touch you, you dash through it on your own for ×1.5 damage (once every 1.2 s).",
-  "+3 pilas máximas. Con más de la mitad de vida las pilas saltan al máximo de golpe; al máximo, cuatro espadas giran a tu alrededor.": "+3 max stacks. Above half health, your stacks jump straight to the maximum; at the maximum, four swords spin around you.",
-  "Quieto 1,5 s, las runas del suelo te dan de golpe 3 pilas de at. esp., 2 de velocidad y 2 de defensa (moverte corta la carga).": "Stand still for 1.5 s and the runes on the ground grant you 3 Sp. Atk stacks, 2 Speed stacks and 2 Defense stacks at once (moving cancels the charge).",
+  "+1 pila máxima (6). Con más de la mitad de vida las pilas saltan al máximo de golpe; al máximo, cuatro espadas giran a tu alrededor.": "+1 max stack (6). Above half health, your stacks jump straight to the maximum; at the maximum, four swords spin around you.",
+  "Quieto 1,5 s, las runas del suelo te dan de golpe 1 pila más de at. esp. (6), 2 de velocidad y 2 de defensa (moverte corta la carga).": "Stand still for 1.5 s and the runes on the ground grant you 1 more Sp. Atk stack (6), 2 Speed stacks and 2 Defense stacks at once (moving cancels the charge).",
   "Mientras dure, cada 2% de velocidad de más te da un 1% más de daño (hasta +40%).": "While it lasts, every 2% of extra speed gives you 1% more damage (up to +40%).",
   "+2 pilas máximas y dos por uso. No caducan mientras no te golpeen y, con más de 3, el que te toca recibe un 25% de su golpe.": "+2 max stacks and two per use. They don’t expire while you aren’t hit, and with more than 3, whoever touches you takes 25% of its own hit.",
   "×1,75 daño. Un salto enorme hasta el grupo: la onda es más grande y lanza a todos al aire (al caer dañan a los de al lado).": "×1.75 damage. A huge leap into the group: the shockwave is bigger and launches everyone into the air (they hurt their neighbors when they land).",
@@ -3349,5 +3349,9 @@ G.I18n.add({
 G.I18n.add({
   'PS': 'HP', 'Como en los juegos': 'As in the games', 'al empezar → ahora': 'at the start → now', 'Oficial': 'Official',
   'al empezar → al acabar': 'at the start → at the end',
+  // (1.5, bloque G) Danza Dragón y las cartas «antes → después» de los potenciadores
+  '+1 pila de ataque': '+1 Attack stack', '+1 pila de velocidad y +40% potencia': '+1 Speed stack and +40% power',
+  '+1 pila de ataque y +50% duración': '+1 Attack stack and +50% duration', '{x} pilas': '{x} stacks', '({x} pilas)': '({x} stacks)',
+  'Defensa o At. Esp.': 'Defense or Sp. Atk', 'Acumulaciones de velocidad': 'Speed stacks', 'Acumulaciones al azar': 'Random stacks',
   'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).'
 });

@@ -217,7 +217,9 @@ function checkStep(id, mods, tEs, tEn, A, B, mA, mB, evo) {
       if (mods.cd == null) { issues.push({ k: 'texto', d: `promete ${fmtP(p)} de recarga y no la cambia` }); continue; }
       if (Math.abs(mods.cd - want) > 0.011) issues.push({ k: 'texto', d: `promete ${fmtP(p)} de recarga y el número es ×${mods.cd}` });
     } else if (ADDK.includes(k)) {
-      const mk = k === 'count' && mods.count == null ? keys.find(x => ADDK.includes(x)) || 'count' : k;
+      // («+1 pila de velocidad» de Danza Dragón: sus pilas de velocidad van en stacks2, 1.5 bloque G.)
+      const mk = k === 'count' && mods.count == null ? keys.find(x => ADDK.includes(x)) || 'count'
+        : k === 'stacks' && mods.stacks == null && mods.stacks2 != null ? 'stacks2' : k;
       // («+2 lianas a los lados»: no es la cantidad, pero vale si se nota que sale más.)
       if (mods[mk] == null) { if (!countRises()) issues.push({ k: 'texto', d: `promete ${fmtP(p)} ${p.word} y no cambia ${mk}` }); }
       else if (mods[mk] !== p.v) issues.push({ k: 'texto', d: `promete ${fmtP(p)} ${p.word} y suma ${mods[mk]}` });

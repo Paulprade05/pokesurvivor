@@ -141,6 +141,8 @@ G.CompendiumUI = (() => {
     ['stun', 'Aturdimiento', v => num(v, 1) + ' s'],
     ['amount', 'Efecto', v => '+' + num(v * 100, 0) + ' %'],
     ['stacks', 'Acumulaciones', v => num(v, 0)],
+    ['stacks2', 'Acumulaciones de velocidad', v => num(v, 0)],      // (Danza Dragón, 1.5 bloque G)
+    ['stacks3', 'Acumulaciones al azar', v => num(v, 0)],
     ['pct', 'Efecto', v => num(v * 100, 0) + ' %']
   ];
 

@@ -6500,15 +6500,17 @@ G.Combat = (() => {
     if (Math.random() < 0.5) G.FX.px(x + G.U.rand(-3, 3), y, '#e0c8ff', { vx: 40, vy: -60, life: 0.3 });
   }
 
-  // Danza Dragón → Estruendo Escama: ataque y velocidad a la vez; evolucionada, todo y un rugido que asusta.
+  // Danza Dragón → Estruendo Escama: ataque y velocidad a la vez; evolucionada, otra más al azar y un rugido que asusta.
+  // (1.5, bloque G) Pilas: ataque m.stacks (3 → 5, evolucionada 6), velocidad m.stacks2 (2 → 4, evolucionada 5) y, evolucionada,
+  // m.stacks3 (5) de una al azar para toda la partida (m.dd3): defensa (Defensa o Def. Esp., la misma: 2 de cada 3) o At. Esp.
   MECH['dragon-dance'] = {
     cast(pl, m) {
       buff(pl, m);
       const S = m.stacks | 0;
-      pl.addBuff('spd', m.amount * 0.75, m.dur, S, m.id + '+spd');
+      pl.addBuff(m.stat2, m.amount * m.k2, m.dur, m.stacks2 | 0, m.id + '+' + m.stat2);
       if (!m.all) return;
-      pl.addBuff('satk', m.amount, m.dur, S, m.id + '+satk');
-      pl.addBuff('def', m.amount * 0.5, m.dur, S, m.id + '+def');
+      const k = m.dd3 || (m.dd3 = Math.random() < 2 / 3 ? 'def' : 'satk');
+      pl.addBuff(k, m.amount * (k === 'def' ? 0.5 : 1), m.dur, m.stacks3 | 0, m.id + '+' + k);
       if (ghost) return;
       const b = pl.buffs && pl.buffs.patk, s = b && b.src && b.src.find(o => o.id === m.id), st = ST3(m), full = !!(s && s.n >= S);
       if (full && !st.full && T3() >= (st.roarAt || 0)) { st.roarAt = T3() + 5; roar3(pl); }
@@ -7948,7 +7950,7 @@ G.Combat = (() => {
       }
       if (s.geo >= 1.5) {
         s.geo = 0;
-        for (let i = 0; i < 3; i++) pl.addBuff('satk', m.amount, 8, 3, 'geomancy');
+        pl.addBuff('satk', m.amount, 8, 1, 'geomancy');                // (1.5, bloque G: 1 pila, antes 3)
         for (let i = 0; i < 2; i++) pl.addBuff('spd', 0.1, 8, 2, 'geomancy');
         for (let i = 0; i < 2; i++) pl.addBuff('def', 0.07, 8, 2, 'geomancy');
         if (sees(pl.x, pl.y)) {
