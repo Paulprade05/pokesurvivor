@@ -9,12 +9,15 @@
  *   No se llama «luck»: ese nombre ya es la pasiva Puntería.
  *
  * Rareza en las mejoras de ataque (G.CardRarity): la carta de subir de nivel un ataque (sólo ésa: ni aprender ni
- *   evolucionar) sale con rareza. La subida es la de siempre (un nivel, nunca dos); la rareza añade un extra que se queda
- *   en ese ataque: común nada, raro +2 % de daño, épico +4 % de daño y +3 % de área, legendario +7 % de daño y +5 % de
- *   área. Topes por ataque: +15 % de daño y +15 % de área. Todo sale del presupuesto de poder (G.PowerBudget.CARD).
- *   En el ataque: m.rx (daño de más, lo suma Player.moveK) y m.ra (área de más, G.Moves.rebake), y m.rc (cartas de
- *   cada rareza, para la pausa). En cooperativo el invitado manda su golpe ya hecho y el área no viaja (el fantasma
- *   se ve con los pasivos de siempre): nada nuevo por la red.
+ *   evolucionar) sale con rareza. La subida es la de siempre (un nivel, nunca dos).
+ *   1.5, bloque F (03-12-2026, lo decidió el dueño): la rareza AGRANDA LO QUE SUBE ESE NIVEL, ×1 / ×1,15 / ×1,3 / ×1,6
+ *   (común, raro, épico, legendario; G.PowerBudget.V15.CARD_MULT), sin tope: «+1 proyectil» legendario da +1,6 (la cantidad
+ *   lleva decimales y se lanza la parte entera), «−25 % recarga» épico da −32,5 %. Una mejora sin números que agrandar: la
+ *   rareza da daño (+2 / +4 / +7 %, V15.CARD_DMG_NONNUM). Cómo se agranda: G.Moves.scaleUp / upMods (data/moves.js).
+ *   Sustituye al extra aparte de la 1.0 (+2-7 % de daño y área, m.rx / m.ra, con tope +15 %), que ya no existe.
+ *   En el ataque: m.rr (la rareza de la carta de cada nivel; G.Moves.instance / rebake la usan) y m.rc (cartas de cada
+ *   rareza, para la pausa, el HUD y el registro). En cooperativo el invitado manda su golpe ya hecho y la rareza no viaja
+ *   (el fantasma de un compañero se ve a su nivel, sin ella): nada nuevo por la red.
  */
 G.Fortune = (() => {
   const B = G.PowerBudget.FORTUNE;
@@ -39,50 +42,37 @@ G.Fortune = (() => {
 })();
 
 G.CardRarity = (() => {
-  const C = G.PowerBudget.CARD;
-  /** Daño de más por carta, según su rareza (común, raro, épico, legendario). */
-  const EXTRA = C.EXTRA.slice();
-  /** Área de más por carta (sólo épico y legendario). */
-  const AREA_X = [0, 0, 0.03, 0.05];
-  /** Topes por ataque. */
-  const CAP = C.CAP, AREA = C.AREA;
-  const r2 = v => Math.round(v * 1000) / 1000;
+  const V = G.PowerBudget.V15;
+  /** Lo que se agranda la mejora del nivel, según la rareza de su carta (común, raro, épico, legendario). */
+  const MULT = V.CARD_MULT.slice();
+  /** Mejoras sin números que agrandar: daño de más. */
+  const NONNUM = V.CARD_DMG_NONNUM.slice();
+  /** Tope de lo que suma a un ataque: ninguno (dueño, 03-12-2026). */
+  const CAP15 = V.CARD_CAP;
   const rOf = r => Math.max(0, Math.min(3, r | 0));
 
   /** Rareza de una carta de mejora para pl (con su suerte). */
   const roll = (pl, rnd) => G.Rarity.roll(G.Fortune.of(pl), rnd);
 
-  /** Lo que daría una carta de rareza r a este ataque, ya con los topes: { dmg, area } (fracciones). */
-  function gain(m, r) {
-    r = rOf(r);
-    return { dmg: r2(Math.max(0, Math.min(CAP, (m.rx || 0) + EXTRA[r]) - (m.rx || 0))),
-             area: r2(Math.max(0, Math.min(AREA, (m.ra || 0) + AREA_X[r]) - (m.ra || 0))) };
-  }
-  /** Se la queda el ataque (tras subirle el nivel). */
+  /** Se la queda el ataque (lo que sube ya lo ha hecho G.Moves.levelUp(m, r)): cuenta las cartas de cada rareza. */
   function apply(m, r) {
     r = rOf(r);
-    const g = gain(m, r);
-    m.rx = r2((m.rx || 0) + g.dmg);
-    m.ra = r2((m.ra || 0) + g.area);
     if (!m.rc) m.rc = [0, 0, 0, 0];
     m.rc[r]++;
-    return g;
   }
-  /** Multiplicadores del ataque m. */
-  const dmgK = m => 1 + Math.min(CAP, (m && m.rx) || 0);
-  const areaK = m => 1 + Math.min(AREA, (m && m.ra) || 0);
-  /** La rareza más alta que ha cogido (−1: ninguna con extra). */
+  /** La rareza más alta que ha cogido (−1: ninguna por encima de común). */
   const best = m => { const c = m && m.rc; if (!c) return -1; for (let i = 3; i > 0; i--) if (c[i]) return i; return -1; };
 
   const fmt = (t, ...x) => (G.I18n ? G.I18n.f(t, ...x) : t.replace(/\{x\}/g, () => x.shift()));
-  const p = v => Math.round(v * 100);
-  /** Texto del extra de una carta (vacío si no da nada): «+4 % de daño y +3 % de área». */
-  function text(m, r) {
-    const g = gain(m, r);
-    if (g.dmg > 0 && g.area > 0) return fmt('+{x} % de daño y +{x} % de área', p(g.dmg), p(g.area));
-    if (g.dmg > 0) return fmt('+{x} % de daño', p(g.dmg));
-    if (g.area > 0) return fmt('+{x} % de área', p(g.area));
-    return rOf(r) ? fmt('Ya tiene todo el extra de rareza') : '';
+  const dec = v => (Math.round(v * 100) / 100).toLocaleString(G.I18n ? G.I18n.locale : 'es');
+  /**
+   * Texto de la rareza de una carta (vacío si es común): «Mejora ×1,3» o, si la mejora no tiene números (num false),
+   * «+4 % de daño».
+   */
+  function text(r, num = true) {
+    r = rOf(r);
+    if (!r) return '';
+    return num ? fmt('Mejora ×{x}', dec(MULT[r])) : fmt('+{x} % de daño', Math.round(NONNUM[r] * 100));
   }
-  return { EXTRA, AREA_X, CAP, AREA, roll, gain, apply, dmgK, areaK, best, text };
+  return { MULT, NONNUM, CAP15, roll, apply, best, text };
 })();

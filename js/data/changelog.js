@@ -6,7 +6,69 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
-  { d: '2026-12-03', title: ["Estadísticas como en los juegos", "Stats like in the games"], new: [
+  { d: '2026-12-04', title: ["Mapa con borde y mapa en la pausa", "A map with edges and a map in the pause menu"], new: [
+    ["El mapa ya no es infinito: es grande (unos 30 minutos para recorrerlo entero a paso normal) y acaba en acantilados, bosques cerrados y agua, como en Mundo Misterioso. Nada sale del mapa: ni tú, ni tu compañero, ni los Pokémon salvajes, ni los ataques.",
+     "The map is no longer endless: it's big (about 30 minutes to cover it all at a normal pace) and ends in cliffs, thick forests and water, like in Mystery Dungeon. Nothing leaves the map: not you, your partner, wild Pokémon or attacks."],
+    ["Pausa › Mapa (LB / RB, tocando la pestaña o con la tecla M): lo que ya has explorado, con la niebla en lo que no; dónde estás tú y tus compañeros de grupo, los encuentros que has visto con el color de su marca y cuánto llevas explorado.",
+     "Pause › Map (LB / RB, tapping the tab or the M key): what you have already explored, with fog over the rest; where you and your teammates are, the encounters you've seen in their marker colour and how much you've explored."]] },
+  { d: '2026-12-03', title: ["La rareza agranda la mejora", "Rarity boosts the upgrade"], new: [
+    ["Proyectiles con decimales: la cantidad de un ataque puede ir por partes («2,6») y lanza los enteros; las partes se van sumando hasta hacer un proyectil más. La carta lo enseña con cuadritos: uno por proyectil y el último a medias.",
+     "Projectiles with decimals: an attack's amount can go in parts («2.6») and it fires the whole ones; the parts add up until they make one more projectile. The card shows it with little squares: one per projectile and the last one half-filled."],
+    ["Cartas de subir un ataque con «antes → después» en números: «Proyectiles 2 → 3,3», «Daño 20 → 22», «Recarga 0,52 s → 0,39 s»…",
+     "Cards that level up an attack show «before → after» in numbers: «Projectiles 2 → 3.3», «Damage 20 → 22», «Cooldown 0.52 s → 0.39 s»…"]],
+  chg: [
+    ["La rareza de las cartas de ataque ya no da un extra aparte de daño y área: agranda lo que sube ese nivel. Rara ×1,15, épica ×1,3, legendaria ×1,6: «+1 proyectil» legendaria da +1,6 y «−25 % recarga» épica, −32,5 %. Si la mejora no tiene números, da daño como antes.",
+     "Attack card rarity no longer gives a separate damage and area bonus: it boosts what that level upgrades. Rare ×1.15, epic ×1.3, legendary ×1.6: a legendary «+1 projectile» gives +1.6 and an epic «−25% cooldown», −32.5%. If the upgrade has no numbers, it gives damage as before."],
+    ["Pausa: cada ataque dice cuántas cartas de cada rareza lleva y, si su cantidad va por partes, cuánta con sus cuadritos.",
+     "Pause: each attack shows how many cards of each rarity it has and, if its amount is in parts, how much with its squares."]] },
+  { d: '2026-12-03', title: ["Danza Dragón y las danzas, más justas", "Fairer Dragon Dance and dances"], chg: [
+    ["Danza Dragón: ahora se nota cada nivel y ya no está rota. Empieza con 3 pilas de ataque y 2 de velocidad y sube hasta 5 y 4 (antes 5 → 7 de las dos): al nivel 5, ataque ×1,78 (antes ×2,10) y velocidad ×1,47 (antes ×1,82). Evolucionada (Estruendo Escama): ataque 6 pilas, velocidad 5 y 5 pilas más de defensa o de At. Esp., una al azar para toda la partida (antes subía todo a la vez).",
+     "Dragon Dance: every level now shows and it's no longer broken. It starts with 3 Attack stacks and 2 Speed stacks and goes up to 5 and 4 (before 5 → 7 of both): at level 5, Attack ×1.78 (before ×2.10) and Speed ×1.47 (before ×1.82). Evolved (Clangorous Soul): 6 Attack stacks, 5 Speed stacks and 5 more stacks of Defense or Sp. Atk, one at random for the whole run (before it raised everything at once)."],
+    ["Danza Espada y Maquinación, como Danza Dragón: de 3 a 5 pilas con algo menos por pila: ×1,33 al nivel 1 y ×2,08 al 5 (antes ×1,65 y ×2,78). Evolucionadas, 6 pilas: Tambor ×2,29 (antes ×3,55); Geocontrol da 1 pila de At. Esp. de golpe (antes 3), además de su velocidad y su defensa.",
+     "Swords Dance and Nasty Plot work like Dragon Dance: from 3 to 5 stacks with a bit less per stack: ×1.33 at level 1 and ×2.08 at level 5 (before ×1.65 and ×2.78). Evolved, 6 stacks: Belly Drum ×2.29 (before ×3.55); Geomancy gives 1 Sp. Atk stack at once (before 3), plus its Speed and Defense."],
+    ["Las cartas de los potenciadores dicen «antes → después» con todas sus pilas: «Ataque ×1,24 → ×1,32 (3 → 4 pilas)».",
+     "Stat-boosting move cards show «before → after» with all their stacks: «Attack ×1.24 → ×1.32 (3 → 4 stacks)»."],
+    ["Poder Pasado explica mejor su extra: cada roca que sale tiene un 10 % de subirte 1 pila de todo (hasta 3, 5 s). No cambia cuánto da.",
+     "Ancient Power explains its bonus better: each rock that shoots off has a 10% chance to give you 1 stack of every stat (up to 3, 5 s). How much it gives is unchanged."]] },
+  { d: '2026-12-03', title: ["Encuentros por todo el mapa", "Encounters all over the map"], new: [
+    ["Santuario de reto: sale al azar en cualquier minuto (con más suerte, más a menudo), como mucho 3 por partida. Premio: el 1.º te da un objeto épico o legendario; el 2.º te deja elegir entre 2 y el 3.º entre 3, siempre objetos que no llevas.",
+     "Challenge shrine: it shows up at random at any minute (more often with more luck), up to 3 per run. Reward: the 1st gives you an epic or legendary item; the 2nd lets you pick from 2 and the 3rd from 3, always items you don't hold."],
+    ["Ofrenda: con la maldición al máximo, los santuarios malditos ya no se apagan. Si aceptas, te quedas 10 s encerrado en su zona con oleadas y, si aguantas, ganas 100 monedas + 10 por minuto (con el extra de monedas de la maldición).",
+     "Offering: with the curse maxed out, cursed shrines no longer go dark. If you accept, you're locked in their zone for 10 s with waves and, if you hold out, you win 100 coins + 10 per minute (with the curse's coin bonus)."],
+    ["Kecleon puede vender, de vez en cuando, un vínculo de fusión (4 % de las visitas, hasta un 30 % con la suerte al máximo; 900 monedas): fusionas ataques o haces una Sobrefusión sin vencer a un legendario.",
+     "Kecleon can sometimes sell a fusion bond (4 % of visits, up to 30 % with max luck; 900 coins): fuse attacks or do an Overfusion without beating a legendary."]],
+  chg: [
+    ["Todos los encuentros (templos, santuarios, Kecleon, Chansey, Smeargle y Porygon) salen en cualquier minuto en un sitio al azar alrededor de donde empieza la partida, ya no delante de ti: hay que dar vueltas para encontrarlos (su columna de luz y su marca ayudan).",
+     "All encounters (temples, shrines, Kecleon, Chansey, Smeargle and Porygon) appear at any minute in a random spot around where the run starts, no longer in front of you: you have to roam to find them (their light beam and marker help)."],
+    ["Más santuarios malditos: 7 por partida (antes 5).",
+     "More cursed shrines: 7 per run (before 5)."],
+    ["Santuario de reto más difícil según el minuto: élites con más vida, oleadas más grandes que siempre caben y, desde el minuto 15, un campeón en la última.",
+     "Challenge shrine gets harder with the minute: elites with more HP, bigger waves that always fit and, from minute 15, a champion in the last one."],
+    ["Kecleon vende 2 objetos, 2 vitaminas, suerte y maldición. Ya no vende huevos (sólo Chansey) y «Curarte» sólo sale si tienes menos de la mitad de la vida.",
+     "Kecleon sells 2 items, 2 vitamins, luck and curse. No more eggs (only Chansey) and «Heal» only shows up when you're below half HP."],
+    ["Smeargle también te deja olvidar un ataque fusionado: sale de su fusión (el vínculo no se devuelve) y, si rompes el grupo de 4, el segundo hueco de objeto se queda.",
+     "Smeargle also lets you forget a fused attack: it leaves its fusion (the bond isn't returned) and, if you break the group of 4, the second item slot stays."],
+    ["Vitaminas más grandes: cada toma da 4 puntos más (6/7/8/10 %, Más PS 7/9/11/14 %), con los mismos topes. Más PP sale aunque no te sirva y va a uno de tus ataques al azar (si no lanza varios, no hace nada).",
+     "Bigger vitamins: each dose gives 4 more points (6/7/8/10 %, HP Up 7/9/11/14 %), with the same caps. PP Up shows up even if it doesn't help you and goes to one of your attacks at random (if it doesn't fire several, it does nothing)."]] },
+  { d: '2026-12-03', title: ["Mando en Pokédex y Mejoras", "Controller in Pokédex and Upgrades"], new: [
+    ["Pokédex, Mejoras y Compendio con dos zonas (la lista y la ficha): con la cruceta, al llegar al borde de una pasas a la otra. La zona en la que estás se marca y la barra de abajo lo recuerda («Cambiar de zona»).",
+     "Pokédex, Upgrades and Compendium have two areas (the list and the entry): with the D-pad, at the edge of one you move to the other. The area you're in is highlighted and the bar at the bottom reminds you («Switch area»)."],
+    ["Pokédex con mando: LB/RB cambian de región siempre (también con la ficha abierta) y LT/RT, de pestaña de la ficha. B te lleva de la ficha a la lista y, desde la lista, sale.",
+     "Pokédex with a controller: LB/RB always change region (also with the entry open) and LT/RT change the entry's tab. B takes you from the entry to the list and, from the list, exits."],
+    ["El botón de volver de cada menú lleva la B del mando encima, para saber siempre cómo salir.",
+     "Each menu's back button shows the controller's B on it, so you always know how to get out."]],
+  fix: [
+    ["Mejoras con mando: ya se llega al botón de elegir Pokémon (abre la lista con los más mejorados primero).",
+     "Upgrades with a controller: you can now reach the button to choose a Pokémon (it opens the list with the most upgraded first)."],
+    ["Mejoras en 1080p: «Tus Pokémon» ya no se corta por abajo.",
+     "Upgrades at 1080p: «Your Pokémon» is no longer cut off at the bottom."]] },
+  { d: '2026-12-03', title: ["Viaje de la grieta nuevo", "New rift journey"], new: [
+    ["Viaje de la grieta nuevo: el túnel es un pasillo del color del tipo del legendario y, al fondo, su silueta (o las de todos, si son varios) se acerca hasta que llegas. Más distorsión: el pasillo ondula y se mece, los anillos se desdoblan en rojo y cian, salen ondas del fondo, la señal se corta a ratos y la grieta tira del aire al absorberte. Con «Menos sacudidas y destellos», sin lo que se mueve.",
+     "New rift journey: the tunnel is a corridor in the colour of the legendary's type and, at the end, its silhouette (or all of them, if there are several) gets closer until you arrive. More distortion: the corridor ripples and sways, the rings split into red and cyan, waves come out of the end, the signal glitches now and then and the rift pulls the air in when it absorbs you. With «Less shaking and flashing», without the moving parts."]],
+  fix: [
+    ["Alta y Ultra: menos tirones al entrar en la grieta. Lo 3D de la arena se prepara a trozos más pequeños (antes, pasos de 15-45 ms mientras la grieta te absorbía) y el lienzo 3D ya no cambia de tamaño al llegar.",
+     "High and Ultra: less stutter when entering a rift. The arena's 3D is prepared in smaller pieces (before, 15-45 ms steps while the rift was absorbing you) and the 3D canvas no longer resizes when you arrive."]] },
+  { d: '2026-12-03', title: ["Estadísticas como en los juegos","Stats like in the games"], new: [
     ["Estadísticas como en los juegos: en vez de «Ataque ×2,89», tu Pokémon tiene números clásicos («At. Esp. 242»). Parten de su número oficial (Charizard, At. Esp. 109) y suben en la misma proporción que de verdad, con tus Mejoras ya dentro desde el minuto 0. Sólo cambia cómo se ven: el daño, la vida y la velocidad son los mismos.",
      "Stats like in the games: instead of «Attack ×2.89», your Pokémon has classic numbers («Sp. Atk 242»). They start from its official stat (Charizard, Sp. Atk 109) and grow in the same proportion as the real ones, with your Upgrades already included from minute 0. Only how they look changes: damage, HP and speed are the same."],
     ["Pausa: PS, Ataque, At. Esp., Defensa, Def. Esp. y Velocidad con su barra y lo que tenías al empezar → lo que han subido. Los PS van con tu barra de vida real (312 / 356) al lado.",

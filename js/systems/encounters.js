@@ -8,7 +8,7 @@
  *   (28-11-2026, el dueño: «no me han salido nunca, parece que no existen») Antes salían a 760-1300 px en cualquier
  *   dirección: una persona, que sólo ve su pantalla, casi nunca daba con ellos (el bot sí: los ve a 620 px + su radio).
  *   Ahora salen DELANTE de por donde vas, justo fuera de la vista (spotFor), y si en MOVE_T s nadie los ha tenido en la
- *   pantalla (found) se recolocan otra vez delante (relocate; en grupo, 'enc' 'm').
+ *   pantalla (found) se recolocan otra vez delante (relocate; en grupo, 'enc' 'm'). (1.5, bloque C: ya no; ver abajo.)
  *
  *   shop       Kecleon, tendero ambulante. Gasta LAS MONEDAS QUE TE LLEVARÍAS A LA CUENTA (purse: tiempo, derrotados,
  *              jefes y recogidas, con tu Fortuna, menos lo gastado: endRun lo descuenta). Vende un objeto con rareza,
@@ -16,14 +16,14 @@
  *              No vende cambiar cartas. Una visita por Kecleon: al irte, se va.
  *   temple     Templo de vitaminas: quedarte en su círculo lo carga (salir lo vuelve a 0) mientras salen oleadas de enemigos
  *              que te presionan; lleno, eliges 1 de 3 vitaminas con rareza (G.Vitamins) y te da suerte. Una vez por jugador.
- *   smeargle   Smeargle: olvidas un ataque SUELTO (no fusionado). El olvidado puede volver a salir en las cartas.
+ *   smeargle   Smeargle: olvidas un ataque SUELTO (no fusionado; 1.5: también fusionados). El olvidado puede volver a salir en las cartas.
  *   challenge  Santuario de reto: lo activas y salen enemigos de élite CHALLENGE_T s. Si aguantas en su círculo, objeto
- *              épico (70 %) o legendario (30 %) y suerte. Si te alejas más de AWAY_T s seguidos o caes, nada.
+ *              épico (70 %) o legendario (30 %) y suerte (1.5: 1, 2 o 3 para elegir). Si te alejas más de AWAY_T s seguidos o caes, nada.
  *   machine    Porygon: sube un escalón la rareza de uno de tus objetos (conserva su evolución). Una vez por máquina.
  *   egg        Chansey (bloque G, systems/companion.js): una vez por partida, en el 2.º tramo después de la grieta; te da un
  *              huevo (eliges si te lo quedas). Kecleon también los vende. Una visita: al irte, se va.
  *   curse      Santuario maldito (bloque F, systems/curse.js): lo tocas (dentro de su círculo) y eliges si aceptas un nivel más de maldición (enemigos
- *              más duros el resto de la partida, a cambio de experiencia, monedas y suerte). Uno por tramo desde el minuto 5.
+ *              más duros el resto de la partida, a cambio de experiencia, monedas y suerte). Uno por tramo desde el minuto 5 (1.5: 7 al azar).
  *              Si dices que no, se apaga para ti. En grupo, la maldición es del grupo (la sube el anfitrión).
  *
  * Precios (dueño, 25-11-2026, «medios»): curar 80, vitamina 200, objeto 300, suerte 250, +5 % por minuto de partida,
@@ -45,6 +45,23 @@
  *  drawMarks; se va al usarlo). Sin flechas: hay que encontrarlos. Para verlos de lejos, todos los encuentros sin usar (también
  *  templos y santuarios) levantan una columna de luz sutil de su color (column): asoma desde fuera de la pantalla por abajo.
  *
+ * (1.5, bloque C, 03-12-2026; el dueño: «quiero que todos los encuentros, templos, santuarios, retos pokemons de evento como
+ *  porygon kekleon y mas sean aleatorios en el mapa para que yo tenga que buscarlos pero que sea facil de encontrar»; eligió
+ *  «zona fija del inicio») Ya no salen delante ni se recolocan: cada uno, en CUALQUIER MINUTO (makePlan: momentos al azar
+ *  repartidos por la partida) y en un sitio al azar de un círculo de MAP_R alrededor de donde empezó la partida (home), fuera de
+ *  la vista de todos. Se quedan ahí: hay que dar vueltas. Las columnas de luz y la marca del bloque D los hacen fáciles de ver.
+ *  Por partida: templos 3, Kecleon 3, santuarios malditos 7 (el dueño: «más, pero sin pasarse»), Chansey 1, Smeargle y Porygon
+ *  a veces (RARE). El reto no va en el plan: sale al azar en cualquier minuto (más con suerte), como mucho 3 (CH).
+ *  Además (Propuesta 1.5 §2-§6):
+ *   - Reto más difícil según el minuto (élites con más vida, oleadas mayores con sitio guardado, campeón desde el 15) y premio
+ *     según cuál sea: el 1.º, 1 objeto (épico 75 % / legendario 25 %); el 2.º, elegir entre 2; el 3.º, entre 3 (que no lleves).
+ *   - Santuario maldito con la maldición al tope: la «Ofrenda» (trampa): 10 s encerrado en su zona con oleadas; si aguantas,
+ *     100 + 10 monedas por minuto (× el extra de monedas de la maldición). Uno por santuario.
+ *   - Kecleon: 2 objetos, 2 vitaminas, suerte y maldición, sin huevos; curarte sólo con menos de la mitad de vida; a veces
+ *     (4 % + 26 % × suerte) un vínculo de fusión por 900.
+ *   - Smeargle: también ataques fusionados (sale de su grupo; el vínculo no se devuelve; el 2.º hueco de objeto se queda).
+ *   - Vitaminas +4 puntos por toma (G.PowerBudget.V15.VIT, topes igual); Más PP sale aunque no sirva y va a un ataque al azar.
+ *
  * Cooperativo: el anfitrión los coloca y avisa ('enc', 'a': el invitado los pone en el mismo sitio). Lo demás es de cada
  *   uno (cada ordenador lo suyo, nada por la red): tu bolsa, tu templo, tu Smeargle, tu máquina. El reto es compartido: lo
  *   lleva el anfitrión (salen sus enemigos), y al acabar cada uno cobra si estaba en el círculo. Las oleadas del templo
@@ -55,7 +72,8 @@
  * Registro: G.Reg.v1.encounter (al verlo), .buy, .vitamin; la suerte, G.Fortune.add.
  */
 G.Vitamins = (() => {
-  const B = G.PowerBudget.VIT;
+  // (1.5, bloque C) Las tomas de la 1.5: +4 puntos (6/7/8/10 %, Más PS 7/9/11/14 %), mismos topes.
+  const B = G.PowerBudget.V15.VIT;
   /** Lo que suma cada toma según su rareza y el tope de cada vitamina (del presupuesto de poder). */
   const VIT = {};
   for (const id in B) VIT[id] = { stat: B[id].stat, step: B[id].step.slice(), cap: B[id].cap };
@@ -66,25 +84,25 @@ G.Vitamins = (() => {
   const left = (pl, id) => Math.max(0, r3(VIT[id].cap - taken(pl, id)));
   /** Lo que sumaría una toma de rareza r (ya con el tope). */
   const gain = (pl, id, r) => Math.min(left(pl, id), VIT[id].step[Math.max(0, Math.min(3, r | 0))]);
-  const full = pl => IDS.every(id => left(pl, id) <= 1e-9 || (id === 'ppup' && !ppTarget(pl)));
+  const full = pl => IDS.every(id => left(pl, id) <= 1e-9);
 
-  /** Más PP: el ataque al que va (el que más daño ha hecho de los que lanzan varios). */
-  function ppTarget(pl) {
-    if (!pl || !pl.moves) return null;
-    let best = null;
-    for (const m of pl.moves) {
-      if (!G.Moves.passiveKeys(m.kind, 'amt').includes('count') || typeof m.count !== 'number' || G.Moves.nonAttacking(m.kind)) continue;
-      if (!best || (m.dealt || 0) > (best.dealt || 0)) best = m;
-    }
-    return best;
-  }
+  /**
+   * Más PP (1.5, bloque C; el dueño: «que salga sin efecto y el ataque al que afecta aleatorio, mismas probabilidades para cada
+   * ataque»): uno de tus ataques al azar, cada uno con la misma probabilidad. Si no lanza varios, la toma no hace nada.
+   */
+  const ppTarget = (pl, rnd = Math.random) => {
+    const a = pl && pl.moves ? pl.moves.filter(m => !G.Moves.nonAttacking(m.kind)) : [];
+    return a.length ? a[Math.floor(rnd() * a.length) % a.length] : null;
+  };
+  /** ¿Le sirve Más PP a ese ataque (lanza varios)? */
+  const ppUseful = m => !!m && typeof m.count === 'number' && G.Moves.passiveKeys(m.kind, 'amt').includes('count');
 
   const fmt = (t, ...x) => G.I18n.f(t, ...x);
   const pc = v => Math.round(v * 100);
   /** Qué hace (con lo que sumaría de verdad). */
   function desc(pl, id, r, m) {
     const g = gain(pl, id, r);
-    if (id === 'ppup') return m ? fmt('+1 de cantidad a {x}', G.T(m.name)) : G.T('+1 de cantidad a un ataque');
+    if (id === 'ppup') return m ? fmt('+1 de cantidad a {x}', G.T(m.name)) : G.T('+1 de cantidad a uno de tus ataques al azar (si lanza varios)');
     if (g <= 0) return G.T('Ya la tienes al tope');
     switch (id) {
       case 'hpup': return fmt('+{x} % de vida máxima', pc(g));
@@ -111,10 +129,14 @@ G.Vitamins = (() => {
       const add = Math.round(pl.maxHp * ((1 + pl.vit.hpup) / (1 + before) - 1));
       if (add > 0) pl.addMaxHp(add);
     } else if (id === 'ppup') {
+      // (1.5) La toma cuenta aunque no haga nada (ocupa su sitio de vitamina).
       m = m || ppTarget(pl);
-      if (!m) { pl.vit[id] = before; return 0; }
-      m.pp = (m.pp | 0) + 1;
-      G.Moves.rebake(m, pl.pass);
+      const live = G.Game && pl === G.Game.player && G.Spawner;
+      if (ppUseful(m)) {
+        m.pp = (m.pp | 0) + 1;
+        G.Moves.rebake(m, pl.pass);
+        if (live) G.Spawner.say(fmt('Más PP: +1 de cantidad a {x}', G.T(m.name)), 2.6, true);
+      } else if (live) G.Spawner.say(m ? fmt('Más PP: {x} no lanza varios, no hace nada', G.T(m.name)) : G.T('Más PP: no hace nada'), 2.6, true);
     }
     if (G.Reg && G.Reg.v1 && G.Game && pl === G.Game.player) G.Reg.v1.vitamin(id, r, g);
     return g;
@@ -128,15 +150,15 @@ G.Vitamins = (() => {
     const atks = (pl.moves || []).filter(m => !G.Moves.nonAttacking(m.kind));
     const phys = atks.length ? atks.filter(m => m.cat === 'physical').length / atks.length : 0.5;
     const W = { hpup: 1.5, protein: 0.4 + 2 * phys, calcium: 0.4 + 2 * (1 - phys), iron: 1, zinc: 1, carbos: 0.8, ppup: 1.4 };
-    const pp = ppTarget(pl);
-    const pool = IDS.filter(id => left(pl, id) > 1e-9 && (id !== 'ppup' || pp));
+    // (1.5) Más PP sale aunque no sirva; a qué ataque va se sortea al tomarla (apply).
+    const pool = IDS.filter(id => left(pl, id) > 1e-9);
     const out = [];
     while (out.length < n && pool.length) {
       const tot = pool.reduce((a, id) => a + W[id], 0);
       let u = rnd() * tot, i = 0;
       for (; i < pool.length - 1; i++) { u -= W[pool[i]]; if (u <= 0) break; }
       const id = pool.splice(i, 1)[0];
-      out.push({ id, r: G.Rarity.roll(G.Fortune.of(pl), rnd), m: id === 'ppup' ? pp : null });
+      out.push({ id, r: G.Rarity.roll(G.Fortune.of(pl), rnd), m: null });
     }
     return out;
   }
@@ -148,26 +170,42 @@ G.Vitamins = (() => {
   const inK = (pl, cat) => { const v = pl && pl.vit; return v ? 1 - ((cat === 'physical' ? v.iron : cat === 'special' ? v.zinc : 0) || 0) : 1; };
   const spdK = pl => 1 + ((pl && pl.vit && pl.vit.carbos) || 0);
 
-  return { VIT, NAME, IDS, taken, left, gain, full, ppTarget, desc, progress, apply, offer, atkK, inK, spdK };
+  return { VIT, NAME, IDS, taken, left, gain, full, ppTarget, ppUseful, desc, progress, apply, offer, atkK, inK, spdK };
 })();
 
 G.Encounters = (() => {
-  const TRAMO = 300, MAX_ALIVE = 5, AFTER_RIFT = 190;
-  // (28-11-2026) Dónde aparecen: delante de por donde vas (±AHEAD rad), entre el borde de la vista (+ su zona) y GAP px más;
-  // si en MOVE_T s nadie lo ha encontrado (visto en la pantalla), se recolocan delante otra vez.
-  const AHEAD = 0.6, GAP = [40, 220], MOVE_T = 25, FOUND_R = 260;   // FOUND_R: un compañero (su pantalla no se sabe)
+  /*
+   * (1.5, bloque C) Dónde y cuándo. MAP_R: radio del círculo alrededor de donde empezó la partida (home) en el que salen, al
+   * azar (unas 5 pantallas de PC de lado a lado: con 2600 una persona que busca sólo encontraba el 61 % en 31 min; con 2000, el
+   * 83 %, tests/encuentros-salen.test.cjs). GAP: lo que tienen que quedar fuera de la vista de todos al salir. SEP: entre
+   * dos encuentros. MAX_ALIVE: sin usar a la vez (si sobran, se va el más viejo que no se ve).
+   * COUNT: cuántos de cada uno por partida y WIN: entre qué segundos (repartidos: uno al azar en cada trozo de la ventana).
+   * RARE: Smeargle y Porygon salen o no (como antes, ~0,45 por partida; el dueño no quiso asegurarlos).
+   * CH: el reto, cada every s se sortea si sale uno (p por minuto: p0 + pLuck × suerte), como mucho max por partida y uno
+   *     esperando a la vez.
+   */
+  const MAP_R = 2000, GAP = 60, SEP = 700, MAX_ALIVE = 10, FOUND_R = 260;   // FOUND_R: un compañero (su pantalla no se sabe)
+  const COUNT = { temple: 3, shop: 3, curse: 7, egg: 1 };
+  const WIN = { temple: [30, 1680], shop: [150, 1740], curse: [90, 1680], egg: [120, 1200], smeargle: [180, 1500], machine: [480, 1680] };
+  const RARE = { smeargle: 0.45, machine: 0.45 };
+  const CH = { max: 3, every: 30, p0: 0.06, pLuck: 0.10, from: 45, picks: [1, 2, 3], epic: 0.75 };
   const SEEN_R = 420;                    // a esta distancia cuenta como «encontrado» (registro)
   // (Templos 3D) Zona grande para los tres (antes, templo 88 y reto 170), templo más largo (antes 8 s) y sus oleadas.
   const ZONE_R = 220, TEMPLE_R = ZONE_R, TEMPLE_T = 12, CHALLENGE_R = ZONE_R, CHALLENGE_T = 30, AWAY_T = 6;
   const TEMPLE_WAVE = 3, RING_N = 12;     // cada cuánto sale una oleada mientras cargas; piedras del borde de la zona
   const LUCK = { temple: 0.05, shop: 0.10, challenge: 0.15 }, LUCK_PER_SHOP = 2;
-  const PRICE = { heal: 80, vitamin: 200, item: 300, luck: 250, egg: 250, curse: 250 };
+  const PRICE = { heal: 80, vitamin: 200, item: 300, luck: 250, curse: 250, bond: 900 };
   const RAR_K = [1, 1.3, 1.7, 2.2], MIN_K = 0.05, AGAIN_K = 1.25, MACHINE = [0, 400, 800, 1200];
-  /** Qué vende Kecleon. egg: el hueco del bloque G (off: no sale hasta entonces). curse: un nivel de maldición (bloque F). */
+  /*
+   * Qué vende Kecleon (1.5, bloque C; dueño, Propuesta 1.5 §2): 2 objetos, 2 vitaminas, suerte y maldición; sin huevos (sólo
+   * Chansey). Curarte, sólo si tienes menos de HEAL_BELOW de la vida. El vínculo de fusión, a veces: BOND_P + BOND_LUCK × suerte.
+   */
   const CATALOG = [
-    { kind: 'item' }, { kind: 'heal' }, { kind: 'vitamin' }, { kind: 'luck' },
-    { kind: 'egg' }, { kind: 'curse' }
+    { kind: 'item' }, { kind: 'item' }, { kind: 'heal' }, { kind: 'vitamin', n: 2 }, { kind: 'luck' }, { kind: 'curse' }, { kind: 'bond' }
   ];
+  const HEAL_BELOW = 0.5, BOND_P = 0.04, BOND_LUCK = 0.26;
+  // (1.5) Ofrenda (santuario maldito con la maldición al tope): TRAP_T s encerrado, oleadas cada TRAP_WAVE s, monedas al acabar.
+  const TRAP_T = 10, TRAP_WAVE = 2.5, TRAP_COINS = 100, TRAP_PER_MIN = 10;
   /** Los encuentros. dex: el Pokémon que lo lleva (sprite de siempre); art: dibujo hecho con pxl (assets/pxl). */
   const TYPES = {
     shop:      { dex: 352, name: 'Kecleon', act: 'Hablar' },
@@ -193,55 +231,71 @@ G.Encounters = (() => {
   const minute = () => now() / 60;
 
   let list = [], plan = [], nextId = 1, ch = null;   // ch: el reto en marcha { e, t, away, wave }
+  let home = null, chN = 0, chT = 0;                  // home: donde empezó la partida; chN: retos colocados; chT: su sorteo
+  let trap = null;                                    // (1.5) la Ofrenda en marcha (de tu jugador): { e, t, wt, coins }
+  let pend = null;                                    // (1.5) premio del reto esperando a que no haya otra pantalla: { e, items }
   const imgs = {};
 
   // ---------------- el plan de la partida ----------------
   /**
-   * Qué sale y cuándo: por cada tramo de 5 min, uno seguro y otro el 60 % de las veces. El 1.º del tramo: templo en los
-   * pares, Kecleon en los impares (así hay tienda 3 veces). El 2.º: Smeargle o reto desde el 2.º tramo, la máquina desde
-   * el 3.º (ya llevas objetos), o otro templo. Nunca dos iguales en un tramo.
-   * (Dueño, 26-11-2026: que no coincidan con la grieta. Las grietas se abren a k·5 min ±22,5 s y, con sus 45 s abierta
-   *  y hasta 2 min de arena, acaban como tarde a k·5 min + 187,5 s: el 1.º de cada tramo desde el 2.º sale después,
-   *  AFTER_RIFT. Además, con una grieta abierta o en la arena no se coloca ninguno: esperan a que acabe.)
+   * (1.5, bloque C) Qué sale y cuándo: de cada tipo, COUNT[tipo] momentos al azar en su ventana WIN, uno en cada trozo igual
+   * (así no se juntan todos al principio o al final); Smeargle y Porygon, uno con probabilidad RARE. El reto no va aquí (CH).
+   * Con una grieta abierta, en la arena o con el Juicio no se coloca ninguno: esperan a que acabe (update).
    */
   function makePlan(rnd = Math.random) {
     const out = [];
-    for (let k = 0; k < 6; k++) {
-      const first = k % 2 ? 'shop' : 'temple';
-      out.push({ t: k * TRAMO + (k ? AFTER_RIFT : 35) + rnd() * 40, type: first });
-      // (Bloque F, dueño 27-11-2026) Un santuario maldito en cada tramo desde el 2.º; el sorteo de siempre, el 35 % (antes 60 %).
-      if (k) out.push({ t: k * TRAMO + 120 + rnd() * 150, type: 'curse' });
-      // (Bloque G, dueño 27-11-2026) Chansey una vez por partida: el 2.º del 2.º tramo, después de la grieta y de Kecleon.
-      if (k === 1) { out.push({ t: k * TRAMO + AFTER_RIFT + 60 + rnd() * 40, type: 'egg' }); continue; }
-      if (k === 0 || rnd() >= 0.35) continue;
-      const opts = [['smeargle', 1], ['challenge', 1], ['machine', k >= 2 ? 1 : 0], ['temple', 0.5]].filter(o => o[1] > 0 && o[0] !== first);
-      let u = rnd() * opts.reduce((a, o) => a + o[1], 0), pick = opts[0][0];
-      for (const o of opts) { u -= o[1]; if (u <= 0) { pick = o[0]; break; } }
-      out.push({ t: k * TRAMO + 90 + rnd() * 120, type: pick });
+    for (const type in COUNT) {
+      const [a, b] = WIN[type], n = COUNT[type], w = (b - a) / n;
+      for (let i = 0; i < n; i++) out.push({ t: Math.round(a + w * (i + rnd())), type });
     }
+    for (const type in RARE) if (rnd() < RARE[type]) out.push({ t: Math.round(WIN[type][0] + rnd() * (WIN[type][1] - WIN[type][0])), type });
     return out.sort((a, b) => a.t - b.t);
   }
 
   function reset() {
-    list = []; nextId = 1; ch = null;
+    list = []; nextId = 1; ch = null; home = null; chN = 0; chT = 0; trap = null; pend = null;
     plan = makePlan();
     for (const k in TYPES) if (TYPES[k].dex && !TYPES[k].off) G.Sprites.preload([TYPES[k].dex]);
   }
 
   // ---------------- colocarlos ----------------
-  /**
-   * Un sitio libre delante de pl (por donde anda: moveAngle), justo fuera de la vista (también su zona) y lejos de los
-   * demás encuentros. Si delante no hay sitio (paredes, agua), en cualquier dirección. self: el que se recoloca.
+  /*
+   * (1.5, bloque C) La zona donde salen los encuentros. Si el mundo tiene límites (mapa finito: G.World.bounds() devuelve
+   * { x0, y0, x1, y1 } en unidades de mundo), por todo el mapa, dejando un margen (EDGE + su zona) para que no caigan en el borde.
+   * Si no los tiene (mundo infinito, o bounds() devuelve null), el círculo de MAP_R alrededor de donde empezó la partida (home).
+   * Es lo único que hay que tocar para cambiar dónde salen: randomPoint.
    */
-  function spotFor(pl, rnd = Math.random, zone = 0, self = null) {
-    const view = G.Camera.outerRadius ? G.Camera.outerRadius() : 600, ang = pl.moveAngle || 0;
-    for (let i = 0; i < 60; i++) {
-      const a = i < 40 ? ang + (rnd() * 2 - 1) * AHEAD * (1 + i / 20) : rnd() * 6.2832;
-      const d = view + zone + GAP[0] + rnd() * (GAP[1] - GAP[0]);
-      const x = Math.round(pl.x + Math.cos(a) * d), y = Math.round(pl.y + Math.sin(a) * d);
+  const EDGE = 200;
+  function area(who) {
+    const b = G.World.bounds ? G.World.bounds() : null;
+    if (b && b.x1 > b.x0 && b.y1 > b.y0) return b;
+    const c = home || (who && who[0]) || { x: 0, y: 0 };
+    return { cx: c.x, cy: c.y, r: MAP_R };
+  }
+  /** Un punto al azar repartido por igual en toda la zona (sin mirar paredes ni jugadores: eso lo hace spotFor). [x, y] */
+  function randomPoint(rnd = Math.random, zone = 0, who = null) {
+    const A = area(who);
+    if (A.r) {
+      const a = rnd() * 6.2832, d = A.r * Math.sqrt(rnd());
+      return [Math.round(A.cx + Math.cos(a) * d), Math.round(A.cy + Math.sin(a) * d)];
+    }
+    const m = Math.min(EDGE + zone, (A.x1 - A.x0) / 2 - 1, (A.y1 - A.y0) / 2 - 1);
+    return [Math.round(A.x0 + m + rnd() * (A.x1 - A.x0 - 2 * m)), Math.round(A.y0 + m + rnd() * (A.y1 - A.y0 - 2 * m))];
+  }
+
+  /**
+   * (1.5, bloque C) Un sitio libre al azar de la zona (randomPoint, repartido por igual en su superficie),
+   * fuera de la vista de todos (también su zona), lejos de los demás encuentros y de la grieta. who: los jugadores.
+   */
+  function spotFor(who, rnd = Math.random, zone = 0) {
+    const view = G.Camera.outerRadius ? G.Camera.outerRadius() : 600;
+    const away = view + zone + GAP;
+    for (let i = 0; i < 120; i++) {
+      const [x, y] = randomPoint(rnd, zone, who);
+      if (who.some(p => G.U.dist2(p.x, p.y, x, y) < away * away)) continue;
       if (!G.World.isFree(x, y, 40) || !G.World.isFree(x + 30, y, 20) || !G.World.isFree(x - 30, y, 20)) continue;
       if (G.World.isLiquid && G.World.isLiquid(x, y)) continue;
-      if (list.some(e => e !== self && G.U.dist2(e.x, e.y, x, y) < Math.max(500, (e.zone || 0) + zone + 100) ** 2)) continue;
+      if (list.some(e => G.U.dist2(e.x, e.y, x, y) < Math.max(SEP, (e.zone || 0) + zone + 200) ** 2)) continue;
       if (G.Rift.rift && G.U.dist2(G.Rift.rift.x, G.Rift.rift.y, x, y) < (400 + zone * 0.5) ** 2) continue;
       // (Templos 3D) Con zona: casi toda por donde se puede andar (6 de 8 puntos a 0,6 del radio, sin pared ni agua).
       if (zone && !zoneOk(x, y, zone)) continue;
@@ -312,30 +366,27 @@ G.Encounters = (() => {
     return e;
   }
 
-  function place(type, pl) {
-    const at = spotFor(pl, Math.random, TYPES[type].zone || 0);
+  /** Lo pone en un sitio al azar (spotFor) y, en grupo, lo dice. nth: el reto (1.º, 2.º, 3.º: su premio). */
+  function place(type, who, nth = 0) {
+    const at = spotFor(who, Math.random, TYPES[type].zone || 0);
     if (!at) return null;
-    const e = make({ type, x: at[0], y: at[1] });
-    if (G.Coop.isHost) G.Coop.broadcast(['enc', 'a', e.id, type, e.x, e.y]);
+    const e = make({ type, x: at[0], y: at[1], nth });
+    if (G.Coop.isHost) G.Coop.broadcast(['enc', 'a', e.id, type, e.x, e.y, nth]);
     return e;
   }
+  function moveTo(e, x, y) { e.x = x; e.y = y; if (e.zone) e.ring = ringOf(e); if (e.decor) e.decor = decorOf(e); }
 
   /**
-   * (28-11-2026) El que nadie ha encontrado en MOVE_T s (found) y no está cerca de nadie: otra vez delante de alguien.
-   * Lo hace quien manda (el anfitrión en grupo) y lo dice ('enc' 'm').
+   * (1.5, bloque C; dueño: «si tienes suerte puedes encontrarte uno en cualquier momento de la partida pero máximo 3») El reto:
+   * cada CH.every s, si no hay otro esperando, se sortea con la suerte de quien manda.
    */
-  function relocate(e, who) {
-    const t = now();
-    if (e.found || e.used || e.done || t - e.t0 < MOVE_T) return;
-    const view = G.Camera.outerRadius ? G.Camera.outerRadius() : 600, R = view + (e.zone || 0) + 60;
-    if (who.some(p => G.U.dist2(p.x, p.y, e.x, e.y) < R * R)) return;
-    e.t0 = t;                                                  // (sin sitio: se vuelve a probar dentro de MOVE_T s)
-    const at = spotFor(G.U.pick(who), Math.random, e.zone || 0, e);
-    if (!at) return;
-    moveTo(e, at[0], at[1]);
-    if (G.Coop.isHost) G.Coop.broadcast(['enc', 'm', e.id, e.x, e.y]);
+  function rollChallenge(dt, who, rnd = Math.random) {
+    if ((chT += dt) < CH.every) return;
+    chT = 0;
+    if (chN >= CH.max || now() < CH.from || list.some(e => e.type === 'challenge' && !e.used && !e.done)) return;
+    const luck = G.Fortune.of(G.Game.player || who[0]);
+    if (rnd() < (CH.p0 + CH.pLuck * luck) * CH.every / 60 && place('challenge', who, chN + 1)) chN++;
   }
-  function moveTo(e, x, y) { e.x = x; e.y = y; if (e.zone) e.ring = ringOf(e); if (e.decor) e.decor = decorOf(e); }
 
   function onScreen(e) {
     const p = G.Camera.toScreen(e.x, e.y), w = innerWidth, h = innerHeight;
@@ -346,24 +397,26 @@ G.Encounters = (() => {
   function update(dt, pl) {
     if (!pl) return;
     const t = now();
+    if (!home) home = { x: pl.x, y: pl.y };              // (1.5) donde empieza la partida: el centro de la zona de encuentros
     if (authority() && !G.Rift.inArena && !G.Rift.rift && !(G.Judgment && G.Judgment.active)) {
       let who = G.Game.everyone().filter(p => !p.dead);
       if (!who.length) who = [pl];
       while (plan.length && plan[0].t <= t) {
-        if (!place(plan[0].type, G.U.pick(who))) break;   // sin sitio: se vuelve a mirar en un momento
+        if (!place(plan[0].type, who)) break;            // sin sitio: se vuelve a mirar en un momento
         plan.shift();
       }
+      rollChallenge(dt, who);
       // (28-11-2026) Encontrado: lo has tenido en la pantalla (de su zona, la mitad) o un compañero lo ha tenido cerca.
-      // Si nadie lo encuentra, se recoloca (relocate).
       for (const e of list) {
         const z = (e.zone || 0) * 0.5, R = FOUND_R + z;
         if (!e.found && ((G.Camera.sees && G.Camera.sees(e.x, e.y, z)) || who.some(p => p !== pl && G.U.dist2(p.x, p.y, e.x, e.y) < R * R))) e.found = true;
-        relocate(e, who);
       }
     }
+    if (trap) trapTick(dt, pl);
+    if (pend && free()) { const p = pend; pend = null; open(p.e, { kind: 'reward', items: p.items }); }
     for (const e of list) {
       if (e.anim) { e.anim.update(dt); e.anim.loop('Idle'); }
-      if (e.type === 'curse' && !e.used && G.Curse.level >= G.Curse.MAX) e.used = true;   // (al tope, los santuarios se apagan)
+      // (1.5, bloque C) Al tope de maldición ya no se apagan: su pantalla trae la Ofrenda (trampa).
       if (e.done || e.used) { e.fade = Math.min(1, e.fade + dt); continue; }
       const d2 = G.U.dist2(pl.x, pl.y, e.x, e.y);
       if (!e.seen && d2 < SEEN_R * SEEN_R) { e.seen = true; G.Reg.v1.encounter(e.type); }
@@ -373,6 +426,44 @@ G.Encounters = (() => {
     // Los que ya se han ido (Kecleon, Smeargle, Porygon) desaparecen; templo y santuario se quedan apagados.
     list = list.filter(e => !(e.fade >= 1 && e.dex));
     if (ch) challengeTick(dt);
+  }
+  /** Ninguna otra pantalla de elección abierta (para abrir el premio del reto). */
+  const free = () => !['scr-bond', 'scr-pause', 'scr-item', 'scr-levelup', 'scr-encounter'].some(id => G.UI.isOpen(id)) &&
+    !(G.EvoUI && G.EvoUI.isOpen()) && !(G.Game.player && G.Game.player.dead);
+
+  // ---------------- Ofrenda (santuario maldito al tope; 1.5, bloque C) ----------------
+  /** Monedas de la Ofrenda ahora (sin el extra de la maldición: lo pone la bolsa, pl.coinMul). */
+  const trapCoins = () => Math.round(TRAP_COINS + TRAP_PER_MIN * minute());
+  /** Aceptas la Ofrenda de ese santuario: TRAP_T s encerrado en su zona (sólo tu jugador; las oleadas las crea quien manda). */
+  function startTrap(e) {
+    if (trap || e.used) return false;
+    e.used = true;
+    trap = { e, t: 0, wt: 0, coins: trapCoins() };            // (lo que dice su carta)
+    G.Spawner.say(G.I18n.f('¡Ofrenda! Aguanta {x} s encerrado', TRAP_T), 3, true, { col: G.Curse.COL });
+    G.Audio.sfx('boss');
+    if (G.Reg && G.Reg.ev) G.Reg.ev('ofrenda', 0);
+    return true;
+  }
+  function trapTick(dt, pl) {
+    const e = trap.e;
+    if (pl.dead) {
+      trap = null;
+      G.Spawner.say(G.T('Ofrenda fallida'), 2.6, true);
+      return;
+    }
+    trap.t += dt;
+    // La pared: no te deja salir de la zona (el borde de las piedras).
+    const R = e.zone - 18, dx = pl.x - e.x, dy = pl.y - e.y, d = Math.hypot(dx, dy);
+    if (d > R) { pl.x = e.x + dx / d * R; pl.y = e.y + dy / d * R; }
+    if ((trap.wt -= dt) <= 0 && trap.t < TRAP_T) { trap.wt = TRAP_WAVE; zoneWave(e, true); }
+    if (trap.t < TRAP_T) return;
+    const c = trap.coins;
+    trap = null;
+    pl.bonusCoins = (pl.bonusCoins || 0) + c;
+    G.Audio.sfx('coin');
+    G.FX.ring(e.x, e.y - 20, 10, e.zone, G.Curse.COL, 0.6, 5);
+    G.Spawner.say(G.I18n.f('¡Ofrenda superada! +{x} monedas', Math.round(c * (pl.coinMul || 1))), 3, true, { col: '#ffd23f' });
+    if (G.Reg && G.Reg.ev) G.Reg.ev('ofrenda', c);
   }
 
   // ---------------- templo ----------------
@@ -386,7 +477,7 @@ G.Encounters = (() => {
     }
     e.charge = Math.min(1, e.charge + dt / TEMPLE_T);
     // Mientras cargas, oleadas que te presionan (la primera nada más entrar).
-    if ((e.wt -= dt) <= 0 && e.charge < 1) { e.wt = TEMPLE_WAVE; templeWave(e); }
+    if ((e.wt -= dt) <= 0 && e.charge < 1) { e.wt = TEMPLE_WAVE; zoneWave(e); }
     if (Math.random() < dt * 10) G.FX.px(e.x + G.U.rand(-30, 30), e.y - G.U.rand(10, 60), '#ffe9a8', { vy: -40, life: 0.6 });
     if (e.charge < 1) return;
     e.used = true; e.charge = 1;
@@ -398,13 +489,17 @@ G.Encounters = (() => {
     open(e, { kind: 'temple', vit: opts });
   }
 
-  /** Una oleada del templo: enemigos normales del elenco de ahora, desde fuera de la zona. La crea el anfitrión. */
-  function templeWave(e) {
+  /**
+   * Una oleada del templo: enemigos normales del elenco de ahora, desde fuera de la zona. La crea el anfitrión.
+   * (1.5, bloque C) La de la Ofrenda (santuario maldito, e.type 'curse'): más fuerte, de élite y desde el borde de dentro.
+   */
+  function zoneWave(e) {
     if (!authority()) { G.Coop.toHost(['enc', 'tw', e.id]); return; }
-    const t = now();
-    if (e.lastWave && t - e.lastWave < TEMPLE_WAVE * 0.6) return;   // (dos cargándolo a la vez: una oleada, no dos)
+    const t = now(), curse = e.type === 'curse';
+    if (e.lastWave && t - e.lastWave < (curse ? TRAP_WAVE : TEMPLE_WAVE) * 0.6) return;   // (dos a la vez: una oleada, no dos)
     e.lastWave = t;
-    G.Spawner.challenge(e.x, e.y, 3 + Math.floor(minute() / 5), undefined, { plain: true, d: [ZONE_R + 30, ZONE_R + 110] });
+    if (curse) G.Spawner.challenge(e.x, e.y, 4 + Math.floor(minute() / 4), undefined, { d: [ZONE_R * 0.55, ZONE_R - 30], reserve: true });
+    else G.Spawner.challenge(e.x, e.y, 3 + Math.floor(minute() / 5), undefined, { plain: true, d: [ZONE_R + 30, ZONE_R + 110] });
   }
 
   // ---------------- abrir uno (botón 'open', desde interact.js) ----------------
@@ -420,7 +515,7 @@ G.Encounters = (() => {
       case 'smeargle': open(e, { kind: 'forget', moves: forgettable(pl) }); break;
       case 'machine': open(e, { kind: 'machine' }); break;
       case 'egg': open(e, { kind: 'egg', egg: e.egg || (e.egg = G.Companion.rollEgg(pl)) }); break;
-      case 'curse': open(e, { kind: 'curse' }); break;
+      case 'curse': open(e, { kind: G.Curse.level >= G.Curse.MAX ? 'trap' : 'curse', coins: trapCoins() }); break;
       case 'challenge':
         if (authority()) startChallenge(e);
         else G.Coop.toHost(['enc', 'c', e.id]);
@@ -446,22 +541,25 @@ G.Encounters = (() => {
   }
   const machinePrice = r => r5(MACHINE[Math.min(3, (r | 0) + 1)] * (1 + MIN_K * minute()));
 
-  /** Lo de esta visita: un objeto y una vitamina con su rareza (con tu suerte), curarte y suerte. */
-  function shopOffers(pl, e) {
+  /** (1.5) Probabilidad del vínculo de fusión en una visita a Kecleon, con tu suerte. */
+  const bondChance = pl => BOND_P + BOND_LUCK * G.Fortune.of(pl);
+  /**
+   * Lo de esta visita (se sortea al abrirla; una visita por Kecleon): 2 objetos distintos que no llevas y 2 vitaminas, con su
+   * rareza (con tu suerte), curarte si vas por debajo de la mitad de vida, suerte, maldición y, a veces, el vínculo de fusión.
+   */
+  function shopOffers(pl, e, rnd = Math.random) {
     if (e.offers) return e.offers;
-    const out = [];
+    const out = [], all = G.Items.LIST.map(i => i.id);
     for (const c of CATALOG) {
-      if (c.off) continue;
       if (c.kind === 'item') {
-        const ids = G.Items.LIST.map(i => i.id).filter(id => !pl.items.some(i => i.id === id));
-        out.push({ kind: 'item', id: G.U.pick(ids.length ? ids : G.Items.LIST.map(i => i.id)), r: G.Rarity.roll(G.Fortune.of(pl)) });
+        const ids = all.filter(id => !pl.items.some(i => i.id === id) && !out.some(o => o.kind === 'item' && o.id === id));
+        out.push({ kind: 'item', id: G.U.pick(ids.length ? ids : all), r: G.Rarity.roll(G.Fortune.of(pl), rnd) });
       } else if (c.kind === 'vitamin') {
-        const v = G.Vitamins.offer(pl, 1)[0];
-        if (v) out.push({ kind: 'vitamin', id: v.id, r: v.r, m: v.m });
-      } else if (c.kind === 'heal') out.push({ kind: 'heal', id: 'heal', r: 0 });
+        for (const v of G.Vitamins.offer(pl, c.n || 1, rnd)) out.push({ kind: 'vitamin', id: v.id, r: v.r, m: v.m });
+      } else if (c.kind === 'heal') { if (pl.hp < pl.maxHp * HEAL_BELOW) out.push({ kind: 'heal', id: 'heal', r: 0 }); }
       else if (c.kind === 'luck') out.push({ kind: 'luck', id: 'luck', r: 0, left: LUCK_PER_SHOP });
-      else if (c.kind === 'egg') { const g = G.Companion.rollEgg(pl); out.push({ kind: 'egg', id: g.dex, r: g.r }); }
       else if (c.kind === 'curse') out.push({ kind: 'curse', id: 'curse', r: 0 });
+      else if (c.kind === 'bond') { if (rnd() < bondChance(pl)) out.push({ kind: 'bond', id: 'bond', r: 0, p: bondChance(pl) }); }
     }
     return (e.offers = out);
   }
@@ -474,6 +572,8 @@ G.Encounters = (() => {
     if (o.kind === 'luck' && G.Fortune.of(pl) >= G.Fortune.MAX) return false;
     if (o.kind === 'vitamin' && !(G.Vitamins.gain(pl, o.id, o.r) > 0)) return false;
     if (o.kind === 'curse' && G.Curse.level >= G.Curse.MAX) return false;
+    // (1.5) El vínculo, mientras te pueda servir (cuenta dentro del tope de Sobrefusión).
+    if (o.kind === 'bond' && (pl.over || 0) + (pl.bonds || 0) >= G.Player.OVER_MAX) return false;
     return true;
   }
   function buy(pl, o, give) {
@@ -490,22 +590,30 @@ G.Encounters = (() => {
       case 'luck': G.Fortune.add(pl, LUCK.shop); if (--o.left <= 0) o.sold = true; break;
       case 'egg': o.sold = true; G.Companion.give(pl, { dex: +o.id, r: o.r }); break;
       case 'curse': o.sold = true; G.Curse.accept(null); break;
+      // (1.5) Igual que ganarlo en la grieta: al despedirte de Kecleon sale la pantalla del vínculo (game.js offerBond).
+      case 'bond': o.sold = true; pl.bonds = (pl.bonds || 0) + 1; break;
     }
     G.Audio.sfx('coin');
     return true;
   }
 
   // ---------------- Smeargle ----------------
-  /** Los ataques sueltos que puedes olvidar (si te queda alguno más). */
+  /**
+   * Los ataques que puedes olvidar (si te queda alguno más). (1.5, bloque C; dueño, Propuesta 1.5 §3) También los fusionados:
+   * sale de su grupo y el grupo sigue con los demás. El vínculo gastado no se devuelve. Si rompe el grupo de 4, el 2.º hueco
+   * de objeto se queda hasta el final (pl.slot2) y la Sobrefusión deja de contar hasta que vuelvas a tener los 4 juntos.
+   */
   function forgettable(pl) {
     if (!pl || pl.moves.length < 2) return [];
-    return pl.slots.filter(s => s.length === 1).map(s => s[0]);
+    return pl.slots.flat();
   }
   function forget(pl, m) {
-    const i = pl.slots.findIndex(s => s.length === 1 && s[0] === m);
+    const i = pl.slots.findIndex(s => s.includes(m));
     if (i < 0 || pl.moves.length < 2) return false;
-    const cur = pl.slots[pl.active];
-    pl.slots.splice(i, 1);
+    const cur = pl.slots[pl.active], s = pl.slots[i];
+    if (s.length >= G.Player.BOND_MAX) pl.slot2 = true;
+    s.splice(s.indexOf(m), 1);
+    if (!s.length) pl.slots.splice(i, 1);
     pl.moves.splice(pl.moves.indexOf(m), 1);
     const a = pl.slots.indexOf(cur);
     pl.active = a >= 0 ? a : 0;
@@ -548,7 +656,13 @@ G.Encounters = (() => {
     const in2 = CHALLENGE_R * CHALLENGE_R, all = G.Game.everyone();
     const someone = all.some(p => !p.dead && G.U.dist2(p.x, p.y, e.x, e.y) < in2);
     ch.away = someone ? 0 : ch.away + dt;
-    if (ch.wave * 6 <= ch.t && ch.wave < CHALLENGE_T / 6) { ch.wave++; G.Spawner.challenge(e.x, e.y, 4 + Math.floor(minute() / 4)); }
+    // (1.5, bloque C) Más difícil según el minuto: élites con vida ×(1,6 + 0,05 por minuto), 5 + 1 cada 3 minutos por oleada,
+    //  con su sitio guardado (no se quedan sin salir con el mapa lleno) y, desde el minuto 15, un campeón en la última.
+    if (ch.wave * 6 <= ch.t && ch.wave < CHALLENGE_T / 6) {
+      ch.wave++;
+      const m = minute();
+      G.Spawner.challenge(e.x, e.y, 5 + Math.floor(m / 3), undefined, { hpK: 1.6 + 0.05 * m, reserve: true, champ: m >= 15 && ch.wave >= CHALLENGE_T / 6 });
+    }
     if (ch.away > AWAY_T || all.every(p => p.dead)) return endChallenge(false);
     if (ch.t >= CHALLENGE_T) endChallenge(true);
   }
@@ -570,27 +684,39 @@ G.Encounters = (() => {
     G.FX.ring(e.x, e.y - 20, 10, CHALLENGE_R, '#ffd23f', 0.6, 5);
     G.Fortune.add(pl, LUCK.challenge);
     G.Spawner.say(G.I18n.f('¡Reto superado! +{x} % de suerte', Math.round(LUCK.challenge * 100)), 3, true, { col: '#ffd23f' });
-    // (1.5, bloque A) Un objeto que no llevas (antes, uno cualquiera: si ya lo llevabas, «Ya llevas…» y te quedabas sin nada).
-    //  Si los llevas todos, uno que lleves con menos rareza (sube); si no queda ninguno, cualquiera.
-    const r = Math.random() < 0.7 ? 2 : 3, ids = G.Items.LIST.map(i => i.id);
-    const free = ids.filter(id => !pl.items.some(i => i.id === id)), up = ids.filter(id => pl.items.some(i => i.id === id && i.r < r));
-    G.Game.giveItem(G.Items.key(G.U.pick(free.length ? free : up.length ? up : ids), r, true));
+    // (1.5, bloque C) El premio según qué reto sea: el 1.º, 1 objeto; el 2.º, eliges entre 2; el 3.º, entre 3. Se abre en cuanto
+    //  no haya otra pantalla (update).
+    pend = { e, items: rewardItems(pl, CH.picks[Math.max(0, Math.min(CH.picks.length, e.nth || 1) - 1)]) };
+  }
+  /**
+   * n objetos distintos para el premio del reto, cada uno épico (CH.epic) o legendario. (1.5, bloque A) Que no lleves; si los
+   * llevas todos, uno que lleves con menos rareza (sube); si no queda ninguno, cualquiera. [{ id, r }]
+   */
+  function rewardItems(pl, n, rnd = Math.random) {
+    const out = [], ids = G.Items.LIST.map(i => i.id);
+    for (let k = 0; k < n; k++) {
+      const r = rnd() < CH.epic ? 2 : 3, ok = id => !out.some(o => o.id === id);
+      const free = ids.filter(id => ok(id) && !pl.items.some(i => i.id === id)), up = ids.filter(id => ok(id) && pl.items.some(i => i.id === id && i.r < r));
+      const pool = free.length ? free : up.length ? up : ids.filter(ok);
+      if (!pool.length) break;
+      out.push({ id: pool[Math.floor(rnd() * pool.length) % pool.length], r });
+    }
+    return out;
   }
 
   // ---------------- red ----------------
   function onNet(ev, from) {
     const byId = id => list.find(e => e.id === id);
     switch (ev[1]) {
-      case 'a': if (!byId(ev[2])) { make({ id: ev[2], type: ev[3], x: ev[4], y: ev[5] }); nextId = Math.max(nextId, ev[2] + 1); } break;
-      case 'm': { const e = byId(ev[2]); if (e && !e.used && !e.done) moveTo(e, ev[3], ev[4]); break; }   // (recolocado: relocate)
+      case 'a': if (!byId(ev[2])) { make({ id: ev[2], type: ev[3], x: ev[4], y: ev[5], nth: ev[6] | 0 }); nextId = Math.max(nextId, ev[2] + 1); } break;
       case 'c': { const e = byId(ev[2]); if (e && G.Coop.isHost) startChallenge(e); break; }            // (de un invitado)
       case 'cs': { const e = byId(ev[2]); if (e && !ch) { e.used = true; ch = { e, t: 0, away: 0, wave: 0, inT: 0 }; G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' }); } break; }
       case 'ce': { const e = byId(ev[2]); if (e) { const share = ch && ch.e === e && ch.t > 0 ? ch.inT / ch.t : null; ch = null; e.done = true; reward(e, !!ev[3], share); } break; }
       // (Bloque F) La maldición: un invitado la acepta (k, al anfitrión) y el anfitrión dice el nivel nuevo a todos (ku).
       case 'k': if (G.Coop.isHost && G.Curse.level < G.Curse.MAX) { const e = byId(ev[2]); if (e) e.used = true; G.Curse.setLevel(G.Curse.level + 1); G.Coop.broadcast(['enc', 'ku', G.Curse.level, ev[2] | 0]); } break;
       case 'ku': { const e = byId(ev[3]); if (e) e.used = true; G.Curse.setLevel(ev[2]); break; }
-      // (Templos 3D) Un invitado carga su templo: la oleada la crea el anfitrión.
-      case 'tw': { const e = byId(ev[2]); if (e && e.type === 'temple' && G.Coop.isHost) templeWave(e); break; }
+      // (Templos 3D) Un invitado carga su templo (o, 1.5, aguanta su Ofrenda): la oleada la crea el anfitrión.
+      case 'tw': { const e = byId(ev[2]); if (e && (e.type === 'temple' || e.type === 'curse') && G.Coop.isHost) zoneWave(e); break; }
     }
   }
 
@@ -608,7 +734,7 @@ G.Encounters = (() => {
     if (!im) { im = imgs[name] = new Image(); im.src = 'assets/pxl/' + name + '.png'; }
     return im.complete && im.naturalWidth ? im : null;
   }
-  const live = e => !!ch && ch.e === e;                       // el reto en marcha
+  const live = e => (!!ch && ch.e === e) || (!!trap && trap.e === e);   // el reto o la Ofrenda (1.5) en marcha
   const dead = e => (e.used || e.done) && !live(e);           // ya usado: apagado
   const sees = (x, y, p) => !G.Camera.sees || G.Camera.sees(x, y, p);
 
@@ -621,8 +747,8 @@ G.Encounters = (() => {
     const t = performance.now() / 1000;
     for (const e of list) {
       if (!e.zone || dead(e) || !sees(e.x, e.y, e.zone + 40)) continue;
-      const R = e.zone, col = live(e) ? '#ff6b6b' : TYPES[e.type].col;
-      const k = live(e) ? 1 - ch.t / CHALLENGE_T : e.type === 'temple' ? e.charge : 0;
+      const on = live(e), R = e.zone, col = on && e.type === 'challenge' ? '#ff6b6b' : TYPES[e.type].col;
+      const k = on ? (e.type === 'curse' ? 1 - trap.t / TRAP_T : 1 - ch.t / CHALLENGE_T) : e.type === 'temple' ? e.charge : 0;
       ctx.save();
       ctx.fillStyle = col;
       ctx.globalAlpha = 0.09 + 0.03 * Math.sin(t * 2.4) + 0.12 * k;
@@ -778,7 +904,8 @@ G.Encounters = (() => {
         ctx.drawImage(im, Math.round((e.x - w / 2) / 2) * 2, Math.round((e.y - h + 6) / 2) * 2, w, h);
       }
       // Lo que queda: del reto, y del templo mientras lo cargas.
-      if (live(e)) label(ctx, Math.max(0, Math.ceil(CHALLENGE_T - ch.t)) + ' s', e.x, e.y - 146, '#ff8b8b');
+      if (live(e) && e.type === 'curse') label(ctx, Math.max(0, Math.ceil(TRAP_T - trap.t)) + ' s', e.x, e.y - 146, '#d9a8ff');
+      else if (live(e)) label(ctx, Math.max(0, Math.ceil(CHALLENGE_T - ch.t)) + ' s', e.x, e.y - 146, '#ff8b8b');
       else if (e.type === 'temple' && !dead(e) && e.charge > 0) label(ctx, Math.max(1, Math.ceil(TEMPLE_T * (1 - e.charge))) + ' s', e.x, e.y - 152, '#ffd23f');
     }
     ctx.restore();
@@ -831,13 +958,14 @@ G.Encounters = (() => {
   }
 
   return {
-    TYPES, MARK, COL_H, CATALOG, PRICE, RAR_K, MACHINE, LUCK, LUCK_PER_SHOP, ZONE_R, TEMPLE_R, TEMPLE_T, TEMPLE_WAVE, CHALLENGE_R, CHALLENGE_T, TRAMO, MAX_ALIVE, AFTER_RIFT, MOVE_T, SEEN_R,
+    TYPES, MARK, COL_H, CATALOG, PRICE, RAR_K, MACHINE, LUCK, LUCK_PER_SHOP, ZONE_R, TEMPLE_R, TEMPLE_T, TEMPLE_WAVE, CHALLENGE_R, CHALLENGE_T, MAX_ALIVE, SEEN_R,
+    MAP_R, COUNT, WIN, RARE, CH, HEAL_BELOW, BOND_P, BOND_LUCK, TRAP_T, TRAP_COINS, TRAP_PER_MIN,
     reset, update, makePlan, press, pressable, purse, price, machinePrice, shopOffers, canBuy, buy, forgettable, forget, upgradeItem,
-    near, drawables, drawGround, models, keys3d, onNet, marks, decorOf,
-    get list() { return list; }, get plan() { return plan; }, get challenge() { return ch; },
-    /** Para pruebas: pone uno ya, cerca de ti (d px). */
+    near, drawables, drawGround, models, keys3d, onNet, marks, decorOf, randomPoint, area, bondChance, rewardItems, startTrap, trapCoins, rollChallenge,
+    get list() { return list; }, get plan() { return plan; }, get challenge() { return ch; }, get trap() { return trap; },
+    get home() { return home; }, get challenges() { return chN; },
     /** Para pruebas: dónde saldría uno de este tipo ahora (spotFor, sin ponerlo). */
-    debugSpot(type) { return spotFor(G.Game.player, Math.random, TYPES[type].zone || 0); },
+    debugSpot(type) { return spotFor([G.Game.player], Math.random, TYPES[type].zone || 0); },
     /** Para pruebas: lo lleva a (x, y) como si se recolocara (con su zona y su decoración). */
     debugMove(e, x, y) { moveTo(e, x, y); return e; },
     debugPlace(type, d = 160) { const pl = G.Game.player; return make({ type, x: Math.round(pl.x + d), y: Math.round(pl.y) }); }

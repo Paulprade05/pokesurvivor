@@ -17,22 +17,30 @@
 G.PadUI = (() => {
   const SPEC = {
     // (1.0, bloque J) LB / RB apartado, LT / RT Pokémon, X ×1 / Máx., Y su build.
+    // (1.5, bloque I) Dos zonas: el Pokémon (elegirlo, cómo se compra, tus Pokémon) y la lista de mejoras; la cruceta
+    // cruza en el borde.
     'scr-upgrades': {
       // (1.5, bloque H) Lista seguida: se empieza en el apartado de la pestaña (.sec-on, menu.js upgSecOn).
-      first: '#upg-list .sec-on .upg-buy:not([disabled]); #upg-list .sec-on; #upg-list .upg-buy:not([disabled]); #upg-list',
+      // (Volviendo de «Elige Pokémon» con el cursor en la zona del Pokémon: a su botón.)
+      first: '#upg-list .sec-on .upg-buy:not([disabled]); #upg-list .sec-on; #upg-list .upg-buy:not([disabled]); #upg-list; #upg-pick',
       x: { sel: '.upg-mode [data-n]:not(.on)', label: '×1 / Máx.' },
       y: { sel: '#upg-build', label: 'Planear build' },
       tabs: 'Apartado',
       lt: { fn: () => G.MenuUI.upgStep(-1), when: () => $n('#upg-mon option') > 1, label: 'Pokémon' },
       rt: { fn: () => G.MenuUI.upgStep(1), when: () => $n('#upg-mon option') > 1, label: 'Pokémon' }
     },
-    // (1.0, bloque J) Lista: LB / RB región, X filtros, Y orden; A en un Pokémon entra en su ficha (LB / RB sus pestañas).
+    // (1.0, bloque J) Lista: X filtros, Y orden; A en un Pokémon entra en su ficha.
+    // (1.5, bloque I) Dos zonas a la vista (lista y ficha; la cruceta cruza en el borde) y cada botón hace siempre lo
+    // mismo: LB / RB la región (arriba), LT / RT las pestañas de la ficha, B atrás (en la ficha, a la lista).
     'scr-dex': {
       first: '#dex-detail #dex-pick; #dex-detail .dx-tab.on; #dex-detail .dx-pane; #dex-grid .cell.on; #dex-grid',
-      x: { sel: '#dex-more', label: 'Filtros', when: () => !G.MenuUI.dexIn },
-      y: { sel: '#dex-sort', label: 'Orden', when: () => !G.MenuUI.dexIn },
-      lb: { fn: () => G.MenuUI.dexRegion(-1), when: () => !G.MenuUI.dexIn, label: 'Región' },
-      rb: { fn: () => G.MenuUI.dexRegion(1), when: () => !G.MenuUI.dexIn, label: 'Región' }
+      x: { sel: '#dex-more', label: 'Filtros' },
+      y: { sel: '#dex-sort', label: 'Orden' },
+      lb: { fn: () => G.MenuUI.dexRegion(-1), label: 'Región' },
+      rb: { fn: () => G.MenuUI.dexRegion(1), label: 'Región' },
+      lt: { tab: '.dx-tabs', label: 'Pestaña de la ficha' },
+      rt: { tab: '.dx-tabs', label: 'Pestaña de la ficha' },
+      back: () => (G.MenuUI && G.MenuUI.dexIn ? 'A la lista' : 'Atrás')
     },
     // (28-11-2026, js/ui/filters.js) La hoja de filtros y «Elige Pokémon».
     'scr-filt': { first: '#flt-body', x: { sel: '#flt-clear', label: 'Limpiar' }, y: { sel: '#flt-ok', label: 'Ver' } },
@@ -96,6 +104,7 @@ G.PadUI = (() => {
   const g = a => G.Pad.glyph(a);
   const pair = (a, b) => { const x = g(a), y = g(b); return x && y ? x + '<i class="pb-or">/</i>' + y : x || y; };
   const stick = `<span class="pbtn pb-sh pb-dpad" translate="no">✥</span>`;
+  const zoneGlyph = `<span class="pbtn pb-sh pb-dpad" translate="no">◂▸</span>`;
 
   /**
    * Lo que hace cada botón ahora, en orden: [[botón(es) dibujado(s), qué hace, a la derecha?], ...].
@@ -111,7 +120,10 @@ G.PadUI = (() => {
     const out = [];
     if (c.focus === 'range') out.push([stick, '← → ajustar']);
     if (ok) out.push([g('ok'), ok]);
-    if (!(sp && sp.noBack)) out.push([g('back'), (sp && sp.back) || (c.top === 'scr-pause' ? 'Continuar' : 'Atrás')]);
+    const bk = sp && (typeof sp.back === 'function' ? sp.back() : sp.back);
+    if (!(sp && sp.noBack)) out.push([g('back'), bk || (c.top === 'scr-pause' ? 'Continuar' : 'Atrás')]);
+    // (1.5, bloque I) Lista y ficha a la vista: la cruceta cruza de una a otra en el borde.
+    if (c.zones) out.push([zoneGlyph, 'Cambiar de zona']);
     if (c.x) out.push([g('discard'), c.x]);
     if (c.y) out.push([g('reroll'), c.y]);
     if (c.lb || c.rb) out.push([pair('tabPrev', 'tabNext'), c.lb || c.rb, true]);
@@ -144,6 +156,15 @@ G.PadUI = (() => {
     const its = items(c), act = ([gl, l]) => (gl ? `<span class="fs-act">${gl}<span>${T(l)}</span></span>` : '');
     return its.filter(i => !i[2]).map(act).join('') + '<span class="fs-sp"></span>' + its.filter(i => i[2]).map(act).join('');
   }
+  /**
+   * (1.5, bloque I) Que siempre se vea cómo volver: el botón que pulsa B (el «Volver» de la cabecera, «Cerrar»…) lleva
+   * encima el botón del mando (sólo con mando: .pad-hint). Si ya lo dice él mismo, nada.
+   */
+  function backBadge() {
+    const b = G.Pad.backTarget && G.Pad.backTarget();
+    if (!b || b.querySelector('.pad-hint')) return;
+    b.insertAdjacentHTML('beforeend', `<span class="pad-hint pb-back" data-pad-act="back" aria-hidden="true">${g('back')}</span>`);
+  }
   let lastFs = '', lastFsEl = null;
   function tick() {
     const on = document.body.classList.contains('pad');
@@ -153,6 +174,7 @@ G.PadUI = (() => {
       const fh = fsHtml(c);
       if (fh !== lastFs || fb !== lastFsEl) { fb.innerHTML = fh; lastFs = fh; lastFsEl = fb; }
     }
+    if (c && c.mode === 'ui') backBadge();
     const h = on ? html() : '';
     if (h === last) return;
     last = h;

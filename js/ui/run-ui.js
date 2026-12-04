@@ -266,6 +266,59 @@ G.RunUI = (() => {
     $('cards').classList.toggle('discarding', on);
   }
 
+  /*
+   * (1.5, bloque F, 03-12-2026) «Antes → después» de la carta de subir un ataque: lo que sube ese nivel, ya agrandado por su
+   * rareza (G.Moves.preview), en números («Proyectiles 2 → 3,3», «Recarga 0,52 s → 0,39 s»). La cantidad lleva decimales (se
+   * lanza la parte entera) y unos cuadritos: uno por proyectil y el último a medias con lo que falta para el siguiente.
+   * Daño: el de cada golpe con tu ataque; recarga, duración y demás tiempos, en segundos; el resto, en % del nivel 1.
+   */
+  const UP_KEYS = {
+    count: { l: 'Cantidad', d: 1 }, pierce: { l: 'Perforación', d: 1 }, bounce: { l: 'Rebotes', d: 1 }, stacks: { l: 'Pilas', d: 1 },
+    dmg: { l: 'Daño' }, cd: { l: 'Recarga', s: 2 }, rate: { l: 'Cadencia', s: 2 }, dur: { l: 'Duración', s: 1 }, stun: { l: 'Aturdimiento', s: 1 },
+    pct: { l: 'Efecto', p: 1 }, radius: { l: 'Área' }, size: { l: 'Tamaño' }, width: { l: 'Ancho' }, height: { l: 'Alto' }, life: { l: 'Alcance' },
+    speed: { l: 'Velocidad' }, turn: { l: 'Giro' }, pull: { l: 'Atracción' }, knock: { l: 'Empuje' }, amount: { l: 'Potencia' },
+    charge: { l: 'Carga' }, heal: { l: 'Curación' }, ring: { l: 'Círculo' }, blast: { l: 'Explosión' }, grav: { l: 'Caída' }, curl: { l: 'Espiral' }
+  };
+  const nf = (v, d = 0) => (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toLocaleString(G.I18n.locale);
+  /** Cuadritos de una cantidad b (a: la de antes, para marcar los nuevos): enteros llenos y el último a medias. */
+  function qBoxes(a, b, MAXB = 10) {
+    const n = Math.floor(b + 1e-6), fr = b - n, old = Math.floor(a + 1e-6);
+    const part = fr > 0.005, from = Math.max(0, n - (MAXB - (part ? 1 : 0)));
+    let out = from > 0 ? '<i class="qb-more">…</i>' : '';
+    for (let i = from; i < n; i++) out += `<i class="qb${i >= old ? ' new' : ''}"></i>`;
+    if (part) out += `<i class="qb part" style="--f:${Math.round(fr * 100)}%"></i>`;
+    return `<span class="qboxes" aria-hidden="true">${out}</span>`;
+  }
+  /** Las líneas «antes → después» de la carta de subir el ataque m con rareza r (para G.Classic.box). */
+  function upRows(m, r) {
+    const pl = G.Game.player, pv = m && m.def && G.Moves.preview ? G.Moves.preview(m, r, pl && pl.pass) : null;
+    if (!pv) return [];
+    const { a, b } = pv, lv1 = G.Moves.instance(m.id, 1) || {}, rows = [];
+    const keys = Object.keys(pv.mods).filter(k => UP_KEYS[k] && typeof a[k] === 'number' && typeof b[k] === 'number' && Math.abs(b[k] - a[k]) > 1e-9);
+    keys.sort((x, y) => (y === 'count') - (x === 'count'));
+    for (const k of keys) {
+      const K = UP_KEYS[k];
+      let label = K.l, va, vb, extra = '';
+      if (k === 'count') {
+        label = G.Moves.passiveAffects(m.kind, 'amt') ? 'Proyectiles' : 'Cantidad';
+        va = nf(a.count, 1); vb = nf(b.count, 1); extra = qBoxes(a.count, b.count);
+      } else if (K.d) { va = nf(a[k], K.d); vb = nf(b[k], K.d); }
+      else if (k === 'dmg') {
+        const atk = pl ? pl.atkFor(m) : 1, x = a.dmg * atk, y = b.dmg * atk, d = y < 10 ? 1 : 0;
+        va = nf(x, d); vb = nf(y, d);
+      } else if (K.s) { va = nf(a[k], K.s) + ' s'; vb = nf(b[k], K.s) + ' s'; }
+      else if (K.p) { va = nf(a[k] * 100) + ' %'; vb = nf(b[k] * 100) + ' %'; }
+      else {
+        const base = lv1[k];
+        if (!(base > 0)) continue;
+        va = nf(a[k] / base * 100) + ' %'; vb = nf(b[k] / base * 100) + ' %';
+      }
+      if (va === vb) continue;
+      rows.push({ label, a: va, b: vb, up: 1, extra });
+    }
+    return rows;
+  }
+
   /** El movimiento de una carta de nivel (definición o el tuyo), o null. */
   function moveOf(c) {
     const id = String(c.key || '').split(':')[1] || '';
@@ -273,6 +326,21 @@ G.RunUI = (() => {
     if (c.type === 'new') return G.Moves.BY_ID[id] || null;
     if (c.type === 'up' || c.type === 'evo') return (pl && pl.moves.find(m => m.id === id)) || G.Moves.BY_ID[id] || null;
     return null;
+  }
+
+  /**
+   * (1.5, bloque G) «Antes → después» de un potenciador (Danza Dragón, Danza Espada, Maquinación...): lo que da con todas
+   * sus pilas, «Ataque ×1,24 → ×1,32 (3 → 4 pilas)»; la defensa, lo que frena del daño. evo: al evolucionar.
+   */
+  const BUFF_NAME = { atk: 'Ataque', patk: 'Ataque', satk: 'At. Esp.', spd: 'Velocidad', def: 'Defensa', regen: 'Regeneración',
+                      dd3: 'Defensa o At. Esp.' };
+  function buffBox(m, evo) {
+    const rows = (m ? G.Moves.buffRows(m, evo) : []).filter(r => r.a[0] !== r.b[0] || r.a[1] !== r.b[1]);     // (lo que no cambia, fuera)
+    const n2 = v => v.toLocaleString(G.I18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const val = (k, [n, v]) => !n ? '—' : k === 'def' ? '−' + Math.round(v * 100) + ' %' : k === 'regen' ? '+' + n2(v) + '/s'
+      : k === 'dd3' ? G.I18n.f('{x} pilas', n) : '×' + n2(1 + v);
+    return G.Classic.box(rows.map(r => ({ label: BUFF_NAME[r.k], a: val(r.k, r.a), b: val(r.k, r.b), up: 1,
+      extra: r.k !== 'dd3' && r.a[0] !== r.b[0] ? `<span class="cl-l">${G.I18n.f('({x} pilas)', r.a[0] + ' → ' + r.b[0])}</span>` : '' })));
   }
 
   /** Lo que lleva cada carta de nivel según su clase (ver systems/levelup.js). */
@@ -285,7 +353,8 @@ G.RunUI = (() => {
     if (ev && c.type === 'up' && ev.has && m.lvl + 1 >= ev.lvl) ev = Object.assign({}, ev, { max: true, ready: true });
     const evo = m ? evoHtml(m, ev, 'pc-evo') : '';
     const pl = G.Game.player;
-    if (c.type === 'evo') return { cls: 'evo', icon: c.icon, tile: 't-gold', badge: badge('EVOLUCIÓN', 'gold'), title: c.title, chips, desc: c.desc, evo };
+    if (c.type === 'evo') return { cls: 'evo', icon: c.icon, tile: 't-gold', badge: badge('EVOLUCIÓN', 'gold'), title: c.title, chips, desc: c.desc, evo,
+                                   cl: buffBox(m, true) };
     // (El que hace evolucionar a tu Pokémon —Tangela con Poder Pasado—, dorado y lo dice arriba.)
     if (c.type === 'new') return { cls: 'is-new' + (c.evoTo ? ' unlocks' : ''), icon: c.icon, tile: 'tint', tileC: c.color, badge: badge('¡Nuevo!'), title: c.title, chips: chips + zChip(m), desc: c.desc, evo,
                                    eyebrow: c.evoTo && G.DEX_BY[c.evoTo] ? `<span class="pc-slot evo-mon">${G.I18n.f('¡Evoluciona a {x}!', G.T(G.DEX_BY[c.evoTo].name))}</span>`
@@ -296,7 +365,10 @@ G.RunUI = (() => {
       const r = c.r | 0, rc = G.Rarity.color(r);
       return { cls: 'is-up rar-on r' + r, rc, icon: c.icon, tile: 'tint', tileC: c.color, badge: lvBadge(m ? m.lvl : 1, true), title: c.title, chips,
                eyebrow: atkRar(r),
-               desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''), evo };
+               desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''), evo,
+               // (1.5, bloque F) Lo que sube, en números y ya con su rareza: «Proyectiles 2 → 3,3» con cuadritos.
+               // (1.5, bloque G) Los potenciadores, con sus pilas: «Ataque ×1,24 → ×1,32 (3 → 4 pilas)».
+               cl: m && m.kind === 'buff' ? buffBox(m) : m ? G.Classic.box(upRows(m, r)) : '' };
     }
     // Mejora de la run (stat o pasivo): los ataques que hace evolucionar. Si
     // desbloquea ya una evolución (el ataque está al máximo), dorada. Una pasiva que
@@ -747,14 +819,19 @@ G.RunUI = (() => {
         <div class="pz-dmg">${dmg}</div></div>
       ${need}</div>`;
   }
-  /** (1.0, bloque D) El extra de rareza que lleva el ataque (de sus cartas de mejora), del color de la más alta que cogió. */
+  /**
+   * (1.0, bloque D) La rareza de sus cartas de mejora, del color de la más alta que cogió. (1.5, bloque F) Ya no es un extra
+   * aparte (va en sus números): dice cuántas de cada una («Épico ×1 · Raro ×2») y, si su cantidad lleva decimales, cuánta
+   * con sus cuadritos («Cantidad 3,3»).
+   */
   function pzRar(m) {
     const CR = G.CardRarity, b = CR ? CR.best(m) : -1;
-    if (b < 1) return '';
-    const p = v => Math.round(v * 100), d = p(m.rx || 0), a = p(m.ra || 0);
-    const txt = d && a ? G.I18n.f('+{x} % de daño y +{x} % de área', d, a) : d ? G.I18n.f('+{x} % de daño', d) : G.I18n.f('+{x} % de área', a);
+    const q = typeof m.count === 'number' && m.count % 1 > 0.005 && !G.Moves.nonAttacking(m.kind)
+      ? `<span class="pz-tag qty">${G.I18n.f(G.Moves.passiveAffects(m.kind, 'amt') ? 'Proyectiles {x}' : 'Cantidad {x}', nf(m.count, 1))}${qBoxes(m.count, m.count, 6)}</span>` : '';
+    if (b < 1) return q;
+    const txt = [3, 2, 1].filter(i => m.rc[i]).map(i => `${G.T(G.Rarity.name(i))} ×${m.rc[i]}`).join(' · ');
     // (28-11-2026) Delante, su chapa con rombos y nombre (cada una puede bajar de línea si no cabe).
-    return atkRar(b, '', 'sm', G.T('Extra de rareza')) + `<span class="pz-tag rar" style="--rc:${G.Rarity.color(b)}">${txt}</span>`;
+    return atkRar(b, '', 'sm', G.T('Rareza de sus mejoras')) + `<span class="pz-tag rar" style="--rc:${G.Rarity.color(b)}">${txt}</span>` + q;
   }
   /** Tus pasivas: su nivel y qué ataques tuyos evolucionan con ella (los que la usan, en verde). */
   function pzPassives(pl, used) {
@@ -859,7 +936,55 @@ G.RunUI = (() => {
     return `<div class="fs-pg pz-main" data-pg="atk"><section class="ps-card pz-card pz-atk"><h3><span>Ataques y evoluciones</span> <small>${pl.moves.length}/${pl.maxMoves}</small>
         <span class="pz-legend"><span>Daño</span> · <span>%</span> · <span>Por segundo</span></span></h3><div class="pz-rows">${rows.join('')}</div></section>${pzPassives(pl, used)}</div>
       <div class="fs-pg pz-side" data-pg="pas">${pzBuild(pl)}${abil}${item}${zCard(pl)}</div>
-      <div class="fs-pg" data-pg="stats">${pzStats(pl)}</div>`;
+      <div class="fs-pg" data-pg="stats">${pzStats(pl)}</div>
+      <div class="fs-pg pz-map" data-pg="map">${pzMap(pl)}</div>`;
+  }
+
+  /*
+   * (1.5, bloque K) Página «Mapa»: lo explorado del mapa (world/explore.js dibuja el lienzo al enseñarla: drawPauseMap) y,
+   * al lado, qué es cada cosa y cuánto llevas descubierto. Los encuentros, sólo los de tipos que ya has visto.
+   */
+  function pzMap(pl) {
+    const E = G.Encounters, X = G.Explore, coop = G.Coop.active && G.Game.everyone().length > 1;
+    const key = (col, txt, ico) => `<li><span class="pzm-dot" style="--c:${col}">${ico ? G.Icons.html(ico, 18) : ''}</span><span>${G.T(txt)}</span></li>`;
+    const NAME = { shop: 'Tienda', egg: 'Huevo', smeargle: 'Pintor', machine: 'Mejora', temple: 'Templo de vitaminas',
+                   challenge: 'Santuario de reto', curse: 'Santuario maldito' };
+    const ICO = { temple: 'hpup', challenge: 'type:fighting', curse: 'curse' };
+    const types = E && E.list ? [...new Set(E.list.filter(e => X.explored(e.x, e.y)).map(e => e.type))] : [];
+    const enc = types.filter(t => NAME[t]).map(t => {
+      const M = E.MARK && E.MARK[t], T = E.TYPES[t];
+      return key((M && M.col) || (T && T.col) || '#fff', NAME[t], (M && M.ico) || ICO[t]);
+    });
+    const pct = Math.round(X.share() * 100);
+    return `<div class="pzm-box"><canvas id="pause-map" aria-label="${G.T('Mapa de lo explorado')}"></canvas></div>
+      <section class="ps-card pz-card pzm-key"><h3><span>${G.T('Mapa')}</span></h3>
+        <p class="pzm-pct"><b>${pct} %</b> <span>${G.T('explorado')}</span></p>
+        <ul>${key('#ffd23f', 'Tú')}${coop ? key('#5fb4ff', 'Compañeros') : ''}${pl.companion && !pl.companion.egg ? key('#7be08a', 'Tu compañero') : ''}${enc.join('')}</ul>
+        <p class="pzm-tip">${G.T('Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.')}</p></section>`;
+  }
+  /** Dibuja el mapa de la pausa (si su página se ve). */
+  function drawPauseMap() {
+    const cv = $('pause-map');
+    if (!cv || $('pause-sum').dataset.page !== 'map' || !G.UI.isOpen('scr-pause')) return;
+    G.Explore.drawMap(cv, G.Game.player, G.Game.everyone());
+  }
+  addEventListener('resize', () => requestAnimationFrame(drawPauseMap));
+  /**
+   * (1.5, bloque K) Tecla M (game.js): con la pausa arriba del todo, cambia entre el mapa y la primera página; jugando
+   * (open: la función que abre la pausa), la abre en el mapa. true si ha hecho algo.
+   */
+  function mapKey(open) {
+    const others = [...document.querySelectorAll('.scr:not(.hidden)')].some(s => s.id !== 'scr-pause');
+    if (others) return false;
+    if (G.UI.isOpen('scr-pause')) {
+      setPage('scr-pause', 'pause-sum', $('pause-sum').dataset.page === 'map' ? 'atk' : 'map');
+      return true;
+    }
+    if (!open) return false;
+    open();
+    if (!G.UI.isOpen('scr-pause')) return false;
+    setPage('scr-pause', 'pause-sum', 'map');
+    return true;
   }
 
   /** Pista de teclas de la pausa, con las que haya elegido el jugador (Ajustes > Controles). */
@@ -869,7 +994,7 @@ G.RunUI = (() => {
     const pl = G.Game.player, z = pl && G.Combat.zOf(pl);
     return k(I.moveLabel()) + ' moverse · ' + (sl.join() === '1,2,3,4' ? k(1) + '–' + k(4) : sl.map(k).join(' '))
       + ' movimiento · ' + k(I.keyLabel('prev')) + '/' + k(I.keyLabel('next')) + ' ciclar · '
-      + (z ? k(I.keyLabel('zmove')) + ' movimiento Z · ' : G.Mega && G.Mega.of(pl) ? k(I.keyLabel('zmove')) + ' megaevolución · ' : '') + k('Esc') + ' pausa';
+      + (z ? k(I.keyLabel('zmove')) + ' movimiento Z · ' : G.Mega && G.Mega.of(pl) ? k(I.keyLabel('zmove')) + ' megaevolución · ' : '') + k('Esc') + ' pausa · ' + k('M') + ' mapa';
   }
 
   /** (mando, 21-11-2026) La misma pista con los botones del mando elegidos (Ajustes > Controles > Con mando). */
@@ -926,6 +1051,7 @@ G.RunUI = (() => {
     }
     coopHp = pl.hp;
     pauseHead();
+    drawPauseMap();                 // (1.5, bloque K) en grupo la partida sigue: el mapa, al día
   }
 
   function showPause(coop = false) {
@@ -970,6 +1096,7 @@ G.RunUI = (() => {
     }
     $(box).dataset.page = pg;
     $(box).scrollTop = 0;
+    if (pg === 'map') drawPauseMap();
   }
   for (const [scr, box] of [['scr-pause', 'pause-sum'], ['scr-over', 'over-stats']]) {
     $(scr).querySelectorAll('.fs-page').forEach(t => { t.onclick = () => setPage(scr, box, t.dataset.page); });
@@ -982,6 +1109,7 @@ G.RunUI = (() => {
   }
 
   return { showLevelUp, reroll, toggleDiscard, showItemChoice, showBond, pickBond, bondBack, pick, setWaiting, closeLevelUp, showOver, wirePause, showPause, KIND_NAME,
+           mapKey, drawPauseMap,
            // (1.0, bloque E) Piezas de las cartas para las pantallas de los encuentros (ui/encounter-ui.js).
            parts: { cardEl, headIcons, guard, guarded, fitCards, badge, lvBadge, rarBadge, itemLines, itemEvo, itemProg, moveChips, atkRar, rarGems, slotRar } };
 })();

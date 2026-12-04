@@ -31,7 +31,7 @@ function boot() {
     Reg: { v1: { companion: (...a) => reg.push(a), compHit() {}, buy() {}, vitamin() {}, encounter() {} } },
     Audio: { sfx() {} }, FX, Spawner: { say: t => said.push(t) }, Camera: { sees: () => true }, LIFT: 18,
     Sprites: { Animator, preload() {}, bodyRadius: () => 12, bodyHeight: () => 30, dirFromAngle: () => 0, can: () => true, drawShadow() {} },
-    World: { isFree: () => true, collide() {} }, Weather: { mult: () => 1 }, Stats: { taken: () => 1 }, VFX: { forMove: () => ({}) },
+    World: { isFree: () => true, collide() {}, keepIn: () => false }, Weather: { mult: () => 1 }, Stats: { taken: () => 1 }, VFX: { forMove: () => ({}) },
     Projectiles: { clearOrbs() {}, spawn: p => G._shots.push(p),
       nearest: (list, x, y, r) => { let b = null, bd = r * r; for (const e of list) { const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (!e.dead && d < bd) { bd = d; b = e; } } return b; } },
     EnemyMgr: { all: () => G._enemies, queryCircle: (x, y, r) => G._enemies.filter(e => (e.x - x) ** 2 + (e.y - y) ** 2 <= (r + e.r) ** 2) },
@@ -231,23 +231,17 @@ test('cooperativo: su estado viaja en el tuyo y lo de otro se comprueba', () => 
   assert.match(coop, /cp: G\.Companion \? G\.Companion\.readNet\(a\[19\]\)/);
 });
 
-test('Chansey: una vez por partida, en el 2.º tramo, después de la grieta; Kecleon vende huevos', () => {
+test('Chansey: una vez por partida, en cualquier minuto de su ventana (1.5, bloque C); Kecleon ya no vende huevos', () => {
   const E = G.Encounters;
   assert.ok(!E.TYPES.egg.off); assert.equal(E.TYPES.egg.dex, 113); assert.equal(E.TYPES.egg.act, 'Hablar');
   for (let s = 1; s <= 200; s++) {
     const eggs = E.makePlan(seeded(s)).filter(x => x.type === 'egg');
     assert.equal(eggs.length, 1);
-    assert.equal(Math.floor(eggs[0].t / E.TRAMO), 1);
-    assert.ok(eggs[0].t - E.TRAMO > E.AFTER_RIFT, 'después de la grieta');
+    assert.ok(eggs[0].t >= E.WIN.egg[0] && eggs[0].t <= E.WIN.egg[1], 'en su ventana: ' + eggs[0].t);
   }
+  // (Dueño, Propuesta 1.5 §2) Huevos, sólo Chansey.
   const pl = player({ bonusCoins: 9999 }); G.Game.player = pl;
-  const o = E.shopOffers(pl, { type: 'shop' }).find(x => x.kind === 'egg');
-  assert.ok(o && G.DEX_BY[o.id]);
-  assert.equal(E.price(pl, 'egg', 0), 250);
-  assert.equal(E.price(pl, 'egg', 3), Math.round(250 * 2.2 / 5) * 5);
-  assert.equal(E.buy(pl, o, noop), true);
-  assert.equal(pl.companion.dex, o.id); assert.equal(pl.companion.egg, true);
-  assert.equal(E.buy(pl, o, noop), false, 'uno por tienda');
+  assert.ok(!E.shopOffers(pl, { type: 'shop' }).some(x => x.kind === 'egg'));
 });
 
 test('pantalla, bot, carga y textos en inglés', () => {

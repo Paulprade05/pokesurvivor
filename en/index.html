@@ -126,7 +126,7 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=a2534a3c38">
+<link rel="stylesheet" href="css/style.css?v=9976da61e3">
 <script src="js/core/locales.js?v=0c3fd21e64"></script>
 <script src="js/noframe.js"></script>
 </head>
@@ -696,13 +696,13 @@
       </div>
     </header>
     <div class="cmp-main">
-      <div class="cmp-list" data-nav>
+      <div class="cmp-list" data-nav data-nav-zone>
         <div class="cmp-tools" id="cmp-tools" data-nav-row data-nav-auto></div>
         <div class="flt-act hidden" id="cmp-act" data-nav-row data-nav-auto></div>
         <div class="cmp-rows" id="cmp-rows" role="listbox" aria-label="Compendio" data-nav-row data-nav-cols="1" data-pad-ok="Ver ficha"></div>
       </div>
       <!-- (Con la ficha tapando la lista, en el móvil, la zona del mando es la ficha.) -->
-      <article class="cmp-detail" id="cmp-detail" data-nav data-nav-auto></article>
+      <article class="cmp-detail" id="cmp-detail" data-nav data-nav-auto data-nav-zone data-nav-skip></article>
     </div>
     <footer class="fs-bar" data-auto aria-hidden="true"></footer>
   </div>
@@ -781,7 +781,7 @@
       <div class="sheet-row"><div class="gen-tabs" id="dex-gens" role="tablist" aria-label="Región"></div></div>
     </header>
     <div class="dex-main">
-      <div class="dex-list" id="dex-list" data-nav>
+      <div class="dex-list" id="dex-list" data-nav data-nav-zone data-nav-first="#dex-grid .cell.on">
         <div class="dx-tools" id="dex-tools" data-nav-row>
           <label class="dx-q" data-ico="search" data-ico-size="18">
             <input id="dex-q" class="field" type="search" placeholder="Nombre, nº, tipo, ataque, habilidad…" aria-label="Buscar" autocomplete="off" spellcheck="false">
@@ -793,7 +793,7 @@
         <div class="flt-act hidden" id="dex-act" data-nav-row data-nav-auto></div>
         <div class="dx-grid" id="dex-grid" data-nav-row data-pad-ok="Ver ficha"></div>
       </div>
-      <aside class="dex-detail" id="dex-detail" data-nav data-nav-skip></aside>
+      <aside class="dex-detail" id="dex-detail" data-nav data-nav-zone data-nav-skip></aside>
     </div>
     <footer class="fs-bar" data-auto aria-hidden="true"></footer>
   </div>
@@ -858,8 +858,8 @@
       </div>
       <div class="sheet-row"><div class="gen-tabs upg-tabs" id="upg-tabs" role="tablist" aria-label="Apartados"></div></div>
     </header>
-    <div class="sheet-body upg-body" data-nav>
-      <div class="upg-mon">
+    <div class="sheet-body upg-body">
+      <div class="upg-mon" data-nav data-nav-zone data-nav-skip>
         <div class="upg-stage" id="upg-stage-box"><canvas id="upg-stage"></canvas></div>
         <div class="upg-who">
           <span class="eyebrow" id="upg-mon-lbl">Pokémon</span>
@@ -868,7 +868,7 @@
           <div class="upg-detail" id="upg-detail" aria-live="polite"></div>
         </div>
       </div>
-      <div class="upg-grid" id="upg-list"></div>
+      <div class="upg-grid" id="upg-list" data-nav data-nav-zone></div>
     </div>
     <footer class="fs-bar" data-auto aria-hidden="true"></footer>
   </div>
@@ -1017,7 +1017,7 @@
 </section>
 
 <!-- Pausa: plantilla «Menú». A la izquierda tu Pokémon y los botones (la zona con cursor: ↑ ↓, desde abajo vuelve
-     arriba); a la derecha, para leer, tres páginas con LB / RB (run-ui.js pauseSummary). En grupo la partida sigue:
+     arriba); a la derecha, para leer, cuatro páginas con LB / RB (run-ui.js pauseSummary; la 4.ª, el mapa, también con M). En grupo la partida sigue:
      aviso, borde rojo si te dan y tu vida a la vista. -->
 <section id="scr-pause" class="scr dim fs-scr hidden">
   <div class="box fs t-menu">
@@ -1043,11 +1043,12 @@
           <button class="fs-page on" type="button" role="tab" aria-selected="true" data-page="atk">Ataques y pasivas</button>
           <button class="fs-page" type="button" role="tab" aria-selected="false" data-page="pas">Objetos y build</button>
           <button class="fs-page" type="button" role="tab" aria-selected="false" data-page="stats">Estadísticas</button>
+          <button class="fs-page" type="button" role="tab" aria-selected="false" data-page="map">Mapa</button>
           <span class="pad-hint" data-pad-act="tabNext"></span>
         </div>
         <div id="pause-sum" class="fs-scroll pause-sum" data-page="atk"></div>
         <div class="pause-hint">
-          <p class="kbd-hint"><kbd>WASD</kbd> moverse · <kbd>1</kbd>–<kbd>4</kbd> movimiento · <kbd>Q</kbd>/<kbd>E</kbd> ciclar · <kbd>Esc</kbd> pausa</p>
+          <p class="kbd-hint"><kbd>WASD</kbd> moverse · <kbd>1</kbd>–<kbd>4</kbd> movimiento · <kbd>Q</kbd>/<kbd>E</kbd> ciclar · <kbd>Esc</kbd> pausa · <kbd>M</kbd> mapa</p>
           <p class="pad-hint" id="pause-pad-hint"></p>
           <p class="touch-hint">Arrastra el dedo para moverte · toca un ataque para cambiarlo</p>
         </div>
@@ -1144,6 +1145,6 @@
 </section>
 
 <!-- datos generados -->
-<script defer src="js/app.min.js?v=b02217fd93"></script>
+<script defer src="js/app.min.js?v=aae58bade2"></script>
 </body>
 </html>

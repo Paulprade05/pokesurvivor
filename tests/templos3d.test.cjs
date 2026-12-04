@@ -16,6 +16,7 @@ const source = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 function load(coop = { active: false, isHost: false }) {
   const said = [], waves = [], sent = [], opened = [];
+  Object.defineProperty(opened, 'last', { writable: true, enumerable: false, value: null });
   const G = {
     U: { pick: a => a[0], clamp: (v, a, b) => Math.max(a, Math.min(b, v)), dist2: (a, b, c, d) => (a - c) ** 2 + (b - d) ** 2, rand: (a, b) => (a + b) / 2 },
     I18n: { f: (s, ...v) => { let i = 0; return s.replace(/\{x\}/g, () => v[i++]); } }, T: s => s,
@@ -25,9 +26,9 @@ function load(coop = { active: false, isHost: false }) {
     Audio: { sfx() {} }, FX: { ring() {}, burst() {}, px() {} },
     Spawner: { say: t => said.push(t), challenge: (x, y, n, t, o) => waves.push({ x, y, n, o }) },
     Projectiles: { clearOrbs() {} }, Sprites: { preload() {} },
-    EncounterUI: { open: (e, o) => opened.push(o.kind) },
+    EncounterUI: { open: (e, o) => { opened.push(o.kind); opened.last = o; } }, UI: { isOpen: () => false },
     Fortune: { add() {}, of: () => 0 },
-    Companion: { rollEgg: () => ({ dex: 4, r: 1 }) }, PowerBudget: { VIT: {} },
+    Companion: { rollEgg: () => ({ dex: 4, r: 1 }) }, PowerBudget: { VIT: {}, V15: { VIT: {} } },
     Camera: { toScreen: () => ({ x: -9999, y: -9999 }), sees: () => true }
   };
   const c = { G, Math, console, performance: { now: () => 0 }, innerWidth: 1280, innerHeight: 720 };
@@ -230,31 +231,85 @@ test('arte: pixel art con volumen, más grande que antes (templo ≥ 50 px de ar
 
 // (1.5, bloque A) Premio del reto: contaba sólo dónde estabas en el último instante (y las élites salen en el borde) y el objeto
 // era uno cualquiera: si ya lo llevabas, «Ya llevas…» y nada. Ahora cuenta si estuviste dentro la mayor parte y es uno que no llevas.
-function runChallenge(where) {
+function runChallenge(where, nth = 1, minute = 10) {
   const w = load();
   const { E, G } = w, given = [];
+  G.Game.st.time = minute * 60;
   const pl = G.Game.player = player({ items: [{ id: 'a', r: 3 }, { id: 'b', r: 1 }] });
   G.Game.everyone = () => [pl];
   G.Game.giveItem = k => given.push(k);
   G.Items = { LIST: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], key: (id, r) => id + ':' + r };
   const e = E.debugPlace('challenge', 0);
+  e.nth = nth;
   E.press(e);
   assert.ok(E.challenge, 'empieza');
   for (let t = 0; E.challenge; t += 0.1) { pl.x = e.x + (where(t) ? 0 : E.CHALLENGE_R + 100); E.update(0.1, pl); }
-  return { given, said: w.said };
+  E.update(0.1, pl);                                   // (el premio se abre en cuanto no hay otra pantalla)
+  return { given, said: w.said, opened: w.opened, waves: w.waves, E, G, pl };
 }
 test('reto: dentro la mayor parte y fuera al final, premio; el objeto, uno que no llevas', () => {
-  const { given } = runChallenge(t => t < 27);
-  assert.equal(given.length, 1);
-  assert.match(given[0], /^c:[23]$/, 'ni «a» ni «b», que ya llevas');
+  const { opened } = runChallenge(t => t < 27);
+  assert.deepEqual([...opened], ['reward']);
+  assert.equal(opened.last.items.length, 1);
+  assert.equal(opened.last.items[0].id, 'c', 'ni «a» ni «b», que ya llevas');
+  assert.ok([2, 3].includes(opened.last.items[0].r));
 });
 test('reto: fuera casi todo el rato (sin pasar de 6 s seguidos) y dentro al final, sin premio', () => {
-  const { given, said } = runChallenge(t => t % 6 >= 5 || t > 29);
-  assert.equal(given.length, 0);
+  const { opened, said } = runChallenge(t => t % 6 >= 5 || t > 29);
+  assert.equal(opened.length, 0);
   assert.ok(said.includes('Reto superado, pero estabas fuera del círculo'));
+});
+test('reto (1.5, bloque C): el 1.º da 1 objeto, el 2.º deja elegir entre 2 y el 3.º entre 3, distintos; épico 75 % / legendario 25 %', () => {
+  for (const n of [1, 2, 3]) {
+    const { opened } = runChallenge(() => true, n);
+    const it = opened.last.items;
+    assert.equal(it.length, n, n + '.º reto');
+    assert.equal(new Set(it.map(x => x.id)).size, it.length, 'distintos');
+  }
+  const { E, G } = runChallenge(() => true, 1);
+  G.Items.LIST = Array.from({ length: 30 }, (_, i) => ({ id: 'i' + i }));
+  let leg = 0, N = 4000;
+  for (let i = 0; i < N; i++) leg += E.rewardItems({ items: [] }, 1)[0].r === 3 ? 1 : 0;
+  assert.ok(Math.abs(leg / N - 0.25) < 0.03, 'legendario ' + leg / N);
+});
+test('reto (1.5, bloque C): más difícil según el minuto, con su sitio guardado y campeón desde el 15', () => {
+  const at = m => runChallenge(() => true, 1, m).waves;
+  const w5 = at(5), w20 = at(20);
+  assert.equal(w5.length, 5); assert.equal(w20.length, 5);
+  assert.equal(w5[0].n, 5 + 1); assert.equal(w20[0].n, 5 + 6);
+  assert.ok(Math.abs(w5[0].o.hpK - 1.85) < 0.01 && Math.abs(w20[0].o.hpK - 2.6) < 0.01, 'vida de las élites');
+  assert.ok(w5.every(w => w.o.reserve), 'sitio guardado');
+  assert.ok(!w5.some(w => w.o.champ), 'antes del 15, sin campeón');
+  assert.deepEqual(w20.map(w => !!w.o.champ), [false, false, false, false, true], 'campeón en la última');
+});
+test('Ofrenda (1.5, bloque C): al tope, el santuario abre la trampa; 10 s encerrado, oleadas y 100 + 10/min monedas', () => {
+  const { E, G, opened, waves } = load();
+  G.Curse = { level: 5, MAX: 5, COL: '#b56cff', accept() {}, decline() {} };
+  G.Reg.ev = () => {};
+  G.Game.st.time = 1200;
+  const pl = G.Game.player = player({ coinMul: 1.6 });
+  G.Game.everyone = () => [pl];
+  const e = E.debugPlace('curse', 0);
+  E.update(0.1, pl);
+  assert.equal(e.used, false, 'al tope no se apaga');
+  E.press(e);
+  assert.equal(opened.at(-1), 'trap');
+  assert.equal(opened.last.coins, 300, '100 + 10 × 20 min');
+  assert.equal(E.startTrap(e), true);
+  assert.equal(E.startTrap(e), false, 'una por santuario');
+  for (let t = 0; t < 5; t += 0.1) { G.Game.st.time += 0.1; pl.x = e.x + 900; E.update(0.1, pl); }
+  assert.ok(Math.hypot(pl.x - e.x, pl.y - e.y) <= e.zone, 'no te deja salir');
+  assert.ok(waves.length >= 2 && waves.every(w => !w.o.plain && w.o.reserve), 'oleadas de élite');
+  for (let t = 0; t < 6; t += 0.1) { G.Game.st.time += 0.1; E.update(0.1, pl); }
+  assert.equal(E.trap, null);
+  assert.equal(pl.bonusCoins, 300, 'monedas (la bolsa les pone el extra de la maldición: ×coinMul)');
+  // Si caes, nada.
+  const e2 = E.debugPlace('curse', 0); const p2 = G.Game.player = player(); E.startTrap(e2);
+  p2.dead = true; E.update(0.1, p2);
+  assert.equal(E.trap, null); assert.equal(p2.bonusCoins, undefined);
 });
 test('reto: si los llevas todos, uno con menos rareza (sube); en grupo, el invitado cuenta lo suyo', () => {
   const src = source('js/systems/encounters.js');
-  assert.match(src, /up = ids\.filter\(id => pl\.items\.some\(i => i\.id === id && i\.r < r\)\)/);
+  assert.match(src, /up = ids\.filter\(id => ok\(id\) && pl\.items\.some\(i => i\.id === id && i\.r < r\)\)/);
   assert.match(src, /case 'ce': \{ const e = byId\(ev\[2\]\); if \(e\) \{ const share = ch && ch\.e === e/);
 });

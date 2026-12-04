@@ -304,17 +304,19 @@ G.LevelUp = (() => {
 
     // --- mejoras de movimientos que ya tienes ---
     // (1.0, bloque D) Cada una sale con rareza (la tabla única con tu suerte, systems/fortune.js): sube el nivel de
-    // siempre (uno, nunca dos) y su extra (r, rx: lo que da) se queda en el ataque.
+    // siempre (uno, nunca dos). (1.5, bloque F) La rareza agranda lo que sube ese nivel (G.Moves.levelUp(m, r)); rx: lo dice.
     for (const m of pl.moves) {
       const txt = G.Moves.nextUpText(m);
       if (!txt) continue;
-      const CR = G.CardRarity, r = CR ? CR.roll(pl) : 0, rx = CR && r ? CR.text(m, r) : '';
+      const CR = G.CardRarity, r = CR ? CR.roll(pl) : 0;
+      const num = !r || !G.Moves.scaleUp || G.Moves.scaleUp(m.def.ups[m.lvl - 1].m, CR.MULT[r]).num;
+      const rx = CR && r ? CR.text(r, num) : '';
       out.push({
         w: 8, type: 'up', key: 'up:' + m.id, r,
         icon: 'move:' + m.id, color: G.U.TYPE_COLOR[m.type],
         tag: 'Nv.' + m.lvl + ' > ' + (m.lvl + 1),
         title: G.T(m.name), desc: txt, rx, evo: evoNeed(m, pl),
-        apply: () => { G.Moves.levelUp(m); if (CR && r) CR.apply(m, r); }
+        apply: () => { G.Moves.levelUp(m, r); if (CR && r) CR.apply(m, r); }
       });
     }
 

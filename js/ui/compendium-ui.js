@@ -141,6 +141,8 @@ G.CompendiumUI = (() => {
     ['stun', 'Aturdimiento', v => num(v, 1) + ' s'],
     ['amount', 'Efecto', v => '+' + num(v * 100, 0) + ' %'],
     ['stacks', 'Acumulaciones', v => num(v, 0)],
+    ['stacks2', 'Acumulaciones de velocidad', v => num(v, 0)],      // (Danza Dragón, 1.5 bloque G)
+    ['stacks3', 'Acumulaciones al azar', v => num(v, 0)],
     ['pct', 'Efecto', v => num(v * 100, 0) + ' %']
   ];
 
@@ -154,6 +156,8 @@ G.CompendiumUI = (() => {
     // «Volver»: con mando dentro de la ficha, a la lista; con la ficha tapando la lista (ventana estrecha), la cierra;
     // si no, al menú.
     const back = document.querySelector('#scr-compendium .sheet-head [data-back]');
+    // (1.5, bloque I) La cruceta también cruza de la lista a la ficha (y vuelve) en el borde (gamepad.js cross).
+    $('scr-compendium').addEventListener('nav-zone', e => { padOn = e.target.id === 'cmp-detail'; });
     back.onclick = () => { if (padOn) padIn(false); else if (detailOn()) detail(false); else if (inPause) closePause(); else G.MenuUI.open(); };
     // Esc hace lo mismo que «Volver» (si no hay otra ventana encima ni se está escribiendo).
     addEventListener('keydown', e => {
@@ -213,6 +217,7 @@ G.CompendiumUI = (() => {
     if (on === padOn) return;
     padOn = on;
     document.querySelector('#scr-compendium .cmp-list').toggleAttribute('data-nav-skip', on);
+    $('cmp-detail').toggleAttribute('data-nav-skip', !on);
     if (G.Pad && G.Pad.refocus) G.Pad.refocus();
   }
   function detail(on) {

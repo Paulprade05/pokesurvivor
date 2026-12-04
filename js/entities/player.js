@@ -193,8 +193,8 @@ G.Player = class Player {
    */
   moveK(m) {
     if (!m || m.z) return 1;
-    // (1.0, bloque D) Y el extra de las cartas de mejora con rareza (m.rx, systems/fortune.js).
-    return (m.evolved ? Player.EVO_K : Player.MOVE_K) * this.overK(m) * (m.rx ? 1 + m.rx : 1);
+    // (La rareza de las cartas de mejora ya va en los números del ataque: 1.5, bloque F, G.Moves.upMods.)
+    return (m.evolved ? Player.EVO_K : Player.MOVE_K) * this.overK(m);
   }
   static get EVO_K() { return 0.74; }
   static get MOVE_K() { return 1.08; }
@@ -520,8 +520,9 @@ G.Player = class Player {
   /** El primero que llevas (o null): lo miran las habilidades (Liviano, Zoquete) y el registro. */
   get item() { return this.items.length ? this.items[0].id : null; }
   hasItem(id) { return this.items.some(i => i.id === id); }
-  /** Huecos de objeto: 1; 2 desde que tienes los 4 movimientos fusionados (21-11-2026). */
-  itemSlots() { return this.fullGroup() ? 2 : 1; }
+  /** Huecos de objeto: 1; 2 desde que tienes los 4 movimientos fusionados (21-11-2026). (1.5, bloque C) Si Smeargle rompe el
+   *  grupo de 4, el 2.º se queda hasta el final (slot2, systems/encounters.js forget). */
+  itemSlots() { return this.fullGroup() || this.slot2 ? 2 : 1; }
 
   /**
    * Se pone el objeto `k` ('id:r', o un id) en el hueco `slot` (y deja el que hubiera ahí: su progreso se pierde).
@@ -644,6 +645,7 @@ G.Player = class Player {
       this.y += my / n;
       G.World.collide(this);
     }
+    G.World.keepIn(this);              // (1.5, bloque K) dentro del mapa, aunque algo lo empuje por encima del borde
     if (this.walking) this.moveAngle = Math.atan2(ay, ax);
 
     // --- terreno líquido ---

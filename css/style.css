@@ -900,6 +900,15 @@ body.pad .pad-bar.on { opacity: 1; transform: translate(-50%, 0); }
 .pad-bar .pb-i > .pbtn + .pbtn { margin-left: -2px; }
 .pad-bar b { font-weight: 600; }
 .pbtn.pb-dpad { padding: 0 5px; font-size: 14px; }
+/* (1.5, bloque I) Que siempre se vea cómo volver: el botón que pulsa B lleva encima el del mando (ui/pad-ui.js backBadge). */
+:is(button, a):has(> .pb-back) { position: relative; }
+body.pad span.pad-hint.pb-back { position: absolute; right: -7px; bottom: -7px; z-index: 1; pointer-events: none; }
+.pb-back > .pbtn { min-width: 20px; width: 20px; height: 20px; font-size: 11px; }
+/* (1.5, bloque I) Pantallas de dos zonas a la vista (lista y ficha, [data-nav-zone]): con mando, un marco dice cuál tiene
+   el cursor (continuo) y cuál es la otra (a rayas); la cruceta cruza de una a otra en el borde (gamepad.js cross). */
+body.pad [data-nav-zone] { outline: 2px dashed var(--line-2); outline-offset: -2px; border-radius: 14px; transition: outline-color var(--t-fast); }
+body.pad [data-nav-zone]:not([data-nav-skip]) { outline: 2px solid rgba(var(--hl-rgb), .6); }
+body.pad #upg-list[data-nav-zone] { padding: 6px; }
 @media (max-height: 520px) { .pad-bar { bottom: 4px; padding: 3px 10px; font-size: 12px; gap: 2px 10px; } }
 /* Desplegable abierto con mando: la fila elegida, como la selección. */
 body.pad .dd-opt.act { outline: 2px solid var(--c-yellow); outline-offset: -2px; }
@@ -2709,6 +2718,10 @@ body.pad .upg-detail:not(:empty) { display: grid; gap: 4px; padding: 10px 12px; 
 @media (min-width: 900px) and (min-height: 600px) {
   .upg-box .upg-body { grid-template-columns: 236px minmax(0, 1fr); gap: 16px; align-items: start; }
   .upg-mon { position: sticky; top: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; padding: 12px; }
+  /* (1.5, bloque I) Si no cabe, la columna del Pokémon se desliza sola (como en el móvil tumbado): a 1080p «Tus Pokémon»
+     quedaba cortado abajo, sin llegar con el ratón ni ver el cursor del mando. 100cqh: lo que mide la hoja por dentro. */
+  .upg-box .upg-body { container-type: size; }
+  .upg-mon { max-height: 100cqh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .upg-stage { width: 100%; height: 150px; }
   .upg-who, .upg-quick { flex: none; }
   .upg-qgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -5102,6 +5115,11 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
 .enc-sub > img { flex: none; }
 .enc-sub b { color: var(--amber); font: 800 var(--fs-l)/1 var(--font); }
 #enc-cards { grid-auto-columns: minmax(0, 300px); justify-content: center; }   /* 1-2 cartas (Porygon, Smeargle): no se estiran a todo lo ancho */
+/* (1.5) 7-8 cartas (Kecleon): menos relleno y letra algo menor, para que «Maldición» o «Revestimiento» no se partan */
+#enc-cards.many .card.pick-card { padding: 14px 10px; }
+#enc-cards.many .card.pick-card .nm { font-size: 18px; }
+#enc-cards.many .card.pick-card .ds { font-size: 14px; }
+@media (max-height: 520px) { #enc-cards.many .card.pick-card .nm { font-size: 15px; } #enc-cards.many .card.pick-card .ds { font-size: 11.5px; } }
 .pick-card .enc-price {
   display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 3px 12px 3px 8px;
   border-radius: var(--rad-pill); background: rgba(var(--amber-rgb), .16); border: 1px solid rgba(var(--amber-rgb), .55);
@@ -5397,6 +5415,16 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
 .cl-a, .cl-b { font: 700 18px/1.1 var(--font-display); }
 .cl-a { opacity: .8; }
 .cl-arr { font-style: normal; color: var(--muted); }
+/* (1.5, bloque F) Cuadritos de la cantidad: uno por proyectil (los que da la carta, más vivos) y el último a medias con lo que
+   falta para el siguiente («2 → 3,3»). Debajo de su línea en la carta; en la pausa, al lado. */
+.qboxes { display: inline-flex; align-items: center; gap: 3px; flex-basis: 100%; justify-content: center; margin-top: 2px; }
+.qb { width: 12px; height: 12px; border-radius: 3px; background: rgba(185, 240, 122, .45); box-shadow: inset 0 0 0 1px rgba(185, 240, 122, .55); }
+.qb.new { background: #b9f07a; }
+.qb.part { background: linear-gradient(90deg, #b9f07a var(--f), rgba(1, 6, 3, .6) var(--f)); box-shadow: inset 0 0 0 1px #b9f07a; }
+.qb-more { font-style: normal; color: var(--muted); font-size: 11px; line-height: 1; }
+.pz-tag.qty { display: inline-flex; align-items: center; gap: 5px; background: #1d2a14; color: #b9f07a; }
+.pz-tag.qty .qboxes { flex-basis: auto; }
+.pz-tag.qty .qb { width: 7px; height: 7px; }
 /* Pasivas: medallón con su nivel, nombre, rombos y lo que evolucionan (las que usa uno de tus ataques, con borde verde). */
 .pz-plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pz-pas { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px 10px 7px 8px; border-radius: var(--rad-m); background: var(--card-bg); box-shadow: var(--bark-edge); }
@@ -5452,6 +5480,7 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
   .pz-cl-row > small { flex-direction: row; gap: 6px; font-size: 11.5px; }
   .cl-box { margin-top: 4px; padding: 3px 8px; }
   .cl-a, .cl-b { font-size: 15px; }
+  .qb { width: 9px; height: 9px; border-radius: 2px; }
   .pz-plist { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .pz-pas { padding: 4px 8px 4px 6px; gap: 10px; }
   .pz-pt > b { font-size: 14px; }
@@ -5826,6 +5855,34 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
 :is(.fs-scroll[data-page="atk"] > [data-pg="atk"], .fs-scroll[data-page="stats"] > [data-pg="stats"],
   .fs-scroll[data-page="sum"] > [data-pg="sum"], .fs-scroll[data-page="moves"] > [data-pg="moves"], .fs-scroll[data-page="caught"] > [data-pg="caught"]) { display: block; }
 .fs-scroll[data-page="pas"] > [data-pg="pas"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+/* (1.5, bloque K) Pausa, página 4: el mapa (cuadrado, lo más grande que quepa: unidades del panel, cqw/cqh) y al lado
+   qué es cada cosa. */
+.fs-scroll[data-page="map"] { container-type: size; }
+.fs-scroll[data-page="map"] > [data-pg="map"] { display: flex; }
+.pz-map { gap: 14px; height: 100%; min-height: 240px; align-items: flex-start; }
+.pzm-box {
+  --side: min(100cqw - 184px, 100cqh - 4px);
+  flex: none; width: var(--side); height: var(--side); border-radius: 14px; overflow: hidden;
+  background: #141824; box-shadow: inset 0 0 0 2px var(--line-1), 0 6px 18px rgba(0, 0, 0, .35);
+}
+.pzm-box > canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.pzm-key { flex: 1 1 170px; min-width: 0; margin: 0; align-self: flex-start; }
+.pzm-key ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pzm-key li { display: flex; align-items: center; gap: 10px; font: 700 var(--fs-m)/1.2 var(--font-display); }
+.pzm-dot {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: rgba(10, 12, 20, .75); box-shadow: inset 0 0 0 3px var(--c);
+}
+.pzm-dot:empty { width: 16px; height: 16px; margin: 0 5px; background: var(--c); box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0, 0, 0, .5); }
+.pzm-pct { margin: 0 0 12px; font: 700 var(--fs-m)/1.2 var(--font-display); color: var(--muted); }
+.pzm-pct b { font-size: calc(var(--fs-l) * 1.4); color: var(--ink); font-variant-numeric: tabular-nums; }
+.pzm-tip { margin: 12px 0 0; font-size: var(--fs-s); line-height: 1.35; color: var(--muted); }
+/* Panel estrecho (móvil de pie, ventana pequeña): el mapa arriba, a lo ancho, y lo demás debajo (se baja). */
+@container (max-aspect-ratio: 4/3) {
+  .fs-scroll[data-page="map"] > [data-pg="map"] { flex-direction: column; align-items: center; height: auto; }
+  .pzm-box { --side: min(100cqw - 4px, 100cqh - 64px); }
+  .pzm-key { align-self: stretch; }
+}
 /* (1.5, bloque H) Pausa, página 1: ataques y, debajo, las pasivas. En pantalla de ordenador (la interfaz ya crece con
    ella), las 4 pasivas en una fila y las filas de ataque más bajas: todo cabe sin bajar. */
 .pz-main > .pz-pases { margin-top: 12px; }

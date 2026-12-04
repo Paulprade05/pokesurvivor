@@ -373,6 +373,7 @@ G.Game = (() => {
     G.Path.clear();
     G.Hazards.clear();
     G.World.reset(coop ? coop.seed : Math.floor(Math.random() * 1e6));
+    G.Explore.reset();                      // (1.5, bloque K) el mapa de la pausa, sin nada descubierto
     G.Ambient.reset();
     G.Atmos.reset();
     G.World.setBiome(0, true);
@@ -1160,6 +1161,8 @@ G.Game = (() => {
     }
     // Teclas de Ajustes > Controles (de serie: P, 1-4, Q y E o Tab). Esc pausa siempre.
     if (G.Input.tap('escape') || G.Input.act('pause')) { togglePause(); return; }
+    // (1.5, bloque K) M: la pausa en la página del mapa (con ella abierta, cambia entre el mapa y los ataques).
+    if (G.Input.tap('keym') && G.RunUI.mapKey(state === 'playing' && pl && !pl.dead ? togglePause : null)) return;
     if (state !== 'playing' || !pl) return;
     for (let i = 0; i < 4; i++) {
       if (G.Input.act('m' + (i + 1))) pl.setActive(i);
@@ -1368,6 +1371,7 @@ G.Game = (() => {
     G.World.update(dt, G.Camera);
 
     const all = everyone();
+    G.Explore.update(all);                  // (1.5, bloque K) lo descubierto alrededor de cada jugador
     if (!coop || G.Coop.isHost) { G.Path.update(dt, all); G.Spawner.update(dt, all, time); G.Director.update(dt, all, time); tickTickets(dt); }
     else G.Spawner.tickBanner(dt);
     G.EnemyMgr.update(dt, all);

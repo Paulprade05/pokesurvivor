@@ -77,7 +77,7 @@ G.Rift = (() => {
   const authority = () => !G.Coop.active || G.Coop.isHost;
   const TS = () => G.World.TS;
 
-  function reset() { rift = null; arena = null; zone = null; asked = false; downT = 0; travel = null; intro = null; pendingLgi = null; pendingLk = false; sched = plan(); schedI = 0; retryT = 0; }
+  function reset() { rift = null; arena = null; zone = null; asked = false; downT = 0; dropTravel(); intro = null; pendingLgi = null; pendingLk = false; sched = plan(); schedI = 0; retryT = 0; }
 
   /** Calendario de grietas de una partida: una por marca de RIFT_EVERY s, ±RIFT_JIT s, hasta 2 min antes de la Sentencia. */
   function plan(end = (G.Judgment && G.Judgment.AT || 1800) - 120) {
@@ -226,8 +226,13 @@ G.Rift = (() => {
     // (Bloque H) Primero la grieta te absorbe (t < 0, drawSuck); el túnel empieza en t = 0, como antes.
     const suck = calm() ? SUCK_CALM : SUCK, from = rift ? { x: rift.x, y: rift.y } : null;
     const pull = !!(from && pl && G.U.dist2(pl.x, pl.y, from.x, from.y) < 260 * 260);
+    // (1.5, bloque J) El pasillo, del color del tipo de la arena (uno de los del legendario) y su otro tipo; al fondo, sus siluetas.
+    const lm = G.DEX_BY[cfg.dex], TC = G.U.TYPE_COLOR || {}, other = lm && lm.types.find(x => x !== cfg.type);
+    const dexes = (Array.isArray(cfg.dexes) ? cfg.dexes : [cfg.dex]).filter(d => G.DEX_BY[d]).slice(0, 3);
     travel = { t: -suck, suck, from, pull, px: pl ? pl.x : 0, py: pl ? pl.y : 0, cfg, ported: false, canSkip: authority(),
                prep: prepSteps(G.Tiles && G.Tiles.arenaBiome ? G.Tiles.arenaBiome(cfg.type) : -1),
+               col: TC[cfg.type] || (lm && TC[lm.types[0]]) || '#b48aff', col2: (other && TC[other]) || '#f4ecff',
+               legs: dexes.map((d, i) => ({ a: new G.Sprites.Animator(d, 1, !!(cfg.shinies && cfg.shinies[i])), dark: null, rim: null, cur: '' })), sil: [],
                mons: who.map(p => { const a = new G.Sprites.Animator(p.form || p.dex, 1, !!p.shiny); a.dir = 0; return a; }) };
     pendingLk = false;
     if (G.Camera && G.Camera.kick) G.Camera.kick(0.35);
@@ -269,6 +274,7 @@ G.Rift = (() => {
     const t0 = travel.t;
     travel.t += dt;
     for (const a of travel.mons) a.loop('Walk', 1.6), a.update(dt);
+    for (const l of travel.legs) l.a.loop('Idle'), l.a.update(dt);
     // La absorción: tu Pokémon, arrastrado hasta la grieta (si estaba cerca) y la cámara detrás.
     if (travel.t < 0 && travel.pull) {
       const pl = G.Game.player, f = travel.from, e = ease(cl01(1 + travel.t / travel.suck));
@@ -277,6 +283,36 @@ G.Rift = (() => {
     }
     if (t0 < T_PORT && travel.t >= T_PORT && !travel.ported) { travel.ported = true; port(travel.cfg, true); }
     if (travel.t >= TRAVEL) endTravel();
+  }
+
+  /** Fin del viaje: fuera las siluetas (sus lienzos). */
+  function dropTravel() {
+    if (travel) for (const l of travel.legs || []) { if (l.dark) G.U.freeCanvas(l.dark); if (l.rim) G.U.freeCanvas(l.rim); l.dark = l.rim = null; }
+    travel = null;
+  }
+  /*
+   * (1.5, bloque J) La silueta del legendario al fondo del túnel: la fila de su animación (de frente) teñida de oscuro y de su
+   * color (el borde), hecha una vez cuando su hoja está cargada (dos lienzos pequeños por legendario, fuera al acabar el viaje).
+   */
+  function tint(img, m, color) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, m.w * m.n); c.height = Math.max(1, m.h);
+    const g = c.getContext('2d');
+    if (!g) { G.U.freeCanvas(c); return null; }
+    g.drawImage(img, m.x || 0, m.y || 0, c.width, c.height, 0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  function silOf(l) {
+    const a = l.a, s = G.Sprites.sheet(a.dex, a.cur, a.shiny), m = G.Sprites.animMeta(a.dex, a.cur, a.shiny);
+    if (!s || !s.ready || !m) return null;
+    if (l.cur !== a.cur) {
+      G.U.freeCanvas(l.dark); G.U.freeCanvas(l.rim);
+      l.dark = tint(s.img, m, '#0b0614'); l.rim = tint(s.img, m, travel.col2 === '#f4ecff' ? travel.col : travel.col2); l.cur = a.cur; l.m = m;
+    }
+    if (!l.dark) return null;
+    const lm = l.m, f = Math.min(a.frame, lm.n - 1);
+    return { img: l.dark, rim: l.rim, sx: f * lm.w, sy: 0, sw: lm.w, sh: lm.h, ax: lm.ax, ay: lm.ay };
   }
 
   /** El aviso de «saltar» (túnel, llegada de los legendarios y el juicio): con mando, su botón (27-11-2026: decía Espacio). */
@@ -298,7 +334,7 @@ G.Rift = (() => {
   }
 
   function endTravel() {
-    travel = null;
+    dropTravel();
     if (!arena) return;
     G.Game.flash('#efe4ff', 0.5);
     startIntro();
@@ -710,8 +746,20 @@ G.Rift = (() => {
       for (let i = 0; i < 30; i++) {
         const ph = (G.U.hash(i, 1, 77) + k * (1.2 + k)) % 1, an = G.U.hash(i, 2, 77) * 6.2832 + k * 4 + ph * 2.4, r = (1 - ph) * M * 0.6 + 12;
         const an2 = an + 0.4 + 0.3 * k, r2 = r * 0.78;
-        ctx.globalAlpha = ph * k * 0.85; ctx.strokeStyle = i % 3 ? '#c9a6ff' : '#7dffb0'; ctx.lineWidth = 1.5 + ph * 2.5;
+        ctx.globalAlpha = ph * k * 0.85; ctx.strokeStyle = i % 3 ? '#c9a6ff' : travel.col; ctx.lineWidth = 1.5 + ph * 2.5;
         ctx.beginPath(); ctx.moveTo(p.x + Math.cos(an) * r, p.y + Math.sin(an) * r * 0.72); ctx.lineTo(p.x + Math.cos(an2) * r2, p.y + Math.sin(an2) * r2 * 0.72); ctx.stroke();
+      }
+      // (1.5, bloque J) Distorsión: ondas que se encogen hacia la grieta, ondulando, como si tirara del aire.
+      ctx.strokeStyle = '#f4ecff';
+      for (let i = 0; i < 3; i++) {
+        const q = (k * 1.4 + i / 3) % 1, r = (1 - q) * M * 0.55 + 10;
+        ctx.globalAlpha = q * k * 0.5; ctx.lineWidth = 2 + (1 - q) * 6;
+        ctx.beginPath();
+        for (let j = 0; j <= 20; j++) {
+          const an = j / 20 * 6.2832, rr = r * (1 + 0.07 * Math.sin(an * 4 + k * 12 + i)), x = p.x + Math.cos(an) * rr, y = p.y + Math.sin(an) * rr * 0.72;
+          if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        }
+        ctx.stroke();
       }
     }
     // El centro de la grieta, cada vez más brillante.
@@ -727,7 +775,10 @@ G.Rift = (() => {
     if (travel.t < 0) { drawSuck(ctx, w, h); return; }
     const pl = G.Game.player, cam = G.Camera;
     const ps = pl ? cam.toScreen(pl.x, pl.y - pl.bodyH * 0.5) : null, cx = ps ? ps.x : w / 2, cy = ps ? ps.y : h / 2;
-    const r = G.BossFX.tunnel(ctx, w, h, travel.t, TRAVEL, cx, cy);
+    const sil = travel.sil; sil.length = 0;
+    for (const l of travel.legs) { const v = silOf(l); if (v) sil.push(v); }
+    const r = G.BossFX.tunnel(ctx, w, h, travel.t, TRAVEL, cx, cy,
+      { col: travel.col, col2: travel.col2, sil, calm: calm(), lite: !(G.Settings && G.Settings.fx >= 2) });
     // Tu Pokémon (y los demás) cruzando el túnel, con estela.
     const sc = Math.max(1, Math.round(Math.min(w, h) / 430 * 1.5 * 2) / 2), bob = Math.sin(travel.t * 9) * 4;
     // (28-10-2026) Se da la vuelta y se adentra en el túnel (de espaldas), balanceándose, y se hace

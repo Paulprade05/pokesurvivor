@@ -57,6 +57,7 @@ function spawner(dps = 0) {
   G.Events = { golden: false };
   G.Sprites = { hasShiny: () => false, hovers: () => false };
   G.Camera = { kick() {} }; G.Audio = { sfx() {} };
+  G.World = { keepIn: () => false };   // (1.5, bloque K: make deja dentro del mapa)
   vm.runInContext(source('js/systems/spawner.js'), ctx, { filename: 'spawner.js' });
   return G;
 }

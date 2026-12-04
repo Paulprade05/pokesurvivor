@@ -51,6 +51,9 @@ G.MenuUI = (() => {
       clearTimeout(dexFT);
       dexFT = setTimeout(() => { if (G.UI.isOpen('scr-dex') && !dexIn && +c.dataset.dex !== dexSel) select(+c.dataset.dex, false); }, 140);
     });
+    // (1.5, bloque I) La cruceta cruza de la lista a la ficha (y vuelve) en el borde (gamepad.js cross): la Pokédex se
+    // entera para que B («A la lista») y el marco de la zona sigan a donde está el cursor.
+    $('scr-dex').addEventListener('nav-zone', e => { dexIn = e.target.id === 'dex-detail'; $('scr-dex').classList.toggle('dx-pad-in', dexIn); });
     G.Social.on(() => { if (G.UI.isOpen('scr-menu')) socialLine(); });
     // Al girar el móvil o cambiar el tamaño de la ventana, los escenarios (compañero,
     // ficha de la colección, Mejoras) cambian de tamaño: sus lienzos se ajustan.
@@ -258,7 +261,8 @@ G.MenuUI = (() => {
 
   /**
    * (1.0, bloque J) Con mando, A en un Pokémon entra en su ficha: la zona con cursor (ui/nav.js) pasa de la lista a la
-   * ficha, y B vuelve a la lista. LB / RB: en la lista, la región; en la ficha, sus pestañas.
+   * ficha, y B vuelve a la lista. (1.5, bloque I) También se cruza con la cruceta en el borde; LB / RB siempre la
+   * región y LT / RT las pestañas de la ficha (ui/pad-ui.js).
    */
   let dexIn = false;
   function detailMode(on) {
@@ -892,6 +896,9 @@ G.MenuUI = (() => {
     face.innerHTML = `<span class="upg-face" aria-hidden="true"><span class="upg-fn"><b id="upg-name"></b><small id="upg-tag"></small></span>${G.UI.svg('down', 18)}</span>`;
     sel.parentNode.insertBefore(face, sel);
     face.appendChild(sel);
+    // (1.5, bloque I) Con mando, el botón de elegir Pokémon («Elige Pokémon», con «Más mejorados») entra en el orden
+    // de la zona del Pokémon: antes no se llegaba con la cruceta.
+    face.setAttribute('data-nav-row', '');
     // (28-11-2026) Con muchos Pokémon el desplegable no servía: abre «Elige Pokémon» (js/ui/filters.js), con buscador,
     // orden y filtros. El <select> se queda escondido: lleva la lista para LT / RT (upgStep).
     sel.hidden = true;
@@ -952,6 +959,9 @@ G.MenuUI = (() => {
   function openUpgrades() {
     G.UI.show('scr-upgrades', true);
     upgShell();
+    // (1.5, bloque I) Dos zonas para el mando (el Pokémon y la lista): al abrir, el cursor en la lista.
+    document.querySelector('#scr-upgrades .upg-mon').setAttribute('data-nav-skip', '');
+    $('upg-list').removeAttribute('data-nav-skip');
     const s = G.DB.save;
     // Se recuerda el último que miraste, salvo que hayas cambiado de compañero: entonces se abre en el nuevo.
     if (!upgDex || !s.owned[upgDex] || s.partner !== upgPartner) upgDex = s.partner;

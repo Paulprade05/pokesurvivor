@@ -81,38 +81,26 @@ test('suerte: un número de 0 a 1 por jugador, con tope, que apunta el registro'
   assert.match(source('js/entities/player.js'), /this\.fortune = 0;/);
 });
 
-test('rareza en las mejoras: extras del presupuesto (raro +2, épico +4 y +3 área, legendario +7 y +5 área), con tope', () => {
+test('rareza en las mejoras (1.5, bloque F): agranda lo que sube el nivel ×1/1,15/1,3/1,6, sin el extra aparte de la 1.0', () => {
   assert.deepEqual(J(G.PowerBudget.verify(G)), [], 'cabe en el presupuesto de poder');
-  assert.deepEqual(J(C.EXTRA), [0, 0.02, 0.04, 0.07]);
-  assert.deepEqual(J(C.AREA_X), [0, 0, 0.03, 0.05]);
-  assert.equal(C.CAP, 0.15); assert.equal(C.AREA, 0.15);
+  assert.deepEqual(J(G.PowerBudget.verify15(G)), [], 'y en el de la 1.5');
+  assert.deepEqual(J(C.MULT), J(G.PowerBudget.V15.CARD_MULT));
+  assert.equal(C.EXTRA, undefined, 'el extra de la 1.0 ya no existe');
   const m = {};
-  assert.deepEqual(J(C.apply(m, 0)), { dmg: 0, area: 0 });
-  C.apply(m, 2);
-  assert.equal(m.rx, 0.04); assert.equal(m.ra, 0.03);
-  assert.equal(C.text(m, 3), '+7 % de daño y +5 % de área');
-  assert.equal(C.text(m, 1), '+2 % de daño');
-  for (let i = 0; i < 6; i++) C.apply(m, 3);
-  assert.equal(m.rx, 0.15); assert.equal(m.ra, 0.15);
-  assert.equal(C.text(m, 3), 'Ya tiene todo el extra de rareza');
-  assert.equal(C.text(m, 0), '');
-  assert.deepEqual(J(m.rc), [1, 0, 1, 6]);
+  C.apply(m, 2); C.apply(m, 3); C.apply(m, 3);
+  assert.deepEqual(J(m.rc), [0, 0, 1, 2]);
   assert.equal(C.best(m), 3); assert.equal(C.best({}), -1);
-  assert.equal(C.dmgK(m), 1.15); assert.equal(C.areaK(m), 1.15);
-  // Con la suerte, más rareza; sin suerte, un ataque con sus 4 mejoras gana de media ~+5 % (con suerte al tope, ~+9 %).
-  const avg = f => R.table(f).reduce((a, w, i) => a + w / 100 * C.EXTRA[i], 0) * 4;
-  assert.ok(Math.abs(avg(0) - 0.0516) < 0.001 && Math.abs(avg(1) - 0.0884) < 0.001, avg(0) + ' / ' + avg(1));
+  assert.equal(C.text(1), 'Mejora ×1,15'); assert.equal(C.text(0), '');
+  // Con la suerte, más rareza: lo que vale de media una carta, ×1,10 sin suerte y ×1,17 con la suerte al tope (bloque B).
+  const avg = f => R.table(f).reduce((a, w, i) => a + w / 100 * C.MULT[i], 0);
+  assert.ok(Math.abs(avg(0) - 1.099) < 0.001 && Math.abs(avg(1) - 1.171) < 0.001, avg(0) + ' / ' + avg(1));
 });
 
-test('el daño de más lo suma Player.moveK; el área, G.Moves.rebake (sin tocar los pasivos que viajan por la red)', () => {
+test('Player.moveK ya no suma extra de rareza (va en los números del ataque)', () => {
   const p = Object.create(G.Player.prototype);
   p.over = 0;
-  const a = { id: 'a' }, b = { id: 'b', rx: 0.07 };
-  assert.ok(Math.abs(p.moveK(b) / p.moveK(a) - 1.07) < 1e-9);
-  assert.equal(p.moveK({ z: 1, rx: 0.1 }), 1, 'los movimientos Z, no');
-  const mv = source('js/data/moves.js');
-  assert.match(mv, /if \(m\.ra\) rarityArea\(s, m\.ra\);/);
-  assert.match(mv, /mulKeys\(s, r\.a, 1 \+ ra\)/);
+  assert.equal(p.moveK({ id: 'b', rx: 0.07 }), p.moveK({ id: 'a' }));
+  assert.equal(p.moveK({ z: 1 }), 1, 'los movimientos Z, no');
 });
 
 test('cartas: sólo la de subir un ataque sale con rareza; sube un nivel (nunca dos) y el extra se queda en el ataque', () => {
@@ -137,13 +125,16 @@ test('cartas: sólo la de subir un ataque sale con rareza; sube un nivel (nunca 
     rs[c.r]++;
     assert.equal(!!c.rx, c.r > 0);
   }
+  const seen = [];
   assert.ok(rs[0] / 4000 < 0.36 && rs[3] > 0, 'con suerte 1, la tabla de arriba: ' + rs);
   for (const c of H.LevelUp.offer(pl, 99)) if (c.type !== 'up') assert.equal(c.r, undefined, c.key);
   let up;
   do up = H.LevelUp.offer(pl, 99).find(x => x.type === 'up'); while (up.r !== 3);
+  H.Moves.levelUp = (x, r) => { x.lvl++; seen.push(r); };
   up.apply(pl);
   assert.equal(m.lvl, 2, 'un nivel');
-  assert.equal(m.rx, 0.07); assert.equal(m.ra, 0.05);
+  assert.deepEqual(seen, [3], 'G.Moves.levelUp recibe la rareza de la carta');
+  assert.deepEqual(J(m.rc), [0, 0, 0, 1]);
 });
 
 test('se ve: carta con su chapa y data-r (bot), pausa (Suerte y extra de cada ataque), HUD, registro e inglés', () => {
@@ -157,7 +148,7 @@ test('se ve: carta con su chapa y data-r (bot), pausa (Suerte y extra de cada at
   assert.match(source('js/core/registro.js'), /r\.rc = m\.rc\.slice\(\)/);
   assert.match(source('css/style.css'), /\.card\.pick-card\.rar-on/);
   const en = source('js/data/lang-en.js');
-  for (const s of ['Suerte', '¡Suerte! Sube a {x}', 'Extra de rareza', '+{x} % de daño y +{x} % de área', '+{x} % de daño', '+{x} % de área', 'Ya tiene todo el extra de rareza'])
+  for (const s of ['Suerte', '¡Suerte! Sube a {x}', '+{x} % de daño', 'Mejora ×{x}', 'Rareza de sus mejoras'])
     assert.ok(en.includes(`'${s}':`), s);
   const h = source('dev.html');
   assert.ok(h.indexOf('js/systems/fortune.js') > h.indexOf('js/data/power-budget.js') && h.indexOf('js/systems/fortune.js') > 0, 'dev.html la carga detrás del presupuesto');

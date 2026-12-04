@@ -68,14 +68,15 @@ test('premios: +9 % de experiencia y +12 % de monedas por nivel (al tope +45 % y
   assert.equal(G.Encounters.purse(pl), Math.round(100 * 1.1 * 1.6));
 });
 
-test('santuario: uno por tramo desde el 2.º, se pulsa («Tocar»), aceptar o no lo apaga, y al tope se apagan todos', () => {
+test('santuario: 7 por partida (1.5), se pulsa («Tocar»), aceptar o no lo apaga; al tope no se apagan: traen la Ofrenda', () => {
   const { G, reg } = load();
   const E = G.Encounters, C = G.Curse;
   assert.ok(!E.TYPES.curse.off && E.TYPES.curse.act === 'Tocar' && E.TYPES.curse.art === 'curse');
   for (let s = 1; s <= 50; s++) {
     let x = s; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
     const plan = E.makePlan(rnd);
-    for (let k = 0; k < 6; k++) assert.equal(plan.filter(p => p.type === 'curse' && Math.floor(p.t / E.TRAMO) === k).length, k ? 1 : 0, `semilla ${s} tramo ${k}`);
+    assert.equal(plan.filter(p => p.type === 'curse').length, 7, `semilla ${s}`);
+    assert.ok(plan.filter(p => p.type === 'curse').length > plan.filter(p => p.type === 'temple').length, 'más que templos');
   }
   const pl = player(G); G.Game.player = pl;
   const e = { type: 'curse', used: false, done: false };
@@ -86,8 +87,8 @@ test('santuario: uno por tramo desde el 2.º, se pulsa («Tocar»), aceptar o no
   const e2 = { type: 'curse', used: false, done: false };
   C.accept(e2);
   assert.ok(e2.used && C.level === 1);
-  // Al tope: los que queden se apagan (update).
-  assert.match(source('js/systems/encounters.js'), /e\.type === 'curse' && !e\.used && G\.Curse\.level >= G\.Curse\.MAX\) e\.used = true/);
+  // (1.5, bloque C) Al tope ya no se apagan: su pantalla trae la Ofrenda (trampa).
+  assert.doesNotMatch(source('js/systems/encounters.js'), /e\.type === 'curse' && !e\.used && G\.Curse\.level >= G\.Curse\.MAX\) e\.used = true/);
 });
 
 test('Kecleon la vende: 250 (+5 %/min, +25 % cada vez), una por visita, y no al tope', () => {

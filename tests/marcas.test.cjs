@@ -22,7 +22,7 @@ function load(o = {}) {
     Reg: { v1: { buy() {}, vitamin() {}, encounter() {} } },
     Audio: { sfx() {} }, FX: { ring() {}, burst() {}, px() {} }, Spawner: { say() {}, challenge() {} },
     Projectiles: { clearOrbs() {} }, Sprites: { preload() {}, Animator: function () { this.update = () => {}; this.loop = () => {}; }, dirFromAngle: () => 0 },
-    EncounterUI: { open() {} }, Fortune: { add() {}, of: () => 0 }, Companion: { rollEgg: () => ({ dex: 4, r: 1 }) }, PowerBudget: { VIT: {} },
+    EncounterUI: { open() {} }, Fortune: { add() {}, of: () => 0 }, Companion: { rollEgg: () => ({ dex: 4, r: 1 }) }, PowerBudget: { VIT: {}, V15: { VIT: {} } },
     Camera: { toScreen: o.screen || (() => ({ x: -9999, y: -9999 })), sees: () => true },
     World: o.world
   };
