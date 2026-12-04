@@ -245,23 +245,32 @@ G.Village3D = (() => {
 
   // ---- texturas suaves de los modelos (pulido 12-11-2026) ----
   /** Pinta w×h con fn(x, y) → [r, g, b] (0..255, sin redondear). Sin transparencia. */
-  function soft(w, h, fn) {
+  function soft(w, h, fn) { const it = softG(w, h, fn, Infinity); let r; while (!(r = it.next()).done); return r.value; }
+  /*
+   * (1.5, bloque J) La misma textura a trozos: cede (yield) cada vez que lleva más de `ms` pintando desde que se reanudó. Para
+   * prepararla sin tirones (props3d.js, en la absorción y el túnel de la grieta): medido, cada textura de 128 px eran 15-33 ms
+   * de una vez, con un tope de 4 ms por fotograma. Con ms = Infinity (soft) no cede nunca: lo de siempre.
+   */
+  function* softG(w, h, fn, ms = 2) {
     if (dry) return canvas(1, 1)[0];
-    const t0 = performance.now();
+    let t0 = performance.now(), spent = 0;
     const [c, g] = canvas(w, h);
     const id = g.createImageData(w, h), d = id.data;
     // (Se guardan los píxeles: al volver de una partida la aldea se rehace sin volver a pintarlas.)
     const mk = memoKey ? memoKey + '|' + (memoN++) + '|' + w + 'x' + h : '', old = mk && MEMO.get(mk);
     if (old) d.set(old);
     else {
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const v = fn(x, y), o = (y * w + x) * 4;
-        d[o] = v[0]; d[o + 1] = v[1]; d[o + 2] = v[2]; d[o + 3] = 255;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const v = fn(x, y), o = (y * w + x) * 4;
+          d[o] = v[0]; d[o + 1] = v[1]; d[o + 2] = v[2]; d[o + 3] = 255;
+        }
+        if ((y & 3) === 3 && performance.now() - t0 > ms) { spent += performance.now() - t0; yield; t0 = performance.now(); }
       }
       if (mk) MEMO.set(mk, d.slice());
     }
     g.putImageData(id, 0, 0);
-    PERF.soft += performance.now() - t0; PERF.px += w * h;
+    PERF.soft += spent + performance.now() - t0; PERF.px += w * h;
     return c;
   }
   const PERF = { soft: 0, px: 0 };
@@ -380,23 +389,27 @@ G.Village3D = (() => {
     });
   }
   /** Corteza: vetas verticales onduladas con grietas oscuras. */
-  function bark(S = 128, tones = BARK, seed = 5) {
-    return soft(S, S, (x, y) => {
+  function bark(S = 128, tones = BARK, seed = 5) { return soft(S, S, barkPx(S, tones, seed)); }
+  /** El color de cada píxel de la corteza (para pintarla a trozos con softG). */
+  function barkPx(S, tones, seed) {
+    return (x, y) => {
       const n = pn(x, y, 32, seed, S), w = 0.5 + 0.5 * Math.sin(x * P2 * 9 / S + n * 7 + Math.sin(y * P2 * 2 / S) * 1.3);
       let c = tone(tones, 0.2 + w * 0.65 + (pn(x, y, 8, seed + 9, S) - 0.5) * 0.35);
       if (w < 0.16) c = mixc(c, rgb(shade(tones[0], -0.4)), (0.16 - w) / 0.16 * 0.9);
       return c;
-    });
+    };
   }
   /** Follaje: manchas de hojas en tonos continuos con brillos claros en lo alto de cada mata. */
-  function foliage(S = 128, tones = LEAF, seed = 21) {
-    return soft(S, S, (x, y) => {
+  function foliage(S = 128, tones = LEAF, seed = 21) { return soft(S, S, foliagePx(S, tones, seed)); }
+  /** El color de cada píxel del follaje (para pintarlo a trozos con softG). */
+  function foliagePx(S, tones, seed) {
+    return (x, y) => {
       const a = pn(x, y, 22, seed, S), b = pn(x, y, 7, seed + 7, S);
       let c = tone(tones, a * 0.9 + (b - 0.5) * 0.5);
       if (b > 0.68) c = mixc(c, rgb(shade(tones[3], 0.25)), (b - 0.68) * 2.2);
       if (b < 0.3) c = mixc(c, rgb(shade(tones[0], -0.3)), (0.3 - b) * 1.6);
       return c;
-    });
+    };
   }
   /** Escamas de hojas grandes (las vainas y techos): n columnas con su costilla oscura, del color c. */
   function scales(n, c, hpx = 128, seed = 0) {
@@ -2436,5 +2449,5 @@ G.Village3D = (() => {
     quality(q) { Q.fixed = q == null ? null : q; },
     /** (12-11-2026) Las texturas suaves y el muestreo nítido, también para el mundo de la partida (ultra3d.js). */
     forestPlan: (VG, k) => forestPlan(VG || V(), k),
-    paint: { soft, pn, tone, rgb, mixc, sat, sstep, seam, shade, ramp, planks, bark, foliage, CRISP } };
+    paint: { soft, softG, barkPx, foliagePx, pn, tone, rgb, mixc, sat, sstep, seam, shade, ramp, planks, bark, foliage, CRISP } };
 })();

@@ -1914,59 +1914,144 @@ G.BossFX = (() => {
 
   // ---------------- grieta: viaje (en pantalla) ----------------
 
-  let bgC = null, bgW = 0, bgH = 0;
+  let bgC = null, bgK = '';
+  /** Mezcla de dos colores #rrggbb (k = 0: a; 1: b). */
+  const mixHex = (a, b, k) => {
+    const x = parseInt(String(a).slice(1, 7), 16) || 0, y = parseInt(String(b).slice(1, 7), 16) || 0;
+    const c = s => Math.round((x >> s & 255) * (1 - k) + (y >> s & 255) * k);
+    return '#' + ((1 << 24) | (c(16) << 16) | (c(8) << 8) | c(0)).toString(16).slice(1);
+  };
   /**
    * Túnel del Mundo Distorsión: anillos que se acercan, rocas flotantes y rayas de luz.
    * t: segundos desde que empezó; T: duración; (cx, cy): dónde estaba tu Pokémon en la pantalla.
+   * (1.5, bloque J, decidido por el dueño: «parecido al actual con más efectos de distorsión» y «pasillo del tipo del legendario
+   *  con su silueta») o: { col, col2 } colores del tipo del legendario (el pasillo); sil: sus siluetas, [{ img, rim, sx, sy, sw,
+   *  sh, ax, ay }] (rift.js: la hoja de su animación teñida de oscuro y de su color); calm: «Menos sacudidas y destellos» (sin
+   *  distorsión que se mueva); lite: efectos en Baja/Media (sin aberración de color ni cortes).
+   *  Distorsión: el fondo del pasillo se mece, el avance va a golpes, los anillos ondulan y giran más cuanto más cerca, con
+   *  aberración de color (fantasmas rojo y cian), ondas que salen del fondo y cortes horizontales. Todo trazos y rectángulos:
+   *  sin degradados nuevos por fotograma (el del fondo se guarda) y sin leer el lienzo.
    * Devuelve dónde dibujar al Pokémon (centro) y su opacidad.
    */
-  function tunnel(ctx, w, h, t, T, cx, cy) {
-    const M = Math.max(w, h);
-    const open = cl(t / 0.45), exit = cl((t - (T - 0.4)) / 0.4);
-    if (!bgC || bgW !== w || bgH !== h) {
+  function tunnel(ctx, w, h, t, T, cx, cy, o = {}) {
+    const M = Math.max(w, h), col = o.col || '#b48aff', col2 = o.col2 || '#7dffb0', calm = !!o.calm, lite = calm || !!o.lite;
+    const open = cl(t / 0.45), exit = cl((t - (T - 0.4)) / 0.4), dz = calm ? 0 : 1;
+    const ox = w / 2 + Math.sin(t * 1.3) * M * 0.018 * dz, oy = h / 2 + Math.cos(t * 1.1) * M * 0.012 * dz;
+    const tz = t * 0.85 + 0.07 * Math.sin(t * 5.5) * dz, twist = t * 0.25;
+    const key = w + 'x' + h + col;
+    if (!bgC || bgK !== key) {
       bgC = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, M * 0.7);
-      bgC.addColorStop(0, '#3a1466'); bgC.addColorStop(0.45, '#170732'); bgC.addColorStop(1, '#040109');
-      bgW = w; bgH = h;
+      bgC.addColorStop(0, mixHex('#3a1466', col, 0.6)); bgC.addColorStop(0.45, mixHex('#170732', col, 0.25)); bgC.addColorStop(1, '#040109');
+      bgK = key;
     }
     ctx.save();
     // Se abre un remolino donde estaba tu Pokémon y llena la pantalla.
     const R = open * open * M * 1.25;
     ctx.beginPath(); ctx.arc(cx + (w / 2 - cx) * open, cy + (h / 2 - cy) * open, Math.max(1, R), 0, TAU); ctx.clip();
     ctx.fillStyle = bgC; ctx.fillRect(0, 0, w, h);
-    const ox = w / 2, oy = h / 2;
-    // Anillos octogonales que se acercan (perspectiva) y giran.
-    for (let i = 0; i < 11; i++) {
-      const z = (i / 11 + t * 0.85) % 1, r = 6 + Math.pow(z, 2.3) * M * 0.85;
-      ctx.globalAlpha = z * 0.8;
-      ctx.strokeStyle = i % 3 === 0 ? '#7dffb0' : i % 3 === 1 ? '#b48aff' : '#5a3a9a';
-      ctx.lineWidth = 1 + z * 4;
-      ctx.beginPath();
-      for (let j = 0; j <= 8; j++) { const an = j / 8 * TAU + t * (i % 2 ? 0.6 : -0.4) + i; const px = ox + Math.cos(an) * r, py = oy + Math.sin(an) * r * 0.72; if (j) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
-      ctx.stroke();
+    // El pasillo: sus 8 aristas, del fondo a la pantalla, del color del tipo.
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let j = 0; j < 8; j++) {
+      const an = j / 8 * TAU + twist;
+      ctx.moveTo(ox + Math.cos(an) * 6, oy + Math.sin(an) * 6 * 0.72); ctx.lineTo(ox + Math.cos(an) * M, oy + Math.sin(an) * M * 0.72);
     }
-    // Rayas de luz que salen del centro.
-    ctx.strokeStyle = '#e8dcff'; ctx.lineWidth = 2;
-    for (let i = 0; i < 34; i++) {
+    ctx.stroke();
+    // Marcos octogonales del pasillo que se acercan (perspectiva), ondulan y giran más cuanto más cerca.
+    const N = 12, wob = calm ? 0 : lite ? 0.035 : 0.06;
+    const ring = (r, rot, i, dx) => {
+      ctx.beginPath();
+      for (let j = 0; j <= 8; j++) {
+        const an = j / 8 * TAU + rot, q = 1 + wob * Math.sin((j % 8) * 2.7 + t * 6 + i * 1.3);
+        const px = ox + dx + Math.cos(an) * r * q, py = oy + Math.sin(an) * r * q * 0.72;
+        if (j) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.stroke();
+    };
+    for (let i = 0; i < N; i++) {
+      const z = (i / N + tz) % 1, r = 6 + Math.pow(z, 2.3) * M * 0.85, rot = twist + z * z * 0.7 * dz;
+      ctx.lineWidth = 1 + z * 4;
+      if (!lite && z > 0.35) {
+        const sp = (2 + z * 7) * (1 + 0.6 * Math.sin(t * 9 + i));
+        ctx.globalAlpha = z * 0.3;
+        ctx.strokeStyle = '#ff3b6b'; ring(r, rot, i, -sp);
+        ctx.strokeStyle = '#3bf0ff'; ring(r, rot, i, sp);
+      }
+      ctx.globalAlpha = z * 0.85;
+      ctx.strokeStyle = i % 3 === 2 ? '#c9a6ff' : i % 3 === 1 ? col2 : col;   // (uno de cada tres, el lila del Mundo Distorsión)
+      ring(r, rot, i, 0);
+    }
+    // Ondas de distorsión que salen del fondo.
+    if (!calm) {
+      ctx.strokeStyle = '#f4ecff';
+      for (let i = 0; i < 3; i++) {
+        const k = (t * 0.9 + i / 3) % 1, r = 20 + k * k * M * 0.9;
+        ctx.globalAlpha = (1 - k) * 0.4; ctx.lineWidth = 2 + k * 9;
+        ctx.beginPath();
+        for (let j = 0; j <= 24; j++) {
+          const an = j / 24 * TAU, rr = r * (1 + 0.05 * Math.sin(an * 5 + t * 8 + i));
+          if (j) ctx.lineTo(ox + Math.cos(an) * rr, oy + Math.sin(an) * rr * 0.72); else ctx.moveTo(ox + Math.cos(an) * rr, oy + Math.sin(an) * rr * 0.72);
+        }
+        ctx.stroke();
+      }
+    }
+    // Rayas de luz que salen del centro (blancas y del segundo color).
+    ctx.lineWidth = 2;
+    for (let i = 0, n = lite ? 20 : 34; i < n; i++) {
       const an = H(i, 5, 31) * TAU, d = (H(i, 6, 31) + t * 1.5) % 1, r0 = Math.pow(d, 2) * M * 0.75, r1 = r0 + 10 + d * 60;
-      ctx.globalAlpha = d * 0.9;
+      ctx.globalAlpha = d * 0.9; ctx.strokeStyle = i % 2 ? '#e8dcff' : col2;
       ctx.beginPath(); ctx.moveTo(ox + Math.cos(an) * r0, oy + Math.sin(an) * r0 * 0.75); ctx.lineTo(ox + Math.cos(an) * r1, oy + Math.sin(an) * r1 * 0.75); ctx.stroke();
+    }
+    // Al fondo del pasillo, la silueta del legendario (o de los legendarios) que se acerca, con un halo de su tipo.
+    const sil = o.sil;
+    if (sil && sil.length) {
+      const k = ease(cl((t - 0.3) / Math.max(0.1, T - 0.75))), base = h * (0.2 + 0.42 * k), a = cl((t - 0.3) / 0.35) * (1 - exit);
+      const fr = Math.floor(t * 14);
+      ctx.imageSmoothingEnabled = false;
+      for (let i = sil.length - 1; i >= 0; i--) {
+        const s = sil[i], side = i === 0 ? 0 : i === 1 ? -1 : 1, sc = (i ? 0.7 : 1) * base / s.sh;
+        const fx = ox + side * base * 0.55, fy = oy + base * (i ? -0.02 : 0.06), bh = s.sh * sc, pul = 1 + 0.06 * Math.sin(t * 7 + i);
+        ctx.globalAlpha = a * 0.2; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(fx, fy - bh * 0.42, bh * 0.5 * pul, 0, TAU); ctx.fill();
+        ctx.globalAlpha = a * 0.28; ctx.fillStyle = col2;
+        ctx.beginPath(); ctx.arc(fx, fy - bh * 0.42, bh * 0.3 * pul, 0, TAU); ctx.fill();
+        // (Distorsión: a ratos la silueta da un salto de lado, como una señal que se corta.)
+        const gj = !lite && H(fr, i, 5) > 0.84 ? (H(fr, i, 6) - 0.5) * bh * 0.12 : 0;
+        const dw = s.sw * sc, x0 = fx - s.ax * sc + gj, y0 = fy - s.ay * sc, e = Math.max(2, bh * 0.018);
+        if (s.rim) {
+          ctx.globalAlpha = a * 0.95;
+          for (const [ex, ey] of [[-e, 0], [e, 0], [0, -e], [0, e]]) ctx.drawImage(s.rim, s.sx, s.sy, s.sw, s.sh, x0 + ex, y0 + ey, dw, bh);
+        }
+        ctx.globalAlpha = a;
+        ctx.drawImage(s.img, s.sx, s.sy, s.sw, s.sh, x0, y0, dw, bh);
+      }
     }
     // Rocas del Mundo Distorsión que pasan flotando.
     for (let i = 0; i < 6; i++) {
       const an = H(i, 7, 31) * TAU, d = (H(i, 8, 31) + t * 0.55) % 1, r = Math.pow(d, 2) * M * 0.8, s = 3 + d * 26;
       const px = ox + Math.cos(an) * r, py = oy + Math.sin(an) * r * 0.75;
       ctx.globalAlpha = Math.min(1, d * 1.6);
-      ctx.fillStyle = '#2c2638'; ctx.strokeStyle = '#7dffb0'; ctx.lineWidth = 1.5;
+      ctx.fillStyle = '#2c2638'; ctx.strokeStyle = col2; ctx.lineWidth = 1.5;
       ctx.beginPath();
       for (let j = 0; j < 6; j++) { const a2 = j / 6 * TAU + i + t; const rr = s * (0.7 + H(i, j, 9) * 0.5); if (j) ctx.lineTo(px + Math.cos(a2) * rr, py + Math.sin(a2) * rr * 0.8); else ctx.moveTo(px + Math.cos(a2) * rr, py + Math.sin(a2) * rr * 0.8); }
       ctx.closePath(); ctx.fill(); ctx.stroke();
     }
+    // Cortes horizontales (la señal del Mundo Distorsión que falla), unos pocos fotogramas de cada vez.
+    if (!lite) {
+      const f = Math.floor(t * 12);
+      for (let i = 0; i < 3; i++) {
+        if (H(f, i, 91) < 0.55) continue;
+        const y = H(f, i, 92) * h, bh = 2 + H(f, i, 93) * 14, sx = (H(f, i, 94) - 0.5) * 40;
+        ctx.globalAlpha = 0.16; ctx.fillStyle = i % 2 ? col2 : '#3bf0ff'; ctx.fillRect(sx, y, w, bh);
+        ctx.globalAlpha = 0.45; ctx.fillStyle = '#ffffff'; ctx.fillRect(sx, y, w, 1);
+      }
+    }
     ctx.restore();
-    // Llegada: destello lila que se va.
+    // Llegada: destello claro (algo del color del tipo) que se va.
     if (exit > 0) {
       ctx.save();
       ctx.globalAlpha = Math.sin(exit * Math.PI) * 0.9;
-      ctx.fillStyle = '#efe4ff'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = mixHex('#efe4ff', col, 0.18); ctx.fillRect(0, 0, w, h);
       ctx.restore();
     }
     return { x: cx + (ox - cx) * ease(open), y: cy + (oy - cy) * ease(open), alpha: 1 - exit, open };
@@ -2363,5 +2448,5 @@ G.BossFX = (() => {
 
   return { pool, band, annulus, wave, cage, sky, dark, wind, orb, label, bubble, charge, clock, braille, portal, tear, zzz, helix, aura, lurk,
            box, sweep, sweepWarn, cloud, cloudShadow, heart, heartShape, tether, streak, glint, tired, status,
-           tunnel, appear, appearSprite, accent, ACC, rgba };
+           tunnel, mixHex, appear, appearSprite, accent, ACC, rgba };
 })();

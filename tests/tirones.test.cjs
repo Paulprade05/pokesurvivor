@@ -111,10 +111,41 @@ test('grieta: lo del bioma de la arena se prepara en el túnel, a pasos y con to
   assert.match(ts, /function treeShade\(bi, look\) \{[\s\S]*?const g = cv\.getContext\('2d', RD\);/);
   const p3 = read('js/world/props3d.js');
   assert.match(p3, /function\* atlasSteps\(B, pal\)/);
-  assert.equal((p3.match(/^\s*yield;$/gm) || []).length, 3, 'el atlas, en 4 pasos');
+  // (1.5, bloque J) Cada una de sus 4 texturas, a trozos (softG); y prepare sigue hasta su hora.
+  assert.equal((p3.match(/= yield\* kit\.softG\(/g) || []).length, 4, 'las 4 texturas del atlas, a trozos');
+  assert.match(p3, /while \(!r\.done && performance\.now\(\) < until\) r = it\.next\(\);/);
   assert.match(p3, /return \{ init, geo, keyOf, portal, FLORA, free, ORB, prepare,/);
   const u3 = read('js/world/ultra3d.js');
   assert.match(u3, /function prepare\(bi, ms\) \{/);
+  // (1.5, bloque J) Las texturas de roca, también a trozos antes que los modelos; y el lienzo 3D nace con su alto máximo en el PC.
+  assert.match(u3, /rockPend\.set\(rk, it = rockMatG\(bi, cr\)\)/);
+  assert.match(u3, /grow\(Wl, Math\.min\(Math\.max\(lim, Hl\), Hl \* \(mob \? 1 : 4\)\)\)/);
+});
+
+test('texturas 3D a trozos (village3d softG, 1.5 bloque J): cede cada pocos ms y pinta lo mismo que de una vez', () => {
+  const clock = { t: 0 };
+  const puts = [];
+  const ctx2d = () => ({ createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData: id => puts.push(id.data.slice()), fillRect() {}, drawImage() {} });
+  const G = { U: { IOS: false, freeCanvas() {} }, Settings: { fx: 2, touch: false }, Icons: { draw() {} }, Tileset: { pal: () => null } };
+  const sb = vm.createContext({ G, Math, JSON, console, performance: { now: () => clock.t }, setTimeout: () => 0, clearTimeout() {},
+    document: { createElement: () => ({ width: 1, height: 1, getContext: () => ctx2d() }) }, location: { search: '' },
+    localStorage: { getItem: () => null, setItem() {} } });
+  for (const f of ['js/data/village.js', 'js/data/home.js', 'js/world/village3d.js']) vm.runInContext(read(f), sb, { filename: f });
+  const K = G.Village3D.paint;
+  // Cada píxel «tarda» 0,01 ms: 64×64 son 41 ms de una vez.
+  const fn = (x, y) => { clock.t += 0.01; return [x * 4, y * 4, (x ^ y) & 255]; };
+  const it = K.softG(64, 64, fn, 2);
+  let r, yields = 0, longest = 0;
+  for (;;) { const t0 = clock.t; r = it.next(); longest = Math.max(longest, clock.t - t0); if (r.done) break; yields++; }
+  assert.ok(yields >= 10, 'cede: ' + yields);
+  assert.ok(longest < 5, 'ningún trozo pasa de unos ms: ' + longest.toFixed(1));
+  K.soft(64, 64, fn);
+  assert.equal(puts.length, 2);
+  assert.deepEqual(puts[0], puts[1], 'los mismos píxeles');
+  // La corteza y el follaje, con su color por píxel aparte (para pintarlos a trozos).
+  assert.equal(typeof K.barkPx(32, ['#111111', '#222222', '#333333', '#444444'], 5), 'function');
+  assert.equal(typeof K.foliagePx(32, ['#111111', '#222222', '#333333', '#444444'], 21), 'function');
 });
 
 test('tools/perf.cjs: escenas de multitud y lluvia de proyectiles, y los tirones de más de 33 ms', () => {

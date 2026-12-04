@@ -53,16 +53,14 @@ G.Props3D = (() => {
     const r4 = a => a.length >= 4 ? a.slice(0, 4) : kit ? kit.ramp(a[a.length > 1 ? 1 : 0]) : [a[0], a[0], a[0], a[0]];
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S);
     if (kit) {
-      const b = kit.bark(h, r4(trunk.length > 1 ? [shadeH(trunk[0], -0.2), trunk[0], trunk[1], shadeH(trunk[1], 0.2)] : trunk), 9);
-      yield;
-      const f = kit.foliage(h, r4(leaf.length > 1 ? leaf : kit.ramp(leaf[0])), 23);
-      yield;
-      const st = kit.soft(h, h, (x, y) => {
+      // (1.5, bloque J) Cada textura a trozos (softG: cede cada ~2 ms). De una vez eran 15-33 ms cada una: tirones en la absorción.
+      const b = yield* kit.softG(h, h, kit.barkPx(h, r4(trunk.length > 1 ? [shadeH(trunk[0], -0.2), trunk[0], trunk[1], shadeH(trunk[1], 0.2)] : trunk), 9));
+      const f = yield* kit.softG(h, h, kit.foliagePx(h, r4(leaf.length > 1 ? leaf : kit.ramp(leaf[0])), 23));
+      const st = yield* kit.softG(h, h, (x, y) => {
         const n = kit.pn(x, y, h / 4, 41, h), d = kit.pn(x, y, h / 12, 43, h);
         return kit.tone(r4(rock), 0.2 + n * 0.7 + (d - 0.5) * 0.45);
       });
-      yield;
-      const cap = kit.soft(h, h / 2, (x, y) => {
+      const cap = yield* kit.softG(h, h / 2, (x, y) => {
         // Sombrero rojo de seta con lunares blancos suaves (las setas explosivas).
         const t = y / (h / 2);
         let c = kit.tone(['#5a1410', '#a8281c', '#e04a2e', '#ff8a5e'], 0.9 - t * 0.7 + (kit.pn(x, y, 10, 71, h) - 0.5) * 0.2);
@@ -73,6 +71,7 @@ G.Props3D = (() => {
         }
         return c;
       });
+      yield;
       g.drawImage(b, 0, 0); g.drawImage(f, h, 0); g.drawImage(st, 0, h); g.drawImage(cap, h, h);
       for (const c of [b, f, st, cap]) G.U.freeCanvas(c);
     } else {
@@ -127,14 +126,16 @@ G.Props3D = (() => {
    * Espera a la paleta del tileset (con ella se pinta el atlas: si no, saldría con otros tonos que el de siempre).
    */
   const pend = new Map();
-  function prepare(bi) {
+  // (1.5, bloque J) until: sigue dando pasos (cortos, ver atlasSteps) hasta esa hora; sin él, uno.
+  function prepare(bi, until = 0) {
     if (kits.has(bi) || !T) return true;
     const B = G.Tiles.BIOMES[bi], pal = G.Tileset.pal(bi);
     if (!B) return true;
     if (!pal) return false;
     let it = pend.get(bi);
     if (!it) pend.set(bi, it = atlasSteps(B, pal));
-    const r = it.next();
+    let r = it.next();
+    while (!r.done && performance.now() < until) r = it.next();
     if (!r.done) return false;
     pend.delete(bi);
     makeKit(bi, B, pal, r.value);

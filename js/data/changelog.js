@@ -63,6 +63,13 @@ G.CHANGELOG = [
     ["Mejoras en 1080p: «Tus Pokémon» ya no se corta por abajo.",
      "Upgrades at 1080p: «Your Pokémon» is no longer cut off at the bottom."]] },
   { d: '2026-12-03', title: ["Estadísticas como en los juegos", "Stats like in the games"], new: [
+  { d: '2026-12-03', title: ["Viaje de la grieta nuevo", "New rift journey"], new: [
+    ["Viaje de la grieta nuevo: el túnel es un pasillo del color del tipo del legendario y, al fondo, su silueta (o las de todos, si son varios) se acerca hasta que llegas. Más distorsión: el pasillo ondula y se mece, los anillos se desdoblan en rojo y cian, salen ondas del fondo, la señal se corta a ratos y la grieta tira del aire al absorberte. Con «Menos sacudidas y destellos», sin lo que se mueve.",
+     "New rift journey: the tunnel is a corridor in the colour of the legendary's type and, at the end, its silhouette (or all of them, if there are several) gets closer until you arrive. More distortion: the corridor ripples and sways, the rings split into red and cyan, waves come out of the end, the signal glitches now and then and the rift pulls the air in when it absorbs you. With «Less shaking and flashing», without the moving parts."]],
+  fix: [
+    ["Alta y Ultra: menos tirones al entrar en la grieta. Lo 3D de la arena se prepara a trozos más pequeños (antes, pasos de 15-45 ms mientras la grieta te absorbía) y el lienzo 3D ya no cambia de tamaño al llegar.",
+     "High and Ultra: less stutter when entering a rift. The arena's 3D is prepared in smaller pieces (before, 15-45 ms steps while the rift was absorbing you) and the 3D canvas no longer resizes when you arrive."]] },
+  { d: '2026-12-03', title: ["Estadísticas como en los juegos","Stats like in the games"], new: [
     ["Estadísticas como en los juegos: en vez de «Ataque ×2,89», tu Pokémon tiene números clásicos («At. Esp. 242»). Parten de su número oficial (Charizard, At. Esp. 109) y suben en la misma proporción que de verdad, con tus Mejoras ya dentro desde el minuto 0. Sólo cambia cómo se ven: el daño, la vida y la velocidad son los mismos.",
      "Stats like in the games: instead of «Attack ×2.89», your Pokémon has classic numbers («Sp. Atk 242»). They start from its official stat (Charizard, Sp. Atk 109) and grow in the same proportion as the real ones, with your Upgrades already included from minute 0. Only how they look changes: damage, HP and speed are the same."],
     ["Pausa: PS, Ataque, At. Esp., Defensa, Def. Esp. y Velocidad con su barra y lo que tenías al empezar → lo que han subido. Los PS van con tu barra de vida real (312 / 356) al lado.",
