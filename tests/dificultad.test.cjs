@@ -60,6 +60,7 @@ test('tramo final: el golpe de un enemigo normal sube ×1,23 del lateDmg del 20 
   G.EnemyMgr = { count: 0, add() {}, all: () => [], bosses: () => [], bossAlive: () => false };
   G.Events = { golden: false }; G.Sprites = { hasShiny: () => false, hovers: () => false, preload() {} };
   G.Camera = { kick() {} }; G.Audio = { sfx() {} };
+  G.World = { keepIn: () => false };   // (1.5, bloque K: make deja dentro del mapa)
   vm.runInContext(source('js/systems/spawner.js'), ctx, { filename: 'spawner.js' });
   G.Director.reset();
   const E = G.Enemies, def = { dex: 1, name: 'P0', hp: 100, dmg: 10, behavior: 'chaser' }, who = [{ x: 0, y: 0 }];

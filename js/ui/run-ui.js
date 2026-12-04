@@ -859,7 +859,55 @@ G.RunUI = (() => {
     return `<div class="fs-pg pz-main" data-pg="atk"><section class="ps-card pz-card pz-atk"><h3><span>Ataques y evoluciones</span> <small>${pl.moves.length}/${pl.maxMoves}</small>
         <span class="pz-legend"><span>Daño</span> · <span>%</span> · <span>Por segundo</span></span></h3><div class="pz-rows">${rows.join('')}</div></section>${pzPassives(pl, used)}</div>
       <div class="fs-pg pz-side" data-pg="pas">${pzBuild(pl)}${abil}${item}${zCard(pl)}</div>
-      <div class="fs-pg" data-pg="stats">${pzStats(pl)}</div>`;
+      <div class="fs-pg" data-pg="stats">${pzStats(pl)}</div>
+      <div class="fs-pg pz-map" data-pg="map">${pzMap(pl)}</div>`;
+  }
+
+  /*
+   * (1.5, bloque K) Página «Mapa»: lo explorado del mapa (world/explore.js dibuja el lienzo al enseñarla: drawPauseMap) y,
+   * al lado, qué es cada cosa y cuánto llevas descubierto. Los encuentros, sólo los de tipos que ya has visto.
+   */
+  function pzMap(pl) {
+    const E = G.Encounters, X = G.Explore, coop = G.Coop.active && G.Game.everyone().length > 1;
+    const key = (col, txt, ico) => `<li><span class="pzm-dot" style="--c:${col}">${ico ? G.Icons.html(ico, 18) : ''}</span><span>${G.T(txt)}</span></li>`;
+    const NAME = { shop: 'Tienda', egg: 'Huevo', smeargle: 'Pintor', machine: 'Mejora', temple: 'Templo de vitaminas',
+                   challenge: 'Santuario de reto', curse: 'Santuario maldito' };
+    const ICO = { temple: 'hpup', challenge: 'type:fighting', curse: 'curse' };
+    const types = E && E.list ? [...new Set(E.list.filter(e => X.explored(e.x, e.y)).map(e => e.type))] : [];
+    const enc = types.filter(t => NAME[t]).map(t => {
+      const M = E.MARK && E.MARK[t], T = E.TYPES[t];
+      return key((M && M.col) || (T && T.col) || '#fff', NAME[t], (M && M.ico) || ICO[t]);
+    });
+    const pct = Math.round(X.share() * 100);
+    return `<div class="pzm-box"><canvas id="pause-map" aria-label="${G.T('Mapa de lo explorado')}"></canvas></div>
+      <section class="ps-card pz-card pzm-key"><h3><span>${G.T('Mapa')}</span></h3>
+        <p class="pzm-pct"><b>${pct} %</b> <span>${G.T('explorado')}</span></p>
+        <ul>${key('#ffd23f', 'Tú')}${coop ? key('#5fb4ff', 'Compañeros') : ''}${pl.companion && !pl.companion.egg ? key('#7be08a', 'Tu compañero') : ''}${enc.join('')}</ul>
+        <p class="pzm-tip">${G.T('Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.')}</p></section>`;
+  }
+  /** Dibuja el mapa de la pausa (si su página se ve). */
+  function drawPauseMap() {
+    const cv = $('pause-map');
+    if (!cv || $('pause-sum').dataset.page !== 'map' || !G.UI.isOpen('scr-pause')) return;
+    G.Explore.drawMap(cv, G.Game.player, G.Game.everyone());
+  }
+  addEventListener('resize', () => requestAnimationFrame(drawPauseMap));
+  /**
+   * (1.5, bloque K) Tecla M (game.js): con la pausa arriba del todo, cambia entre el mapa y la primera página; jugando
+   * (open: la función que abre la pausa), la abre en el mapa. true si ha hecho algo.
+   */
+  function mapKey(open) {
+    const others = [...document.querySelectorAll('.scr:not(.hidden)')].some(s => s.id !== 'scr-pause');
+    if (others) return false;
+    if (G.UI.isOpen('scr-pause')) {
+      setPage('scr-pause', 'pause-sum', $('pause-sum').dataset.page === 'map' ? 'atk' : 'map');
+      return true;
+    }
+    if (!open) return false;
+    open();
+    if (!G.UI.isOpen('scr-pause')) return false;
+    setPage('scr-pause', 'pause-sum', 'map');
+    return true;
   }
 
   /** Pista de teclas de la pausa, con las que haya elegido el jugador (Ajustes > Controles). */
@@ -869,7 +917,7 @@ G.RunUI = (() => {
     const pl = G.Game.player, z = pl && G.Combat.zOf(pl);
     return k(I.moveLabel()) + ' moverse · ' + (sl.join() === '1,2,3,4' ? k(1) + '–' + k(4) : sl.map(k).join(' '))
       + ' movimiento · ' + k(I.keyLabel('prev')) + '/' + k(I.keyLabel('next')) + ' ciclar · '
-      + (z ? k(I.keyLabel('zmove')) + ' movimiento Z · ' : G.Mega && G.Mega.of(pl) ? k(I.keyLabel('zmove')) + ' megaevolución · ' : '') + k('Esc') + ' pausa';
+      + (z ? k(I.keyLabel('zmove')) + ' movimiento Z · ' : G.Mega && G.Mega.of(pl) ? k(I.keyLabel('zmove')) + ' megaevolución · ' : '') + k('Esc') + ' pausa · ' + k('M') + ' mapa';
   }
 
   /** (mando, 21-11-2026) La misma pista con los botones del mando elegidos (Ajustes > Controles > Con mando). */
@@ -926,6 +974,7 @@ G.RunUI = (() => {
     }
     coopHp = pl.hp;
     pauseHead();
+    drawPauseMap();                 // (1.5, bloque K) en grupo la partida sigue: el mapa, al día
   }
 
   function showPause(coop = false) {
@@ -970,6 +1019,7 @@ G.RunUI = (() => {
     }
     $(box).dataset.page = pg;
     $(box).scrollTop = 0;
+    if (pg === 'map') drawPauseMap();
   }
   for (const [scr, box] of [['scr-pause', 'pause-sum'], ['scr-over', 'over-stats']]) {
     $(scr).querySelectorAll('.fs-page').forEach(t => { t.onclick = () => setPage(scr, box, t.dataset.page); });
@@ -982,6 +1032,7 @@ G.RunUI = (() => {
   }
 
   return { showLevelUp, reroll, toggleDiscard, showItemChoice, showBond, pickBond, bondBack, pick, setWaiting, closeLevelUp, showOver, wirePause, showPause, KIND_NAME,
+           mapKey, drawPauseMap,
            // (1.0, bloque E) Piezas de las cartas para las pantallas de los encuentros (ui/encounter-ui.js).
            parts: { cardEl, headIcons, guard, guarded, fitCards, badge, lvBadge, rarBadge, itemLines, itemEvo, itemProg, moveChips, atkRar, rarGems, slotRar } };
 })();

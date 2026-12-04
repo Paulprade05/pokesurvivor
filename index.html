@@ -130,7 +130,7 @@
 }
 </script>
 
-<link rel="stylesheet" href="css/style.css?v=a2534a3c38">
+<link rel="stylesheet" href="css/style.css?v=be2f8dd105">
 <script src="js/core/locales.js?v=0c3fd21e64"></script>
 <script src="js/noframe.js"></script>
 </head>
@@ -1022,7 +1022,7 @@
 </section>
 
 <!-- Pausa: plantilla «Menú». A la izquierda tu Pokémon y los botones (la zona con cursor: ↑ ↓, desde abajo vuelve
-     arriba); a la derecha, para leer, tres páginas con LB / RB (run-ui.js pauseSummary). En grupo la partida sigue:
+     arriba); a la derecha, para leer, cuatro páginas con LB / RB (run-ui.js pauseSummary; la 4.ª, el mapa, también con M). En grupo la partida sigue:
      aviso, borde rojo si te dan y tu vida a la vista. -->
 <section id="scr-pause" class="scr dim fs-scr hidden">
   <div class="box fs t-menu">
@@ -1048,11 +1048,12 @@
           <button class="fs-page on" type="button" role="tab" aria-selected="true" data-page="atk">Ataques y pasivas</button>
           <button class="fs-page" type="button" role="tab" aria-selected="false" data-page="pas">Objetos y build</button>
           <button class="fs-page" type="button" role="tab" aria-selected="false" data-page="stats">Estadísticas</button>
+          <button class="fs-page" type="button" role="tab" aria-selected="false" data-page="map">Mapa</button>
           <span class="pad-hint" data-pad-act="tabNext"></span>
         </div>
         <div id="pause-sum" class="fs-scroll pause-sum" data-page="atk"></div>
         <div class="pause-hint">
-          <p class="kbd-hint"><kbd>WASD</kbd> moverse · <kbd>1</kbd>–<kbd>4</kbd> movimiento · <kbd>Q</kbd>/<kbd>E</kbd> ciclar · <kbd>Esc</kbd> pausa</p>
+          <p class="kbd-hint"><kbd>WASD</kbd> moverse · <kbd>1</kbd>–<kbd>4</kbd> movimiento · <kbd>Q</kbd>/<kbd>E</kbd> ciclar · <kbd>Esc</kbd> pausa · <kbd>M</kbd> mapa</p>
           <p class="pad-hint" id="pause-pad-hint"></p>
           <p class="touch-hint">Arrastra el dedo para moverte · toca un ataque para cambiarlo</p>
         </div>
@@ -1149,6 +1150,6 @@
 </section>
 
 <!-- datos generados -->
-<script defer src="js/app.min.js?v=b02217fd93"></script>
+<script defer src="js/app.min.js?v=5c64258d51"></script>
 </body>
 </html>

@@ -6,6 +6,11 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-04', title: ["Mapa con borde y mapa en la pausa", "A map with edges and a map in the pause menu"], new: [
+    ["El mapa ya no es infinito: es grande (unos 30 minutos para recorrerlo entero a paso normal) y acaba en acantilados, bosques cerrados y agua, como en Mundo Misterioso. Nada sale del mapa: ni tú, ni tu compañero, ni los Pokémon salvajes, ni los ataques.",
+     "The map is no longer endless: it's big (about 30 minutes to cover it all at a normal pace) and ends in cliffs, thick forests and water, like in Mystery Dungeon. Nothing leaves the map: not you, your partner, wild Pokémon or attacks."],
+    ["Pausa › Mapa (LB / RB, tocando la pestaña o con la tecla M): lo que ya has explorado, con la niebla en lo que no; dónde estás tú y tus compañeros de grupo, los encuentros que has visto con el color de su marca y cuánto llevas explorado.",
+     "Pause › Map (LB / RB, tapping the tab or the M key): what you have already explored, with fog over the rest; where you and your teammates are, the encounters you've seen in their marker colour and how much you've explored."]] },
   { d: '2026-12-03', title: ["Estadísticas como en los juegos", "Stats like in the games"], new: [
     ["Estadísticas como en los juegos: en vez de «Ataque ×2,89», tu Pokémon tiene números clásicos («At. Esp. 242»). Parten de su número oficial (Charizard, At. Esp. 109) y suben en la misma proporción que de verdad, con tus Mejoras ya dentro desde el minuto 0. Sólo cambia cómo se ven: el daño, la vida y la velocidad son los mismos.",
      "Stats like in the games: instead of «Attack ×2.89», your Pokémon has classic numbers («Sp. Atk 242»). They start from its official stat (Charizard, Sp. Atk 109) and grow in the same proportion as the real ones, with your Upgrades already included from minute 0. Only how they look changes: damage, HP and speed are the same."],

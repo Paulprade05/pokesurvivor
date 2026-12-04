@@ -3347,5 +3347,9 @@ G.I18n.add({
 G.I18n.add({
   'PS': 'HP', 'Como en los juegos': 'As in the games', 'al empezar → ahora': 'at the start → now', 'Oficial': 'Official',
   'al empezar → al acabar': 'at the start → at the end',
+  // (1.5, bloque K) Mapa finito y mapa de la pausa
+  'Mapa': 'Map', 'mapa': 'map', 'pausa ·': 'pause ·', 'explorado': 'explored', 'Mapa de lo explorado': 'Map of what you have explored',
+  'Tu compañero': 'Your partner', 'Tienda': 'Shop', 'Huevo': 'Egg', 'Pintor': 'Painter', 'Mejora': 'Upgrade',
+  'Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.': 'The dark parts are still unexplored. The map ends at cliffs and water.',
   'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).'
 });

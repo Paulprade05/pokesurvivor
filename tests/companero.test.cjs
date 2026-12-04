@@ -31,7 +31,7 @@ function boot() {
     Reg: { v1: { companion: (...a) => reg.push(a), compHit() {}, buy() {}, vitamin() {}, encounter() {} } },
     Audio: { sfx() {} }, FX, Spawner: { say: t => said.push(t) }, Camera: { sees: () => true }, LIFT: 18,
     Sprites: { Animator, preload() {}, bodyRadius: () => 12, bodyHeight: () => 30, dirFromAngle: () => 0, can: () => true, drawShadow() {} },
-    World: { isFree: () => true, collide() {} }, Weather: { mult: () => 1 }, Stats: { taken: () => 1 }, VFX: { forMove: () => ({}) },
+    World: { isFree: () => true, collide() {}, keepIn: () => false }, Weather: { mult: () => 1 }, Stats: { taken: () => 1 }, VFX: { forMove: () => ({}) },
     Projectiles: { clearOrbs() {}, spawn: p => G._shots.push(p),
       nearest: (list, x, y, r) => { let b = null, bd = r * r; for (const e of list) { const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (!e.dead && d < bd) { bd = d; b = e; } } return b; } },
     EnemyMgr: { all: () => G._enemies, queryCircle: (x, y, r) => G._enemies.filter(e => (e.x - x) ** 2 + (e.y - y) ** 2 <= (r + e.r) ** 2) },

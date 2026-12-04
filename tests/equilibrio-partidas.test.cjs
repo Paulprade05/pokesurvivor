@@ -118,7 +118,7 @@ function rift(myTypes) {
   const sent = [];
   G.Coop = { active: true, isHost: true, broadcast: ev => sent.push(ev), toHost() {}, scale: () => 1 };
   G.Judgment = { AT: 1800 };
-  G.World = { TS: 48, isFree: () => true };
+  G.World = { TS: 48, isFree: () => true, keepIn: () => false, outside: () => false };   // (keepIn/outside: mapa finito, 1.5 bloque K)
   G.Audio = { sfx() {} }; G.FX = { ring() {} }; G.Touch = { reset() {} };
   G.Sprites = { hasShiny: () => false, preload() {}, Animator: class { constructor() { this.dir = 0; } } };
   G.DB = { save: { legends: {} } };

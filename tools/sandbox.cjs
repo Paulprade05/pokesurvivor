@@ -56,7 +56,7 @@ G.VFX = { forMove: () => VIS, forType: () => VIS, spins: () => false, isDir: () 
 G.Audio = { sfx: noop, music: noop };
 const NONE = Object.freeze([]);
 G.World = { isWall: () => false, isFree: () => true, collide: noop, propsInCircle: () => NONE, damageProp: noop,
-            projectileBlock: () => null, nearestBreakable: () => null, isLiquid: () => false };
+            projectileBlock: () => null, nearestBreakable: () => null, isLiquid: () => false, outside: () => false, keepIn: () => false };
 G.Camera = { x: 0, y: 0, w: 768, h: 432, kick: noop, sees(x, y, pad = 60) { return Math.abs(x - this.x) <= 384 + pad && Math.abs(y - this.y) <= 216 + pad; },
              left() { return this.x - 384; }, top() { return this.y - 216; } };
 G.Coop = { active: false, isHost: false, cast: noop, hit: noop, status: noop };

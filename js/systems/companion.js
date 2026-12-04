@@ -206,6 +206,7 @@ G.Companion = (() => {
       c.x += nx * sp; c.y += ny * sp;
       c.r = c.r0;
       G.World.collide(c);
+      G.World.keepIn(c);              // (1.5, bloque K)
       const got = Math.hypot(c.x - x0, c.y - y0);
       c.stuck = got < sp * 0.25 && dp > 160 ? c.stuck + dt : 0;
       c.anim.dir = G.Sprites.dirFromAngle(Math.atan2(ny, nx));
