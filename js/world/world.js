@@ -1,4 +1,4 @@
-/* ============ world.js — arena abierta infinita con obstáculos ============
+/* ============ world.js — mapa abierto (finito desde la 1.5, bloque K) con obstáculos ============
  *
  * Terreno por tile, determinista (ruido de valor con semilla):
  *   floor   suelo (con manchas de tierra)
@@ -33,6 +33,13 @@
  * trampas los de PMD y lo demás con la paleta del tileset a 24 px por casilla; en las arboledas, entre dos árboles
  * queda siempre una casilla libre (WV 4): como cada árbol se ve como un trozo de pared, lo que parece paso es paso.
  *
+ * (1.5, bloque K, 03-12-2026, el dueño: «ya no quiero que el mapa sea infinito, quiero que sea grande… como para tener que
+ * explorarlo en 30 minutos») El mapa es un cuadrado de 2·HALF casillas de lado alrededor del inicio. El borde es natural,
+ * como en Mundo Misterioso: una franja de paredes (acantilados o arboledas, según el tileset) de ancho irregular, con
+ * tramos de agua delante (edgeTerrain). Más allá, todo pared. Por si algo cruza las paredes (los que vuelan, los fantasma,
+ * los que excavan, los proyectiles), keepIn/outside los dejan dentro de bounds() en el mapa (no en la arena de la grieta,
+ * que está muy lejos: inMap). La cuenta del tamaño, en docs/2.0-ESTADO.md «1.5 · Bloque K».
+ *
  * Coordenadas: (x, y) de una entidad = sus PIES, en el plano del suelo.
  * Los chunks se separan en DATOS (baratos, siempre) e IMAGEN (horneada a
  * resolución de arte y sólo para los visibles).
@@ -52,9 +59,15 @@ G.World = (() => {
   const TS = 48;                           // tamaño de tile en mundo
   const GS = TS / PT;                      // unidades de mundo por px del pintor (3)
   const CW = N * TS;                       // tamaño de chunk en mundo (768)
-  const WV = 4;                            // versión del mundo (1: casillas de 32, sin `wv`; 2: casillas de 48; 3: terreno
+  const WV = 5;                            // versión del mundo (1: casillas de 32, sin `wv`; 2: casillas de 48; 3: terreno
                                            //  limpio y arboledas con paso, bloque 6; 4: arboledas con una casilla libre
-                                           //  entre árboles, bloque 6b)
+                                           //  entre árboles, bloque 6b; 5: mapa finito con borde, 1.5 bloque K)
+  // (1.5, bloque K) Mapa finito: casillas [-HALF, HALF) en los dos ejes (9600 × 9600 unidades). LIM: su borde en unidades.
+  //  FAR: más allá ya no es el mapa (la arena de la grieta va a 5000+ casillas): ahí no se limita nada.
+  const HALF = 100, LIM = HALF * TS, FAR = LIM + 40 * TS;
+  // Franja del borde, en casillas desde el límite hacia dentro: pared hasta EDGE_W + EDGE_V·ruido (2-6) y, a tramos,
+  //  agua delante de la pared (hasta SHORE más).
+  const EDGE_W = 2, EDGE_V = 4, SHORE = 3;
   const FLOOR = 0, WALL = 1, LIQUID = 2;
   const KIND = ['floor', 'wall', 'liquid'];
 
@@ -144,8 +157,25 @@ G.World = (() => {
     return FLOOR;
   }
 
+  /**
+   * (1.5, bloque K) El borde del mapa: WALL, LIQUID o -1 (nada: el terreno de siempre). e = casillas hasta el límite
+   * (0 = la última de dentro; < 0, fuera). La pared tiene un ancho que varía despacio (fbm) y, en algunos tramos, un
+   * agua delante: se ve como un acantilado o un bosque cerrado con su orilla, no como una pared recta.
+   */
+  function edgeTerrain(tx, ty) {
+    const e = Math.min(tx + HALF, HALF - 1 - tx, ty + HALF, HALF - 1 - ty);
+    if (e >= EDGE_W + EDGE_V + SHORE) return -1;
+    if (e < EDGE_W) return WALL;
+    const wall = EDGE_W + EDGE_V * fbm(tx / 7, ty / 7, seed + 404);
+    if (e < wall) return WALL;
+    if (e < wall + SHORE * G.U.clamp((fbm(tx / 9, ty / 9, seed + 505) - 0.5) * 4, 0, 1)) return LIQUID;
+    return -1;
+  }
+
   /** El ruido del terreno, sin limpiar. */
   function terrainNoise(tx, ty) {
+    const b = edgeTerrain(tx, ty);
+    if (b >= 0) return b;
     const d = Math.hypot(tx, ty);
     if (d < 6) return FLOOR;                          // claro inicial
     const ramp = G.U.clamp((d - 6) / 5.33, 0, 1);    // aparición suave
@@ -1177,7 +1207,32 @@ G.World = (() => {
   }
   function purgeEdges() { for (const e of edges.values()) G.U.freeCanvas(e.cv); edges.clear(); }
 
+  // ---------------- límites del mapa (1.5, bloque K) ----------------
+
+  /** ¿Está (x, y) en la zona del mapa (no en la arena de la grieta, que va muy lejos)? */
+  const inMap = (x, y) => x > -FAR && x < FAR && y > -FAR && y < FAR;
+  /**
+   * Los límites del mapa, en unidades de mundo: { minX, minY, maxX, maxY } (y los mismos como x0, y0, x1, y1, los nombres
+   * que usa systems/encounters.js). Todo lo que se puede pisar está dentro, y la franja del borde también.
+   */
+  function bounds() { return { minX: -LIM, minY: -LIM, maxX: LIM, maxY: LIM, x0: -LIM, y0: -LIM, x1: LIM, y1: LIM }; }
+  /** ¿(x, y) se ha salido del mapa (a menos de m del límite cuenta como fuera)? Fuera de la zona del mapa, nunca. */
+  function outside(x, y, m = 0) {
+    return inMap(x, y) && (x < -LIM + m || x > LIM - m || y < -LIM + m || y > LIM - m);
+  }
+  /** Deja a e (con x, y) dentro del mapa, a m del límite. true si lo ha movido. */
+  function keepIn(e, m = 0) {
+    if (!inMap(e.x, e.y)) return false;
+    const a = -LIM + m, b = LIM - m;
+    const x = e.x < a ? a : e.x > b ? b : e.x, y = e.y < a ? a : e.y > b ? b : e.y;
+    if (x === e.x && y === e.y) return false;
+    e.x = x; e.y = y;
+    return true;
+  }
+
   return {
+    // (1.5, bloque K) Mapa finito.
+    HALF, LIM, bounds, outside, keepIn, inMap,
     grassField,
     TS, GS, CW, WV, reset, setBiome, biomeName, liquidKind, liquidEffect, walkable, cellAt, fillCells,
     kindAt, isWall, isLiquid, isFree, collide, projectileBlock, propsInCircle, nearestBreakable,

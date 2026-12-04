@@ -1451,7 +1451,7 @@
       for (const e of list) {
         G.Reg.actor = e;              // (las firmas que lance ahora saben de quién son: registro de la partida)
         if (e.remote) e.netUpdate(dt);
-        else e.update(dt, nearestPlayer(players, e.x, e.y) || pl);
+        else { e.update(dt, nearestPlayer(players, e.x, e.y) || pl); G.World.keepIn(e); }   // (1.5, bloque K: ni volando sale del mapa)
         e.pickAnim();
       }
       G.Reg.actor = null;

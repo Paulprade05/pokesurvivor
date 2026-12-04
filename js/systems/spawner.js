@@ -181,6 +181,9 @@ G.Spawner = (() => {
     //  Cooperativo: vida y daño ×N (los que jugáis al crearlo, G.Coop.scale; el director lo descuenta al medir: coopN).
     //  (1.0, bloque F) La maldición, aparte y encima (G.Curse): vida y daño. e.curseK: el director la descuenta al medir.
     const D = G.Director, n = G.Coop.scale(players.length), CK = G.Curse ? G.Curse.hp() : 1;
+    // (1.5, bloque K) Siempre dentro del mapa (los que vuelan salen sin mirar el terreno: fuera del borde, al borde).
+    const at = { x, y };
+    if (G.World.keepIn(at, 24)) { x = at.x; y = at.y; }
     const e = new G.Enemy(def, x, y, scaled(G.Enemies.scale(t), n * hpK(t) * lateHp(t) * G.Enemies.earlyHp(t) *
                                                                 G.Enemies.hpBase(t) * (D ? D.hpPart() : 1) * CK * (o.hp || 1)));
     if (D) e.defK = D.defK();

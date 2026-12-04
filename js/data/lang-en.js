@@ -3366,5 +3366,9 @@ G.I18n.add({
   '+1 pila de ataque': '+1 Attack stack', '+1 pila de velocidad y +40% potencia': '+1 Speed stack and +40% power',
   '+1 pila de ataque y +50% duración': '+1 Attack stack and +50% duration', '{x} pilas': '{x} stacks', '({x} pilas)': '({x} stacks)',
   'Defensa o At. Esp.': 'Defense or Sp. Atk', 'Acumulaciones de velocidad': 'Speed stacks', 'Acumulaciones al azar': 'Random stacks',
+  // (1.5, bloque K) Mapa finito y mapa de la pausa
+  'Mapa': 'Map', 'mapa': 'map', 'pausa ·': 'pause ·', 'explorado': 'explored', 'Mapa de lo explorado': 'Map of what you have explored',
+  'Tu compañero': 'Your partner', 'Tienda': 'Shop', 'Huevo': 'Egg', 'Pintor': 'Painter', 'Mejora': 'Upgrade',
+  'Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.': 'The dark parts are still unexplored. The map ends at cliffs and water.',
   'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).'
 });

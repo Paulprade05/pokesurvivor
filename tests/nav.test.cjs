@@ -116,7 +116,7 @@ test('las cinco pantallas de la partida son plantillas: opacas, una zona con cur
   const order = ['btn-resume', 'pause-build', 'btn-pause-cmp', 'btn-pause-settings', 'btn-quit'].map(i => p.indexOf('id="' + i + '"'));
   assert.deepEqual(order, [...order].sort((x, y) => x - y));
   assert.ok(p.indexOf('data-nav data-nav-cols="1"') < order[0]);
-  assert.ok((p.slice(0, p.search(/<\/section>\r?\n\r?\n/)).match(/role="tab"/g) || []).length === 3);
+  assert.ok((p.slice(0, p.search(/<\/section>\r?\n\r?\n/)).match(/role="tab"/g) || []).length === 4);   // (1.5, bloque K: + Mapa)
   assert.match(html, /<script defer src="js\/ui\/nav.js"><\/script>/);
 });
 

@@ -122,6 +122,8 @@ G.Projectiles = (() => {
       }
       // Trayectoria propia (ataques únicos, combat.js: onda, péndulo, botes...). true = se acaba.
       if (p.upd && p.upd(p, dt)) { list.splice(i, 1); continue; }
+      // (1.5, bloque K) Fuera del mapa, se acaba (los que cruzan paredes no salen por el borde).
+      if (G.World.outside(p.x, p.y)) { list.splice(i, 1); continue; }
 
       // Fuera de la vista con margen generoso -> se descarta.
       // (Zoom: con la vista sin zoom, así con cualquier zoom llegan igual de lejos.)

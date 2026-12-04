@@ -645,6 +645,7 @@ G.Player = class Player {
       this.y += my / n;
       G.World.collide(this);
     }
+    G.World.keepIn(this);              // (1.5, bloque K) dentro del mapa, aunque algo lo empuje por encima del borde
     if (this.walking) this.moveAngle = Math.atan2(ay, ax);
 
     // --- terreno líquido ---
