@@ -173,7 +173,8 @@ test('en grupo el anfitrión dice dónde y qué reto es (enc a, con su número)'
   G.Fortune.of = () => 1;
   const pl = G.Game.player = { x: 0, y: 0, dead: false };
   E.reset(); E.plan.length = 0;
-  for (let t = 0; t < 600 && !E.list.length; t += 1) { G.Game.st.time = t; E.update(1, pl); }
+  // (Bloque L: 1800 s, no 600: con más encuentros en el plan el azar sembrado es otro y el reto puede tardar más.)
+  for (let t = 0; t < 1800 && !E.list.length; t += 1) { G.Game.st.time = t; E.update(1, pl); }
   const e = E.list[0];
   assert.ok(e && e.type === 'challenge' && e.nth === 1);
   assert.ok(sent.some(m => m[0] === 'enc' && m[1] === 'a' && m[2] === e.id && m[6] === 1));

@@ -3374,5 +3374,10 @@ G.I18n.add({
   'Mapa': 'Map', 'mapa': 'map', 'pausa ·': 'pause ·', 'explorado': 'explored', 'Mapa de lo explorado': 'Map of what you have explored',
   'Tu compañero': 'Your partner', 'Tienda': 'Shop', 'Huevo': 'Egg', 'Pintor': 'Painter', 'Mejora': 'Upgrade',
   'Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.': 'The dark parts are still unexplored. The map ends at cliffs and water.',
+  // (1.5, bloque L) Lugares en el mapa de la pausa
+  'Kecleon (tienda)': 'Kecleon (shop)', 'Chansey (huevo)': 'Chansey (egg)', 'Smeargle (olvidar)': 'Smeargle (forget)',
+  'Porygon (mejora)': 'Porygon (upgrade)', 'Grieta (legendarios)': 'Rift (legendaries)', 'Pokémon perdido': 'Lost Pokémon',
+  'Marca del perdido': "Lost Pokémon's goal", 'Pokémon con monedas': 'Pokémon with coins', 'Cofre con candado': 'Locked chest', 'Cofre': 'Chest',
+  'Torre de poder': 'Power tower', 'Manantial': 'Spring', 'Usado o abierto': 'Used or opened',
   'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).'
 });

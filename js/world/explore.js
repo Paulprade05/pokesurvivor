@@ -2,20 +2,35 @@
  * El dueño: «quiero meter un mapa en la pausa para ver lo que se ha explorado del mapa». Eligió una página «Mapa» en la
  * pausa (run-ui.js), junto a Ataques / Objetos / Estadísticas.
  *
- * Rejilla de baja resolución: el mapa (world.js bounds, 200 × 200 casillas) en celdas de CELL unidades (2 × 2 casillas):
- * N × N = 100 × 100 bytes. Cada celda guarda 0 (sin ver, niebla) o lo que hay (1 suelo, 2 pared, 3 agua o lava).
+ * Rejilla de baja resolución: el mapa (world.js bounds, 250 × 250 casillas desde el bloque L) en celdas de CELL unidades
+ * (2 × 2 casillas): N × N = 125 × 125 bytes. Cada celda guarda 0 (sin ver, niebla) o lo que hay (1 suelo, 2 pared, 3 agua o lava).
  * Se descubre lo que hay a R unidades de cada jugador (más o menos su pantalla), y sólo cuando cambia de celda: casi
  * nunca hace nada (no baja los FPS). En grupo, cada uno descubre alrededor de todos: todos ven el mismo mapa sin
  * mandar nada por la red. Cada partida empieza de cero (reset).
  *
  * Lo que se ve en el mapa: el terreno descubierto, tú, tus compañeros y los encuentros (systems/encounters.js) que
  * están en lo descubierto, con el color de su marca (bloque D) y su icono.
+ *
+ * (1.5, bloque L, 04-12-2026, el dueño: «quiero que en el mapa al descubrirlo se marquen los lugares de interés, templos,
+ *  santuarios, pokemon de evento, grietas, cofres etcetc.» y el mapa a 250 × 250 casillas: N 100 → 125) Lugares (PLACE,
+ *  places()): todo lo que hay en el mundo, en cuanto su sitio queda descubierto (aunque no te hayas acercado):
+ *   - encuentros (templos, santuarios de reto y malditos, Kecleon, Chansey, Smeargle, Porygon; usados, apagados; los
+ *     Pokémon que se van, fuera);
+ *   - torres de poder, manantiales, cofres y cofres con candado (world.js specialsInRect: se apuntan en `spots` al descubrir
+ *     su zona, donde el terreno ya creó sus chunks: nunca se calcula todo el mapa; usados, secos o abiertos, apagados);
+ *   - Pokémon con monedas (duendes del tesoro, events.js) mientras siguen en el mapa;
+ *   - la grieta (systems/rift.js) y el Pokémon perdido con su marca (events.js), aunque estén en la niebla: el juego ya los
+ *     anuncia y los señala en la pantalla. Se van al cerrarse o al acabar.
+ *  Nada de esto mira listas en cada fotograma: places() sólo se llama al dibujar el mapa (con la pausa abierta). En grupo,
+ *  todos ven lo mismo sin mandar nada nuevo: los encuentros, la grieta, el perdido y los cofres abiertos ya viajan por la red
+ *  y los interactivos salen de la semilla (la torre usada y el manantial seco son de cada uno, como en el juego).
  */
 G.Explore = (() => {
   const CELL = 96;                 // unidades de mundo por celda (2 casillas de 48)
   const R = 420;                   // lo que se descubre alrededor de cada jugador (la pantalla: 960 × 540)
   let N = 0, LIM = 0, seen = null, count = 0;
   const last = new Map();          // jugador -> índice de su última celda
+  const spots = new Map();         // (bloque L) torres, manantiales y cofres de lo descubierto: "tx,ty" -> { type, tx, ty, x, y }
   // Colores del dibujo (sin ver: transparente, se pinta la niebla debajo).
   const COL = [null, [104, 150, 86], [96, 102, 118], [62, 118, 196]];
   let img = null, imgCtx = null, imgData = null, dirty = true;
@@ -24,7 +39,7 @@ G.Explore = (() => {
     LIM = G.World.LIM;
     N = Math.round(2 * LIM / CELL);
     seen = new Uint8Array(N * N);
-    count = 0; last.clear(); dirty = true;
+    count = 0; last.clear(); spots.clear(); dirty = true;
     if (img) { img.width = N; img.height = N; imgCtx = img.getContext('2d'); imgData = imgCtx && imgCtx.createImageData(N, N); }
   }
 
@@ -50,13 +65,19 @@ G.Explore = (() => {
   /** Descubre el círculo de radio R alrededor de la celda (ci, cj). */
   function reveal(ci, cj) {
     const r = Math.ceil(R / CELL), r2 = (R / CELL) ** 2;
+    let added = false;
     for (let j = Math.max(0, cj - r); j <= Math.min(N - 1, cj + r); j++) {
       for (let i = Math.max(0, ci - r); i <= Math.min(N - 1, ci + r); i++) {
         const o = j * N + i;
         if (seen[o] || (i - ci) ** 2 + (j - cj) ** 2 > r2) continue;
         seen[o] = kindOf(i, j);
-        count++; dirty = true;
+        count++; dirty = true; added = true;
       }
+    }
+    // (Bloque L) Los interactivos de la zona: sus chunks ya existen (kindOf), así que sólo es leer lo ya repartido.
+    if (added && G.World.specialsInRect) {
+      const x0 = (ci - r) * CELL - LIM, y0 = (cj - r) * CELL - LIM;
+      for (const s of G.World.specialsInRect(x0, y0, x0 + (2 * r + 1) * CELL, y0 + (2 * r + 1) * CELL)) spots.set(s.tx + ',' + s.ty, s);
     }
   }
 
@@ -127,23 +148,20 @@ G.Explore = (() => {
     for (let y = 0; y < CH; y += step) for (let x = (y / step) % 2 ? step / 2 : 0; x < CW; x += step) ctx.fillRect(x, y, 1.5 * dpr, 1.5 * dpr);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(terrainImage(), ox, oy, W, W);
-    // Encuentros en lo descubierto: un disco de su color con su icono (usados: apagados).
-    const E = G.Encounters;
-    if (E && E.list) {
-      const s = Math.max(14, Math.round(W / 26));
-      for (const e of E.list) {
-        if (!explored(e.x, e.y)) continue;
-        const M = E.MARK && E.MARK[e.type], T = E.TYPES && E.TYPES[e.type];
-        const col = (M && M.col) || (T && T.col) || '#ffffff', ico = (M && M.ico) || ICO[e.type] || 'up';
-        const x = toX(e.x), y = toY(e.y), off = e.used || e.done;
-        ctx.globalAlpha = off ? 0.45 : 1;
-        ctx.fillStyle = 'rgba(10,12,20,0.75)';
-        ctx.beginPath(); ctx.arc(x, y, s * 0.62, 0, 6.2832); ctx.fill();
-        ctx.lineWidth = Math.max(2, s * 0.12); ctx.strokeStyle = col;
-        ctx.beginPath(); ctx.arc(x, y, s * 0.58, 0, 6.2832); ctx.stroke();
-        if (G.Icons && G.Icons.draw) G.Icons.draw(ctx, ico, x - s * 0.36, y - s * 0.36, s * 0.72);
-        ctx.globalAlpha = 1;
-      }
+    // (Bloque L) Lugares: un disco de su color con su icono (usados o abiertos: apagados, con el aro gris). Los muchos y
+    //  pequeños (torres, manantiales, cofres) debajo y algo menores; encima, encuentros y sucesos.
+    const s = Math.max(14, Math.round(W / 26)), list = places();
+    for (const pass of [1, 0]) for (const p of list) {
+      const P = PLACE[p.kind];
+      if (!P || !!P.small !== !!pass) continue;
+      const z = P.small ? s * 0.78 : s, x = toX(p.x), y = toY(p.y);
+      ctx.globalAlpha = p.off ? 0.42 : 1;
+      ctx.fillStyle = 'rgba(10,12,20,0.78)';
+      ctx.beginPath(); ctx.arc(x, y, z * 0.62, 0, 6.2832); ctx.fill();
+      ctx.lineWidth = Math.max(2, z * 0.12); ctx.strokeStyle = p.off ? '#8a8f9c' : colorOf(p.kind);
+      ctx.beginPath(); ctx.arc(x, y, z * 0.58, 0, 6.2832); ctx.stroke();
+      if (G.Icons && G.Icons.draw) G.Icons.draw(ctx, P.ico, x - z * 0.36, y - z * 0.36, z * 0.72);
+      ctx.globalAlpha = 1;
     }
     // Jugadores: los demás en azul; tú, en dorado con tu dirección y un halo.
     const dot = (p, col, r) => {
@@ -169,9 +187,62 @@ G.Explore = (() => {
       dot(me, '#ffd23f', pr);
     }
   }
-  // Icono de los encuentros sin marca del bloque D (templos y santuarios): los de su pantalla (encounter-ui.js).
-  const ICO = { temple: 'hpup', challenge: 'type:fighting', curse: 'curse' };
+  /*
+   * (1.5, bloque L) Qué es cada lugar del mapa: color del aro, icono (G.Icons) y nombre de la leyenda, en el orden de la
+   * leyenda. Los encuentros, con el color y el icono de su marca (bloque D) o de su zona y los de su pantalla (encounter-ui.js).
+   * small: los que hay a montones (se dibujan algo menores y debajo).
+   */
+  const PLACE = {
+    temple:    { col: '#ffd23f', ico: 'hpup', name: 'Templo de vitaminas' },
+    challenge: { col: '#ff6b6b', ico: 'type:fighting', name: 'Santuario de reto' },
+    curse:     { col: '#b56cff', ico: 'curse', name: 'Santuario maldito' },
+    shop:      { col: '#ffc23a', ico: 'shop', name: 'Kecleon (tienda)' },
+    egg:       { col: '#ff8ab4', ico: 'egg', name: 'Chansey (huevo)' },
+    smeargle:  { col: '#3ad8c8', ico: 'book', name: 'Smeargle (olvidar)' },
+    machine:   { col: '#6ab4ff', ico: 'up', name: 'Porygon (mejora)' },
+    rift:      { col: '#c88cff', ico: 'rift', name: 'Grieta (legendarios)' },
+    lost:      { col: '#7dffb0', ico: 'friends', name: 'Pokémon perdido' },
+    goal:      { col: '#7dffb0', ico: 'flag', name: 'Marca del perdido' },
+    thief:     { col: '#f2c35a', ico: 'coin', name: 'Pokémon con monedas' },
+    bigchest:  { col: '#ff9a3d', ico: 'lock', name: 'Cofre con candado', small: true },
+    chest:     { col: '#f2c443', ico: 'bag', name: 'Cofre', small: true },
+    altar:     { col: '#e07bff', ico: 'star', name: 'Torre de poder', small: true },
+    spring:    { col: '#4fd0ff', ico: 'fresh-water', name: 'Manantial', small: true }
+  };
+  // (Los encuentros, con el color de su marca si cambia en encounters.js.)
+  function encCol(type) {
+    const E = G.Encounters, M = E && E.MARK && E.MARK[type], T = E && E.TYPES && E.TYPES[type];
+    return (M && M.col) || (T && T.col) || PLACE[type].col;
+  }
 
-  return { CELL, R, reset, update, explored, share, drawMap, cellOf,
+  /**
+   * (1.5, bloque L) Los lugares que se ven ahora en el mapa: [{ kind, x, y, off }] (off: usado, abierto o seco). Sólo al
+   * dibujar el mapa o su leyenda (con la pausa abierta): nunca en cada fotograma.
+   */
+  function places() {
+    const out = [];
+    if (!seen) return out;
+    const W = G.World, E = G.Encounters;
+    for (const s of spots.values()) {
+      if (!explored(s.x, s.y)) continue;
+      const st = W.specialState ? W.specialState(s) : '';
+      out.push({ kind: s.type, x: s.x, y: s.y, off: !!st });
+    }
+    if (E && E.list) for (const e of E.list) if (PLACE[e.type] && explored(e.x, e.y)) out.push({ kind: e.type, x: e.x, y: e.y, off: !!(e.used || e.done) });
+    const M = G.EnemyMgr && G.EnemyMgr.all ? G.EnemyMgr.all() : [];
+    for (const e of M) if (e.behavior === 'thief' && !e.dead && W.inMap(e.x, e.y) && explored(e.x, e.y)) out.push({ kind: 'thief', x: e.x, y: e.y, off: false });
+    const rift = G.Rift && G.Rift.rift;
+    if (rift && W.inMap(rift.x, rift.y)) out.push({ kind: 'rift', x: rift.x, y: rift.y, off: false });
+    const L = G.Events && G.Events.lostAt;
+    if (L && W.inMap(L.x, L.y)) {
+      out.push({ kind: 'goal', x: L.tx, y: L.ty, off: false });
+      out.push({ kind: 'lost', x: L.x, y: L.y, off: false });
+    }
+    return out;
+  }
+  /** El color de un lugar (los encuentros, el de su marca). */
+  const colorOf = kind => (G.Encounters && G.Encounters.TYPES && G.Encounters.TYPES[kind] ? encCol(kind) : PLACE[kind] ? PLACE[kind].col : '#ffffff');
+
+  return { CELL, R, reset, update, explored, share, drawMap, cellOf, PLACE, places, colorOf,
            get n() { return N; }, get count() { return count; }, get seen() { return seen; } };
 })();

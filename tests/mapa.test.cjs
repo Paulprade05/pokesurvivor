@@ -21,25 +21,26 @@ function load(seed = 1234) {
   return G;
 }
 
-test('bloque K: world version 5; the map is 200 × 200 tiles around the start; bounds() has both names', () => {
+test('bloque K/L: world version 6; the map is 250 × 250 tiles around the start; bounds() has both names', () => {
   const { World: W } = load();
-  assert.equal(W.WV, 5);
-  assert.equal(W.HALF, 100);
-  assert.equal(W.LIM, 4800);
+  assert.equal(W.WV, 6);
+  assert.equal(W.HALF, 125);
+  assert.equal(W.LIM, 6000);
   const b = W.bounds();
-  assert.deepEqual({ ...b }, { minX: -4800, minY: -4800, maxX: 4800, maxY: 4800, x0: -4800, y0: -4800, x1: 4800, y1: 4800 });
+  assert.deepEqual({ ...b }, { minX: -6000, minY: -6000, maxX: 6000, maxY: 6000, x0: -6000, y0: -6000, x1: 6000, y1: 6000 });
   b.minX = 0;
-  assert.equal(W.bounds().minX, -4800, 'each call gives its own object');
+  assert.equal(W.bounds().minX, -6000, 'each call gives its own object');
 });
 
-test('bloque K: size ≈ 30 min to explore at the base speed (starters: median 97 u/s), sweeping what the screen shows', () => {
+test('bloque L: size ≈ 33 min walking non-stop at the base speed (starters: median 97 u/s), sweeping what the screen shows', () => {
   // Barrido en zigzag con lo que descubre la pantalla (2·R de ancho): filas a lo ancho del mapa y su giro entre filas.
   const W = load().World, R = 420, side = 2 * W.LIM, rows = Math.ceil(side / (2 * R));
   const walk = rows * side + (rows - 1) * 2 * R;              // unidades
   const min = walk / 97 / 60;                                // andando sin parar
-  assert.ok(min > 18 && min < 24, 'andando sin parar: ' + min.toFixed(1) + ' min');
-  // Con rodeos (paredes, agua, árboles) y peleas, ×1,3-1,5: unos 25-35 min.
-  assert.ok(min * 1.3 > 25 && min * 1.5 < 35, 'con rodeos: ' + (min * 1.3).toFixed(1) + '-' + (min * 1.5).toFixed(1) + ' min');
+  // (Bloque K, 200 × 200: 21,4 min sin parar, 28-32 con rodeos. Bloque L, 250 × 250: 15 filas, 191 760 u.)
+  assert.ok(min > 31 && min < 35, 'andando sin parar: ' + min.toFixed(1) + ' min');
+  // Con rodeos (paredes, agua, árboles) y peleas, ×1,3-1,5: unos 43-50 min.
+  assert.ok(min * 1.3 > 40 && min * 1.5 < 52, 'con rodeos: ' + (min * 1.3).toFixed(1) + '-' + (min * 1.5).toFixed(1) + ' min');
 });
 
 test('bloque K: natural border — always ≥ 2 tiles of wall at the edge, ragged width, some water in front; all wall outside', () => {
@@ -76,12 +77,12 @@ test('bloque K: the inside is the same old terrain (the starting clearing too)',
 
 test('bloque K: keepIn / outside keep things inside the map, but never touch the rift or Judgment arenas (far away)', () => {
   const W = load().World;
-  const e = { x: 5200, y: -6000 };
+  const e = { x: 6400, y: -7000 };
   assert.equal(W.keepIn(e), true);
-  assert.deepEqual(e, { x: 4800, y: -4800 });
-  const m = { x: 4790, y: 0 };
+  assert.deepEqual(e, { x: 6000, y: -6000 });
+  const m = { x: 5990, y: 0 };
   W.keepIn(m, 24);
-  assert.equal(m.x, 4776);
+  assert.equal(m.x, 5976);
   const inside = { x: 100, y: -200 };
   assert.equal(W.keepIn(inside), false);
   assert.deepEqual(inside, { x: 100, y: -200 });
@@ -92,9 +93,9 @@ test('bloque K: keepIn / outside keep things inside the map, but never touch the
     assert.deepEqual(q, p);
     assert.equal(W.outside(p.x, p.y), false);
   }
-  assert.equal(W.outside(4801, 0), true);
-  assert.equal(W.outside(0, 4799), false);
-  assert.equal(W.outside(0, 4799, 10), true);
+  assert.equal(W.outside(6001, 0), true);
+  assert.equal(W.outside(0, 5999), false);
+  assert.equal(W.outside(0, 5999, 10), true);
 });
 
 test('bloque K: every mover is kept inside (player, partner, wild Pokémon, projectiles) and spawns land inside', () => {
@@ -105,9 +106,9 @@ test('bloque K: every mover is kept inside (player, partner, wild Pokémon, proj
   assert.match(source('js/systems/spawner.js'), /function make\(def, x, y, t, o = \{\}\) \{[\s\S]{0,900}G\.World\.keepIn\(at, 24\)/);
 });
 
-test('explore: a 100 × 100 grid of 2 × 2-tile cells; reveals what the screen shows, only when the player changes cell', () => {
+test('explore: a 125 × 125 grid of 2 × 2-tile cells; reveals what the screen shows, only when the player changes cell', () => {
   const G = load(77), X = G.Explore;
-  assert.equal(X.n, 100);
+  assert.equal(X.n, 125);
   assert.equal(X.count, 0);
   const pl = { x: 0, y: 0 };
   X.update([pl]);
@@ -128,7 +129,7 @@ test('explore: a 100 × 100 grid of 2 × 2-tile cells; reveals what the screen s
   assert.equal(calls, (X.count - first) * 4);
   G.World.terrainAt = ta;
   // Lo que guarda cada celda: 1 suelo, 2 pared, 3 líquido. En el claro del inicio, suelo.
-  assert.equal(X.seen[50 * 100 + 50], 1);
+  assert.equal(X.seen[62 * 125 + 62], 1);
 });
 
 test('explore: several players (co-op) reveal around each one; nothing outside the map or in the rift arena; reset clears', () => {
@@ -138,8 +139,8 @@ test('explore: several players (co-op) reveal around each one; nothing outside t
   const n = X.count;
   assert.ok(n > 100 && n < 150, 'dos círculos: ' + n);
   // En el borde, la pared descubierta se guarda como pared.
-  X.update([{ x: -4760, y: 0 }]);
-  assert.equal(X.seen[50 * 100 + 0], 2);
+  X.update([{ x: -5960, y: 0 }]);
+  assert.equal(X.seen[62 * 125 + 0], 2);
   assert.ok(X.share() > 0 && X.share() < 0.03);
   X.reset();
   assert.equal(X.count, 0);

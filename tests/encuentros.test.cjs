@@ -106,7 +106,9 @@ test('el plan (1.5, bloque C): en cualquier minuto, repartidos; templos 3, Kecle
     for (const t in rare) rare[t] += n[t] || 0;
     for (let i = 1; i < plan.length; i++) assert.ok(plan[i].t >= plan[i - 1].t);
   }
-  assert.equal(E.COUNT.curse, 7, 'el dueño: 7 malditos'); assert.ok(E.COUNT.curse > E.COUNT.temple);
+  // (Bloque L: mapa de 250 × 250, el dueño eligió ×1,5: templos y Kecleon 5, malditos 10, MAX_ALIVE 15.)
+  assert.equal(E.COUNT.curse, 10, 'el dueño: 7 malditos, ×1,5 con el mapa de 250'); assert.ok(E.COUNT.curse > E.COUNT.temple);
+  assert.equal(E.COUNT.temple, 5); assert.equal(E.COUNT.shop, 5); assert.equal(E.COUNT.egg, 1); assert.equal(E.MAX_ALIVE, 15);
   for (const t in rare) assert.ok(rare[t] / 300 > 0.35 && rare[t] / 300 < 0.55, t + ' ' + rare[t] / 300);
   assert.match(source('js/systems/encounters.js'), /!G\.Rift\.inArena && !G\.Rift\.rift/, 'con la grieta abierta no se coloca ninguno');
 });

@@ -50,7 +50,8 @@
  *  «zona fija del inicio») Ya no salen delante ni se recolocan: cada uno, en CUALQUIER MINUTO (makePlan: momentos al azar
  *  repartidos por la partida) y en un sitio al azar de un círculo de MAP_R alrededor de donde empezó la partida (home), fuera de
  *  la vista de todos. Se quedan ahí: hay que dar vueltas. Las columnas de luz y la marca del bloque D los hacen fáciles de ver.
- *  Por partida: templos 3, Kecleon 3, santuarios malditos 7 (el dueño: «más, pero sin pasarse»), Chansey 1, Smeargle y Porygon
+ *  Por partida: templos 3, Kecleon 3, santuarios malditos 7 (el dueño: «más, pero sin pasarse»; bloque L, con el mapa de
+ *  250 × 250: 5, 5 y 10), Chansey 1, Smeargle y Porygon
  *  a veces (RARE). El reto no va en el plan: sale al azar en cualquier minuto (más con suerte), como mucho 3 (CH).
  *  Además (Propuesta 1.5 §2-§6):
  *   - Reto más difícil según el minuto (élites con más vida, oleadas mayores con sitio guardado, campeón desde el 15) y premio
@@ -183,9 +184,12 @@ G.Encounters = (() => {
    * RARE: Smeargle y Porygon salen o no (como antes, ~0,45 por partida; el dueño no quiso asegurarlos).
    * CH: el reto, cada every s se sortea si sale uno (p por minuto: p0 + pLuck × suerte), como mucho max por partida y uno
    *     esperando a la vez.
+   * (1.5, bloque L, 04-12-2026) Con el mapa de 250 × 250 (1,56 veces el de 200 × 200) el bot encontraba casi la mitad
+   *  (4,6 → 2,6 por partida); el dueño eligió subir ×1,5 para la misma densidad: templos 3 → 5, Kecleon 3 → 5, malditos
+   *  7 → 10 y MAX_ALIVE 10 → 15. Chansey, reto, Smeargle y Porygon, igual.
    */
-  const MAP_R = 2000, GAP = 60, SEP = 700, MAX_ALIVE = 10, FOUND_R = 260;   // FOUND_R: un compañero (su pantalla no se sabe)
-  const COUNT = { temple: 3, shop: 3, curse: 7, egg: 1 };
+  const MAP_R = 2000, GAP = 60, SEP = 700, MAX_ALIVE = 15, FOUND_R = 260;   // FOUND_R: un compañero (su pantalla no se sabe)
+  const COUNT = { temple: 5, shop: 5, curse: 10, egg: 1 };
   const WIN = { temple: [30, 1680], shop: [150, 1740], curse: [90, 1680], egg: [120, 1200], smeargle: [180, 1500], machine: [480, 1680] };
   const RARE = { smeargle: 0.45, machine: 0.45 };
   const CH = { max: 3, every: 30, p0: 0.06, pLuck: 0.10, from: 45, picks: [1, 2, 3], epic: 0.75 };

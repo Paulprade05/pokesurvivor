@@ -116,7 +116,11 @@ G.Icons = (() => {
   const VEC_COLOR = {
     heart: '<path d="M12 20.3c-.3 0-7.8-4.6-7.8-10.1 0-2.6 2-4.5 4.4-4.5 1.5 0 2.8.8 3.4 2 .6-1.2 1.9-2 3.4-2 2.4 0 4.4 1.9 4.4 4.5 0 5.5-7.5 10.1-7.8 10.1z" fill="#ee3b3b" stroke="#7a1626" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.4 9.6a2.1 2.1 0 0 1 1.9-1.8" fill="none" stroke="#ffc9cf" stroke-width="1.5" stroke-linecap="round"/>',
     shiny: '<path d="M12 2.8l1.9 6.6 6.6 2.1-6.6 2.1L12 20.2l-1.9-6.6-6.6-2.1 6.6-2.1z" fill="#ff4d5e" stroke="#8e1b2b" stroke-width="1.3" stroke-linejoin="round"/><path d="M19 2.5v4M17 4.5h4" stroke="#ffcb05" stroke-width="1.6" stroke-linecap="round"/>',
-    cursor: '<path d="M8 4.5l9 7.5-9 7.5z" fill="#b9f07a" stroke="#1a0f07" stroke-width="1.6" stroke-linejoin="round"/>'
+    cursor: '<path d="M8 4.5l9 7.5-9 7.5z" fill="#b9f07a" stroke="#1a0f07" stroke-width="1.6" stroke-linejoin="round"/>',
+    // (1.5, bloque L) La grieta en el mapa de la pausa: un portal morado.
+    rift: '<ellipse cx="11.5" cy="12.5" rx="7" ry="9.2" fill="#24103a" stroke="#0b1530" stroke-width="4"/><ellipse cx="11.5" cy="12.5" rx="7" ry="9.2" fill="#24103a" stroke="#c88cff" stroke-width="2"/>'
+      + '<path d="M11.5 6.8c-2.4 1.8-2.4 9.6 0 11.4M11.5 6.8c2.4 1.8 2.4 9.6 0 11.4" fill="none" stroke="#9a5cff" stroke-width="1.5"/>'
+      + '<path d="M20 2.8v3.4M18.3 4.5h3.4" stroke="#f0e0ff" stroke-width="1.4" stroke-linecap="round"/>'
   };
 
   // ---------------- dibujos de antes (12×12) ----------------
@@ -1288,6 +1292,8 @@ G.Icons = (() => {
     for (const k in ITEM) pic(DIR + ITEM[k] + '.png');
     for (const k in PXL) pic(PXL[k]);
     for (const k in VEC_COLOR) pic(vecUrl(k));
+    // (1.5, bloque L) Y los de los controles que pinta el mapa de la pausa en su lienzo (candado, bandera).
+    for (const k of ['lock', 'flag']) pic(vecUrl(k));
   }
   // Después de cargar la página, sin prisa.
   if (typeof window !== 'undefined' && window.addEventListener) {

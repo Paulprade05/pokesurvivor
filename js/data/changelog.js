@@ -6,6 +6,16 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-04', title: ["Lugares en el mapa", "Places on the map"], new: [
+    ["Pausa › Mapa: en cuanto descubres una zona salen sus lugares, aunque no te hayas acercado: templos, santuarios de reto y malditos, Kecleon, Chansey, Smeargle, Porygon, torres de poder, manantiales, cofres y cofres con candado, cada uno con su icono y su color. También la grieta, el Pokémon perdido y su marca, y los Pokémon cargados de monedas.",
+     "Pause › Map: as soon as you uncover an area its places appear, even if you haven't gone near them: temples, challenge and cursed shrines, Kecleon, Chansey, Smeargle, Porygon, power towers, springs, chests and locked chests, each with its own icon and colour. Also the rift, the lost Pokémon and its goal, and Pokémon loaded with coins."],
+    ["Lo ya usado o abierto se ve apagado y lo que se va desaparece del mapa. La leyenda dice qué es cada icono.",
+     "What you've already used or opened looks faded, and whatever leaves disappears from the map. The legend says what each icon is."]],
+  chg: [
+    ["El mapa es un poco más grande: 250 × 250 casillas (antes 200 × 200).",
+     "The map is a bit bigger: 250 × 250 tiles (before 200 × 200)."],
+    ["Y para que no cueste más encontrarlos, más encuentros por partida: 5 templos (antes 3), 5 Kecleon (antes 3) y 10 santuarios malditos (antes 7).",
+     "And so they aren't harder to find, more encounters per run: 5 temples (before 3), 5 Kecleon (before 3) and 10 cursed shrines (before 7)."]] },
   { d: '2026-12-04', title: ["Mapa con borde y mapa en la pausa", "A map with edges and a map in the pause menu"], new: [
     ["El mapa ya no es infinito: es grande (unos 30 minutos para recorrerlo entero a paso normal) y acaba en acantilados, bosques cerrados y agua, como en Mundo Misterioso. Nada sale del mapa: ni tú, ni tu compañero, ni los Pokémon salvajes, ni los ataques.",
      "The map is no longer endless: it's big (about 30 minutes to cover it all at a normal pace) and ends in cliffs, thick forests and water, like in Mystery Dungeon. Nothing leaves the map: not you, your partner, wild Pokémon or attacks."],
