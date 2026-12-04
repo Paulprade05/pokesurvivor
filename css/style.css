@@ -2749,9 +2749,12 @@ body.pad .upg-detail:not(:empty) { display: grid; gap: 4px; padding: 10px 12px; 
   .upg-box .upg-body { grid-template-columns: 146px minmax(0, 1fr); align-items: start; gap: 10px; }
   .upg-mon {
     position: sticky; top: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; padding: 6px; border-radius: 12px;
-    max-height: calc(100 * var(--vh) - 66px - var(--sa-t) - var(--sa-b)); max-height: calc(100 * var(--dvh) - 66px - var(--sa-t) - var(--sa-b));
+    /* (1.5, bloque M) Lo que mide la hoja por dentro (como en el ordenador, bloque I): con «pantalla − 66 px» medía más
+       que la hoja (la cabecera y las pestañas ocupan ~110 px) y «Planear build» quedaba cortado abajo (844×390). */
+    max-height: 100cqh;
     overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
   }
+  .upg-box .upg-body { container-type: size; }
   .upg-mon::-webkit-scrollbar { display: none; }
   .upg-stage { flex: none; width: 100%; height: 72px; border-radius: 10px; }
   /* Los tipos, pequeños, encima del escenario (arriba a la izquierda): una línea menos. */
@@ -3512,7 +3515,9 @@ button.fav-slot:focus-visible { outline: var(--focus); outline-offset: 2px; }
 .fav-plus { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(var(--hl-rgb), .14); color: var(--c-yellow); }
 /* Marcas: icono y cifra con su nombre, en fichas pequeñas. */
 .tc-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.tc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+/* (1.5, bloque M) Fichas de 134 px como poco: con 118, en inglés «Achievements» salía cortado («Achievemen…»,
+   1280×720 y 1920×1080). Con 9 marcas quedan 3 × 3. */
+.tc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 6px; }
 .tc-stat { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px 6px 6px; border-radius: var(--rad-m); background: var(--card); border: 1px solid var(--line-1); }
 .tc-stat > .ico-tile { --tile: 34px; flex: none; border-radius: 10px; }
 .tc-stat > .ico-tile img { display: block; }
@@ -5929,6 +5934,9 @@ body.pad .t-pick > .fs-bar { position: absolute; left: 42px; right: 42px; bottom
 body.pad .scr.fs-scr > .box.fs.t-pick { padding-bottom: 86px; }
 @media (min-width: 600px) and (min-height: 521px) {
   .t-pick .card.pick-card { min-height: min(calc(46 * var(--vh)), 400px); justify-content: center; }
+  /* (1.5, bloque M) Con muchas ramas (Eevee, 8) van en dos filas: con ese alto, la segunda quedaba cortada
+     (1280×720 y 1920×1080). Las de rejilla, con su alto. */
+  .t-pick .evo-cards.many .card.pick-card { min-height: 0; }
 }
 
 /* Resumen: la cabecera con el icono a la izquierda y el récord a la derecha. */

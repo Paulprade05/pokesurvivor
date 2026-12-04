@@ -909,7 +909,8 @@ G.Pad = (() => {
   function context() {
     if (!isActive || grabFn) return null;
     if (!uiMode()) return G.Village && G.Village.walking && G.Village.walking() ? { mode: 'walk' } : null;
-    if (G.Dropdown && G.Dropdown.open) return { mode: 'list' };
+    // (1.5, bloque M) Con la pantalla de debajo: sus pistas van en su barra (pad-ui), no en otra encima.
+    if (G.Dropdown && G.Dropdown.open) return { mode: 'list', top: (topScreen() || {}).id || '', dialog: (innerDialog() || {}).id || '' };
     const top = topScreen(), f = valid() ? focus : null, sp = spec();
     const t = performance.now();
     if (top !== mscTop || t - mscAt > 1000) { mscTop = top; mscAt = t; msc = mainScroller(); }

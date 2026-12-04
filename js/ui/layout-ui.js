@@ -156,6 +156,15 @@ G.LayoutUI = (() => {
     place('pause', PR * 2, PR * 2);              // (el círculo; lo que se toca en la partida, 40 px)
     place('stick', r * 2, r * 2).classList.toggle('hidden', mode !== 'fixed');
     place('open', G.HUD.openSize(w, h), G.HUD.openSize(w, h));
+    // (1.5, bloque M) Cada etiqueta, dentro de la pantalla: centrada sobre lo suyo, la de «Abrir cofre» (pegado al borde
+    // derecho) se salía por la derecha en el ordenador (1920×1080).
+    for (const t of el.querySelectorAll('.lay-tag')) {
+      t.style.marginLeft = '';
+      const b = t.getBoundingClientRect(), m = 8;
+      if (!b.width) continue;
+      const dx = b.left < m ? m - b.left : b.right > w - m ? w - m - b.right : 0;
+      if (dx) t.style.marginLeft = dx / G.UIScale.k + 'px';
+    }
     el.querySelectorAll('#lay-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
     // Se juega de pie y tumbado: cada orientación tiene su colocación.
     const tall = innerHeight > innerWidth;

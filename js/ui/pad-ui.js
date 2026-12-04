@@ -148,7 +148,9 @@ G.PadUI = (() => {
     if (!c) return '';
     // (1.0) Las pantallas de las plantillas (ui/nav.js) llevan su propia barra abajo, con los botones del mando.
     const top = c.top && typeof document !== 'undefined' && document.getElementById && document.getElementById(c.top);
-    if (c.mode === 'ui' && ((top && top.classList.contains('fs-scr')) || fsBar(c))) return '';
+    // (1.5, bloque M) También con un desplegable abierto (mode 'list'): antes salía esta barra encima de la de la
+    // pantalla, que seguía con sus pistas (A «Ver ficha», X «Filtros»...), y se pisaban.
+    if ((c.mode === 'ui' || c.mode === 'list') && ((top && top.classList.contains('fs-scr')) || fsBar(c))) return '';
     return items(c).map(([gl, l]) => item(gl, l)).join('');
   }
   /** La barra de una plantilla con data-auto: los botones a la izquierda y las pestañas y páginas a la derecha. */
@@ -169,7 +171,7 @@ G.PadUI = (() => {
   function tick() {
     const on = document.body.classList.contains('pad');
     const c = on ? G.Pad.context() : null;
-    const fb = c && c.mode === 'ui' ? fsBar(c) : null;
+    const fb = c && (c.mode === 'ui' || c.mode === 'list') ? fsBar(c) : null;
     if (fb && fb.hasAttribute('data-auto')) {
       const fh = fsHtml(c);
       if (fh !== lastFs || fb !== lastFsEl) { fb.innerHTML = fh; lastFs = fh; lastFsEl = fb; }
