@@ -5102,6 +5102,11 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
 .enc-sub > img { flex: none; }
 .enc-sub b { color: var(--amber); font: 800 var(--fs-l)/1 var(--font); }
 #enc-cards { grid-auto-columns: minmax(0, 300px); justify-content: center; }   /* 1-2 cartas (Porygon, Smeargle): no se estiran a todo lo ancho */
+/* (1.5) 7-8 cartas (Kecleon): menos relleno y letra algo menor, para que «Maldición» o «Revestimiento» no se partan */
+#enc-cards.many .card.pick-card { padding: 14px 10px; }
+#enc-cards.many .card.pick-card .nm { font-size: 18px; }
+#enc-cards.many .card.pick-card .ds { font-size: 14px; }
+@media (max-height: 520px) { #enc-cards.many .card.pick-card .nm { font-size: 15px; } #enc-cards.many .card.pick-card .ds { font-size: 11.5px; } }
 .pick-card .enc-price {
   display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 3px 12px 3px 8px;
   border-radius: var(--rad-pill); background: rgba(var(--amber-rgb), .16); border: 1px solid rgba(var(--amber-rgb), .55);

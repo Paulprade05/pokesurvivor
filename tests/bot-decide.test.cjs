@@ -114,12 +114,12 @@ test('máquina de Porygon (bloque E): el objeto que más gana por moneda, sin pa
 });
 
 // ---- 1.5, bloque B (02-12-2026): interruptores de lo nuevo de la 1.5 ----
-test('1.5: interruptores encendidos sólo los de lo ya hecho (bloque F: rareza y decimales) y --v15 los fuerza', () => {
-  const ON = ['rareza', 'decimales'];
-  for (const k in D.V15) assert.equal(D.V15[k], ON.includes(k), k);
+test('1.5: interruptores; encendidos los de los bloques ya hechos (F y C) y --v15 los fuerza', () => {
+  assert.deepEqual({ ...D.V15 }, { rareza: true, decimales: true, reto: true, trampa: true, vinculo: true, masPP: true, buscar: true });
+  assert.ok(Object.values(D.v15('nada')).every(v => v === false), '«nada»: el bot de la 1.0 (medida «antes»)');
   const all = D.v15('todo');
   for (const k of ['rareza', 'decimales', 'reto', 'trampa', 'vinculo', 'masPP', 'buscar']) assert.equal(all[k], true, k);
-  assert.deepEqual(D.v15('reto,buscar,-reto'), Object.assign({}, D.V15, { buscar: true }));
+  assert.deepEqual(D.v15('nada,reto,buscar,-reto'), Object.assign(D.v15('nada'), { buscar: true }));
   assert.equal(D.v15('todo,-buscar').buscar, false);
   assert.throws(() => D.v15('decimal'), /desconocido/);
 });

@@ -8,8 +8,11 @@
  *   machine  Porygon: el objeto al que subes la rareza (o ninguno).
  *   egg      Chansey (bloque G): el huevo que te da; si ya llevas compañero o huevo, eliges cuál se queda («Irse»: el tuyo).
  *   curse    Santuario maldito (bloque F): un nivel más de maldición, con lo que hace y lo que da (o «No aceptar»: se apaga).
+ *   trap     (1.5, bloque C) El santuario maldito con la maldición al tope: la Ofrenda (10 s encerrado por monedas) o irse.
+ *   reward   (1.5, bloque C) Premio del reto: 1, 2 o 3 objetos para elegir (sin precio).
+ *   (1.5) Kecleon también puede traer el vínculo de fusión (data-kind bond); Smeargle ofrece también los fusionados.
  * La partida se para mientras está abierta (G.Game.encounterHold); en grupo, para todos (28-11-2026; antes seguía).
- * Contrato con el bot (tools/curve.cjs): .pick-card con data-kind (item | heal | vitamin | luck | curse | forget | rarity), data-id,
+ * Contrato con el bot (tools/curve.cjs): .pick-card con data-kind (item | heal | vitamin | luck | curse | trap | bond | forget | rarity), data-id,
  * data-r, data-price; «Irse» lleva data-close.
  */
 G.EncounterUI = (() => {
@@ -36,7 +39,9 @@ G.EncounterUI = (() => {
     forget: { ico: 'book', title: 'Smeargle', leave: 'No olvidar nada' },
     machine: { ico: 'up', title: 'Porygon', leave: 'Irse' },
     egg: { ico: 'egg', title: 'Chansey', leave: 'Irse' },
-    curse: { ico: 'curse', title: 'Santuario maldito', leave: 'No aceptar' }
+    curse: { ico: 'curse', title: 'Santuario maldito', leave: 'No aceptar' },
+    trap: { ico: 'curse', title: 'Santuario maldito', leave: 'Irse' },
+    reward: { ico: 'trophy', title: 'Reto superado', leave: 'Ninguno' }
   };
 
   function render(first = false) {
@@ -50,12 +55,15 @@ G.EncounterUI = (() => {
       : o.kind === 'temple' ? G.T('Elige una vitamina: cada una tiene su tope')
       : o.kind === 'egg' ? G.I18n.f('Un huevo: eclosiona andando (unos {x} min) y te acompaña toda la partida', Math.round(G.Companion.HATCH_D / 110 / 60))
       : o.kind === 'curse' ? G.I18n.f('Maldición: Nv. {x} / {x} · para el resto de la partida', G.Curse.level, G.Curse.MAX)
-      : G.T('Olvida un ataque suelto: deja sitio para aprender otro');
+      : o.kind === 'trap' ? G.I18n.f('Maldición al máximo ({x} / {x}): el santuario pide una ofrenda', G.Curse.level, G.Curse.MAX)
+      : o.kind === 'reward' ? (o.items.length > 1 ? G.I18n.f('Elige uno de estos {x} objetos', o.items.length) : G.T('Tu premio'))
+      : G.T('Olvida un ataque (también uno fusionado): deja sitio para aprender otro');
     const box = $('enc-cards');
     box.innerHTML = '';
     const cards = o.kind === 'shop' ? shopCards(pl, o) : o.kind === 'temple' ? templeCards(pl, o)
                 : o.kind === 'forget' ? forgetCards(pl, o) : o.kind === 'egg' ? [Object.assign(eggCard(pl, o.egg), { kind: 'egg', id: o.egg.dex, r: o.egg.r,
-                    go: () => { G.Companion.give(pl, o.egg); G.Audio.sfx('confirm'); close(); } })] : o.kind === 'curse' ? curseCards(pl, o) : machineCards(pl, o);
+                    go: () => { G.Companion.give(pl, o.egg); G.Audio.sfx('confirm'); close(); } })] : o.kind === 'curse' ? curseCards(pl, o)
+                : o.kind === 'trap' ? trapCards(pl, o) : o.kind === 'reward' ? rewardCards(pl, o) : machineCards(pl, o);
     if (!cards.length) box.innerHTML = `<p class="enc-none">${G.T(o.kind === 'forget' ? 'No tienes ataques sueltos que olvidar' : o.kind === 'curse' ? 'Ya llevas la maldición al tope' : 'Nada que hacer aquí ahora')}</p>`;
     cards.forEach((c, i) => {
       const el = P().cardEl(c, i, () => { if (!P().guarded() && !c.off) c.go(); }, false);
@@ -65,6 +73,7 @@ G.EncounterUI = (() => {
       box.appendChild(el);
     });
     $('enc-keys').innerHTML = cards.map((_, i) => '<kbd>' + (i + 1) + '</kbd>').join(' ');
+    box.classList.toggle('many', cards.length > 6);   // (1.5) Kecleon puede sacar 8: letra algo menor para no partir palabras
     P().fitCards(box);
     if (!first && G.Pad && G.Pad.refocus) G.Pad.refocus();
   }
@@ -78,9 +87,12 @@ G.EncounterUI = (() => {
       const base = { kind: it.kind, id: it.id, r: it.r, price: p, off: !can, go: () => { if (E.buy(pl, it, k => cur.gifts.push(k))) render(); } };
       let c;
       if (it.kind === 'item') {
-        const N = G.Items.BY[it.id];
-        c = { cls: 'is-next', icon: it.id, tile: 'tint', tileC: G.Items.color(it.r), eyebrow: P().rarBadge(it.r), title: N.name,
-              desc: P().itemLines(it.id, it.r, false) + `<span class="enc-note">${G.T('Te lo da al irte')}</span>` };
+        c = itemCard(it, G.T('Te lo da al irte'));
+      } else if (it.kind === 'bond') {
+        // (1.5, bloque C) El vínculo de fusión: como ganarlo en la grieta. Sale con tu suerte (4 % + 26 % × suerte).
+        c = { cls: 'is-next rar-on', rc: G.Rarity.color(3), icon: 'bond', tile: 'tint', tileC: '#ff8ad8', title: G.T('Vínculo de fusión'),
+              desc: G.T('Fusiona ataques o una Sobrefusión, como al vencer a un legendario')
+                + `<span class="enc-note">${G.I18n.f('Sale con un {x} % (tu suerte) · al irte', Math.round((it.p || E.bondChance(pl)) * 100))}</span>` };
       } else if (it.kind === 'vitamin') {
         c = vitCard(pl, it);
       } else if (it.kind === 'egg') {
@@ -98,6 +110,13 @@ G.EncounterUI = (() => {
       out.push(Object.assign(c, base));
     }
     return out;
+  }
+
+  /** Carta de un objeto (Kecleon y premio del reto): su rareza, lo que hace y una nota. */
+  function itemCard(it, note) {
+    const N = G.Items.BY[it.id];
+    return { cls: 'is-next', icon: it.id, tile: 'tint', tileC: G.Items.color(it.r), eyebrow: P().rarBadge(it.r), title: N.name,
+             desc: P().itemLines(it.id, it.r, false) + (note ? `<span class="enc-note">${note}</span>` : '') };
   }
 
   function vitCard(pl, v) {
@@ -141,12 +160,33 @@ G.EncounterUI = (() => {
   }
 
   function forgetCards(pl, o) {
-    return o.moves.filter(m => pl.moves.includes(m)).map(m => ({
-      kind: 'forget', id: m.id, r: 0, cls: 'is-stat', icon: 'move:' + m.id, tile: 'tint', tileC: G.U.TYPE_COLOR[m.type],
-      badge: P().lvBadge(m.lvl, false), eyebrow: m.evolved ? `<span class="pc-eyebrow">${G.T('Evolucionado')}</span>` : '',
-      title: G.T(m.name), chips: P().moveChips(m), desc: G.T('Olvidarlo: puede volver a salir en las cartas'),
-      go: () => { if (G.Encounters.forget(pl, m)) { G.Audio.sfx('confirm'); close(); } }
-    }));
+    return o.moves.filter(m => pl.moves.includes(m)).map(m => {
+      // (1.5, bloque C) Fusionado: sale de su grupo; el vínculo no se devuelve.
+      const fused = pl.slots.some(s => s.length > 1 && s.includes(m));
+      const eb = [m.evolved ? G.T('Evolucionado') : '', fused ? G.T('Fusionado') : ''].filter(Boolean).join(' · ');
+      return {
+        kind: 'forget', id: m.id, r: 0, cls: 'is-stat', icon: 'move:' + m.id, tile: 'tint', tileC: G.U.TYPE_COLOR[m.type],
+        badge: P().lvBadge(m.lvl, false), eyebrow: eb ? `<span class="pc-eyebrow">${eb}</span>` : '',
+        title: G.T(m.name), chips: P().moveChips(m), desc: G.T('Olvidarlo: puede volver a salir en las cartas')
+          + (fused ? `<span class="enc-note">${G.T('Sale de su fusión: el vínculo no se devuelve')}</span>` : ''),
+        go: () => { if (G.Encounters.forget(pl, m)) { G.Audio.sfx('confirm'); close(); } }
+      };
+    });
+  }
+
+  /** (1.5, bloque C) La Ofrenda: 10 s encerrado en el santuario con oleadas; si aguantas, monedas (con el extra de la maldición). */
+  function trapCards(pl, o) {
+    const E = G.Encounters, c = Math.round(o.coins * (pl.coinMul || 1));
+    return [{ kind: 'trap', id: 'trap', r: 0, cls: 'is-stat', icon: 'coin', tile: 'tint', tileC: G.Curse.COL, title: G.T('Ofrenda'),
+              desc: G.I18n.f('{x} s encerrado en el santuario, con oleadas', E.TRAP_T)
+                + `<span class="enc-note">${G.I18n.f('Si aguantas: +{x} monedas', n(c))}</span>`,
+              go: () => { if (E.startTrap(cur.e)) { cur.accepted = true; G.Audio.sfx('confirm'); close(); } } }];
+  }
+
+  /** (1.5, bloque C) Premio del reto: eliges uno (se te da al cerrar, como lo de Kecleon). */
+  function rewardCards(pl, o) {
+    return o.items.map(it => Object.assign(itemCard(it, ''), { kind: 'item', id: it.id, r: it.r,
+      go: () => { cur.gifts.push(G.Items.key(it.id, it.r, true)); G.Audio.sfx('confirm'); close(); } }));
   }
 
   function machineCards(pl, o) {
@@ -167,7 +207,8 @@ G.EncounterUI = (() => {
     const { e, gifts, o, accepted } = cur;
     cur = null;
     if (o.kind === 'curse' && !accepted) G.Curse.decline(e);
-    e.used = e.type !== 'temple' ? true : e.used;
+    // (Templo y premio del reto: el encuentro ya tiene su estado.)
+    if (o.kind !== 'reward') e.used = e.type !== 'temple' ? true : e.used;
     if (e.type === 'shop' || e.type === 'smeargle' || e.type === 'machine' || e.type === 'egg') e.done = true;
     G.UI.hide('scr-encounter');
     G.Game.encounterHold(false);

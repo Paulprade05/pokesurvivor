@@ -1,10 +1,10 @@
 // Los encuentros salen de verdad en una partida normal (28-11-2026, el dueño: «los templos, santuarios y más cosas como la
 // tienda y el cambiamovimientos no me han salido nunca, parece que no existen»).
-// Se creaban bien, pero a 760-1300 px en cualquier dirección y sin señal: una persona sólo ve su pantalla (el bot de
-// tools/curve.cjs los «ve» a 620 px + su radio con G.World.specialsNear, por eso él sí llegaba). Ahora salen delante de por
-// donde vas, justo fuera de la vista, y si en MOVE_T s nadie se ha acercado se recolocan (sin flechas ni avisos).
-// Aquí: partidas de 33 min (el último del plan sale hacia el min 29) con un jugador que va y viene como una persona (cambia de rumbo cada pocos segundos, sin buscar
-// nada) y una pantalla de PC; cada encuentro del plan tiene que llegar a verse en la pantalla.
+// (1.5, bloque C, 03-12-2026) El dueño: «quiero que todos los encuentros ... sean aleatorios en el mapa para que yo tenga que
+// buscarlos pero que sea facil de encontrar»; eligió «zona fija del inicio». Ya no salen delante ni se recolocan: en cualquier
+// minuto, en un sitio al azar de la zona (G.World.bounds() si el mapa tiene límites; si no, MAP_R alrededor del inicio).
+// Aquí: partidas de 31 min de una persona que busca (va de un sitio a otro de la zona y, si ve uno o su columna de luz, va a él),
+// con una pantalla de PC; el reto, al azar y con suerte; y la zona con y sin límites.
 // node --test tests/encuentros-salen.test.cjs
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,7 +38,7 @@ function load(seed, coop = { active: false, isHost: false }) {
     Spawner: { say() {}, challenge() {} },
     Projectiles: { clearOrbs() {} },
     Sprites: { preload() {}, Animator: class { constructor() { this.dir = 0; } update() {} loop() {} }, dirFromAngle: () => 0 },
-    EncounterUI: { open() {} }, PowerBudget: { VIT: {} }, Fortune: { add() {}, of: () => 0 }, Curse: { level: 0, MAX: 5 },
+    EncounterUI: { open() {} }, PowerBudget: { VIT: {}, V15: { VIT: {} } }, Fortune: { add() {}, of: () => 0 }, Curse: { level: 0, MAX: 5 },
     World: { isFree: () => true, isLiquid: () => false },
     Camera: {
       outerRadius: () => VIEW, sees: (x, y, pad = 60) => Math.abs(x - cam.x) < HW + pad && Math.abs(y - cam.y) < HH + pad,
@@ -51,95 +51,134 @@ function load(seed, coop = { active: false, isHost: false }) {
   return { G, E: G.Encounters, R, cam, sent };
 }
 
-/** Una partida de `min` minutos: el jugador anda como una persona, sin ir a por nada. Devuelve lo planeado y lo visto. */
-function play(seed, min = 33) {
+/**
+ * (1.5, bloque C) Una partida de `min` minutos de una persona que BUSCA (el dueño: «tenga que dar vueltas para encontrarlos»):
+ * va hacia un punto al azar de la zona y lo cambia cada pocos segundos; si ve un encuentro sin usar o su columna de luz
+ * (asoma desde abajo de la pantalla, bloque D), va a él y lo usa. Devuelve lo planeado, lo visto y lo usado.
+ */
+function play(seed, min = 31) {
   const { G, E, R, cam } = load(seed);
   const pl = G.Game.player = { x: 0, y: 0, dead: false, frozen: false, moveAngle: 0, walking: true, items: [], moves: [], slots: [] };
   E.reset();
   const planned = E.plan.map(p => p.type);
-  const seen = new Set(), shown = [];
-  let turn = 0;
+  const seen = new Set(), shown = [], used = [];
+  let goal = null, turn = 0;
   const dt = 0.1;
   for (let t = 0; t < min * 60; t += dt) {
     G.Game.st.time = t;
-    // Esquivar: cambia de rumbo cada 1-5 s (a veces se para) y va a 120 px/s.
-    if ((turn -= dt) <= 0) { turn = 1 + R() * 4; pl.moveAngle = R() * 6.2832; pl.walking = R() > 0.15; }
-    if (pl.walking) { pl.x += Math.cos(pl.moveAngle) * 120 * dt; pl.y += Math.sin(pl.moveAngle) * 120 * dt; }
+    const vis = E.list.filter(e => !e.used && !e.done && Math.abs(e.x - pl.x) < HW + 60 && e.y - pl.y > -HH - 60 && e.y - pl.y < HH + E.COL_H / 2);
+    if (vis.length) goal = vis[0];
+    else if ((turn -= dt) <= 0 || !goal || goal.enc) { turn = 4 + R() * 4; const a = R() * 6.2832, d = E.MAP_R * Math.sqrt(R()); goal = { x: Math.cos(a) * d, y: Math.sin(a) * d }; }   // (empieza en 0,0: el centro de la zona)
+    const dx = goal.x - pl.x, dy = goal.y - pl.y, l = Math.hypot(dx, dy);
+    if (l > 30) { pl.moveAngle = Math.atan2(dy, dx); pl.x += dx / l * 120 * dt; pl.y += dy / l * 120 * dt; }
+    else if (goal.enc && !goal.used) { goal.used = true; used.push(goal.type); goal = null; }
     cam.x = pl.x; cam.y = pl.y;
     E.update(dt, pl);
     for (const e of E.list) {
-      const z = (e.zone || 0) * 0.5;                    // (de templos y santuarios basta con ver media zona)
+      const z = (e.zone || 0) * 0.5;
       if (seen.has(e.id) || Math.abs(e.x - pl.x) > HW + z || Math.abs(e.y - pl.y) > HH + z) continue;
       seen.add(e.id); shown.push(e.type);
     }
   }
-  return { planned, shown, left: E.plan.length };
+  return { planned, shown, used, left: E.plan.length, placed: E.list.length, challenges: E.challenges };
 }
 
-test('en partidas normales (33 min) salen (se llegan a ver en la pantalla) todos los encuentros del plan', () => {
-  const miss = [];
+test('buscando por la zona se encuentran la gran mayoría (al menos el 75 %), de todos los tipos', () => {
+  let want = 0, got = 0; const types = new Set();
   for (let s = 1; s <= 8; s++) {
     const r = play(s);
     assert.equal(r.left, 0, 'semilla ' + s + ': se colocan todos');
-    const want = {}; for (const t of r.planned) want[t] = (want[t] || 0) + 1;
-    const got = {}; for (const t of r.shown) got[t] = (got[t] || 0) + 1;
-    for (const t in want) if ((got[t] || 0) < want[t]) miss.push('semilla ' + s + ': ' + t + ' ' + (got[t] || 0) + '/' + want[t]);
+    want += r.planned.length + r.challenges; got += r.shown.length;
+    r.shown.forEach(t => types.add(t));
   }
-  assert.deepEqual(miss, [], 'encuentros que nunca se llegan a ver');
+  assert.ok(got / want >= 0.75, `encontrados ${got} de ${want}`);
+  for (const t of ['temple', 'shop', 'challenge', 'egg', 'curse']) assert.ok(types.has(t), t);
 });
 
-test('templo, tienda, Smeargle, reto, Porygon, Chansey y santuario maldito: todos los tipos llegan a verse', () => {
-  const got = new Set();
-  for (let s = 1; s <= 12; s++) for (const t of play(s).shown) got.add(t);
-  for (const t of ['temple', 'shop', 'smeargle', 'challenge', 'machine', 'egg', 'curse']) assert.ok(got.has(t), t);
-});
-
-test('salen fuera de la vista (no aparecen de golpe en la pantalla) y delante de por donde vas', () => {
+test('salen en cualquier sitio de la zona (alrededor del inicio, todas las direcciones), nunca en la pantalla de nadie', () => {
   const { G, E } = load(3);
   const pl = G.Game.player = { x: 0, y: 0, dead: false, moveAngle: 0, walking: true };
-  E.reset();
+  E.reset(); E.update(0.1, pl);
+  assert.deepEqual({ ...E.home }, { x: 0, y: 0 });
+  const quad = new Set();
   for (const type of ['shop', 'temple', 'challenge', 'curse', 'smeargle']) {
-    for (const a of [0, Math.PI / 2, Math.PI, -2]) {
-      pl.moveAngle = a;
+    for (let i = 0; i < 40; i++) {
       const e = E.debugSpot(type);
       assert.ok(e, type);
       const d = Math.hypot(e[0], e[1]), z = E.TYPES[type].zone || 0;
       assert.ok(d >= VIEW + z, type + ': fuera de la vista (' + Math.round(d) + ')');
-      assert.ok(d <= VIEW + z + 400, type + ': a menos de una pantalla del borde (' + Math.round(d) + ')');
-      let da = Math.abs(Math.atan2(e[1], e[0]) - a) % 6.2832; if (da > Math.PI) da = 6.2832 - da;
-      assert.ok(da < 1.0, type + ': delante (' + da.toFixed(2) + ' rad)');
+      assert.ok(d <= E.MAP_R, type + ': dentro de la zona (' + Math.round(d) + ')');
+      quad.add((e[0] > 0 ? 1 : 0) + (e[1] > 0 ? 2 : 0));
     }
   }
-});
-
-test('si nadie lo encuentra en MOVE_T s, se recoloca delante (y en grupo el anfitrión lo dice: enc m)', () => {
-  const { G, E, sent, cam } = load(5, { active: true, isHost: true });
-  const pl = G.Game.player = { x: 0, y: 0, dead: false, moveAngle: 0, walking: true };
-  E.reset();
+  assert.equal(quad.size, 4, 'no sólo delante');
+  // Se quedan donde salen (ya no se recolocan aunque te vayas).
   E.plan.length = 0; E.plan.push({ t: 0, type: 'shop' });
   E.update(0.1, pl);
-  const e = E.list[0];
-  assert.ok(e && e.type === 'shop');
-  pl.x = cam.x = -5000; pl.moveAngle = Math.PI;        // se fue hacia el otro lado
-  for (let t = 0; t < E.MOVE_T + 1; t += 0.5) { G.Game.st.time = t; E.update(0.5, pl); }
-  assert.ok(e.x < -5000, 'se ha movido delante del jugador: ' + e.x);
-  assert.ok(sent.some(m => m[0] === 'enc' && m[1] === 'm' && m[2] === e.id), 'avisa al invitado');
-  // Encontrado (lo has tenido en la pantalla): ya no se mueve.
-  pl.x = cam.x = e.x; pl.y = cam.y = e.y + 100;
-  E.update(0.1, pl);
-  assert.ok(e.found);
-  const x = e.x;
-  for (let t = 0; t < E.MOVE_T * 2; t += 0.5) { G.Game.st.time += 0.5; pl.x = cam.x = pl.x - 400; E.update(0.5, pl); }
-  assert.equal(e.x, x, 'encontrado: se queda donde está');
+  const k = E.list[0], x = k.x;
+  for (let t = 0; t < 120; t += 0.5) { G.Game.st.time = t; pl.x -= 100; E.update(0.5, pl); }
+  assert.equal(k.x, x, 'no se mueve');
 });
 
-test('el invitado mueve el suyo con enc m (y sus piedras con él)', () => {
-  const { G, E } = load(7, { active: true, isHost: false });
-  G.Game.player = { x: 0, y: 0, dead: false, moveAngle: 0 };
-  E.reset();
-  E.onNet(['enc', 'a', 4, 'temple', 900, 0]);
+test('con un mapa con límites (G.World.bounds), por todo el mapa y sin caer en el borde', () => {
+  const { G, E } = load(4);
+  const B = { x0: -6000, y0: -4000, x1: 6000, y1: 4000 };
+  G.World.bounds = () => B;
+  const pl = G.Game.player = { x: 0, y: 0, dead: false };
+  E.reset(); E.update(0.1, pl);
+  let far = 0;
+  for (let i = 0; i < 400; i++) {
+    const [x, y] = E.randomPoint(Math.random, E.ZONE_R);
+    assert.ok(x >= B.x0 + E.ZONE_R && x <= B.x1 - E.ZONE_R && y >= B.y0 + E.ZONE_R && y <= B.y1 - E.ZONE_R, x + ',' + y);
+    if (Math.hypot(x, y) > E.MAP_R) far++;
+  }
+  assert.ok(far > 100, 'por todo el mapa, no sólo cerca del inicio: ' + far);
+  G.World.bounds = () => null;
+  const [x, y] = E.randomPoint(Math.random, 0);
+  assert.ok(Math.hypot(x, y) <= E.MAP_R, 'sin límites: el círculo del inicio');
+});
+
+test('el reto: al azar en cualquier minuto, más con suerte, como mucho 3 y uno esperando a la vez; numerados (1.º, 2.º, 3.º)', () => {
+  const per = luck => {
+    let n = 0, at3 = 0; const N = 300;
+    for (let s = 1; s <= N; s++) {
+      const { G, E } = load(100 + s);
+      G.Fortune.of = () => luck;
+      const pl = G.Game.player = { x: 0, y: 0, dead: false };
+      E.reset(); E.plan.length = 0;
+      for (let t = 0; t < 1800; t += 1) {
+        G.Game.st.time = t; E.update(1, pl);
+        for (const e of E.list) if (e.type === 'challenge' && !e.used) { e.used = true; e.done = true; }   // (lo juega en seguida)
+      }
+      const c = E.list.filter(e => e.type === 'challenge');
+      assert.ok(c.length <= 3);
+      assert.deepEqual(c.map(e => e.nth), c.map((_, i) => i + 1));
+      n += c.length; if (c.length === 3) at3++;
+    }
+    return n / N;
+  };
+  const a = per(0), b = per(0.6);
+  assert.ok(a > 1.3 && a < 2.1, 'sin suerte ' + a);
+  assert.ok(b > a + 0.3, 'con suerte, más: ' + b);
+  // Uno esperando a la vez: sin usarlo, no sale otro.
+  const { G, E } = load(9); G.Fortune.of = () => 1;
+  const pl = G.Game.player = { x: 0, y: 0, dead: false };
+  E.reset(); E.plan.length = 0;
+  for (let t = 0; t < 1800; t += 1) { G.Game.st.time = t; E.update(1, pl); }
+  assert.equal(E.list.filter(e => e.type === 'challenge').length, 1);
+});
+
+test('en grupo el anfitrión dice dónde y qué reto es (enc a, con su número)', () => {
+  const { G, E, sent } = load(5, { active: true, isHost: true });
+  G.Fortune.of = () => 1;
+  const pl = G.Game.player = { x: 0, y: 0, dead: false };
+  E.reset(); E.plan.length = 0;
+  for (let t = 0; t < 600 && !E.list.length; t += 1) { G.Game.st.time = t; E.update(1, pl); }
   const e = E.list[0];
-  E.onNet(['enc', 'm', 4, 2000, 300]);
-  assert.equal(e.x, 2000); assert.equal(e.y, 300);
-  for (const s of e.ring) assert.ok(Math.abs(Math.hypot(s.x - 2000, s.y - 300) - E.ZONE_R) < 2, 'piedras en el sitio nuevo');
+  assert.ok(e && e.type === 'challenge' && e.nth === 1);
+  assert.ok(sent.some(m => m[0] === 'enc' && m[1] === 'a' && m[2] === e.id && m[6] === 1));
+  const g = load(6, { active: true, isHost: false });
+  g.G.Game.player = { x: 0, y: 0 }; g.E.reset();
+  g.E.onNet(['enc', 'a', 4, 'challenge', 900, 0, 2]);
+  assert.equal(g.E.list[0].nth, 2);
 });

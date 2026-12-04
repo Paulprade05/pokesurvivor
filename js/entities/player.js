@@ -520,8 +520,9 @@ G.Player = class Player {
   /** El primero que llevas (o null): lo miran las habilidades (Liviano, Zoquete) y el registro. */
   get item() { return this.items.length ? this.items[0].id : null; }
   hasItem(id) { return this.items.some(i => i.id === id); }
-  /** Huecos de objeto: 1; 2 desde que tienes los 4 movimientos fusionados (21-11-2026). */
-  itemSlots() { return this.fullGroup() ? 2 : 1; }
+  /** Huecos de objeto: 1; 2 desde que tienes los 4 movimientos fusionados (21-11-2026). (1.5, bloque C) Si Smeargle rompe el
+   *  grupo de 4, el 2.º se queda hasta el final (slot2, systems/encounters.js forget). */
+  itemSlots() { return this.fullGroup() || this.slot2 ? 2 : 1; }
 
   /**
    * Se pone el objeto `k` ('id:r', o un id) en el hueco `slot` (y deja el que hubiera ahí: su progreso se pierde).

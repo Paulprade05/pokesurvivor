@@ -173,7 +173,7 @@ G.Spawner = (() => {
 
   /**
    * Crea y añade un enemigo con la escala del minuto `t`.
-   * o: { hp, dmg, xp } multiplicadores · weak (sin élite ni campeón) · noChamp
+   * o: { hp, dmg, xp } multiplicadores · weak (sin élite ni campeón) · noChamp · pre(e): lo último antes de add
    */
   function make(def, x, y, t, o = {}) {
     // (2.0, bloque 2) Vida base más suave desde el minuto 5 (hpBase) y, encima, lo que pida el director según lo rápido
@@ -198,6 +198,7 @@ G.Spawner = (() => {
     const shiny = rollShiny(def.dex);
     if (shiny) e.makeShiny();
     if (G.Events.golden) e.makeGolden();
+    if (o.pre) o.pre(e);                 // (1.5, bloque C) lo de la oleada de un encuentro, antes de add: 'ne' lleva su vida
     G.EnemyMgr.add(e);
     if (shiny) {
       say('¡Un ' + e.name + ' shiny anda cerca!', 3.2, false, SHINY);
@@ -483,15 +484,23 @@ G.Spawner = (() => {
    * (x, y), a 220-320 px, con la élite de siempre (vida ×1,6, daño ×1,25, experiencia ×1,6).
    */
   // (Templos 3D, 27-11-2026) o.plain: sin la élite (las oleadas del templo); o.d: a qué distancia salen [de, a].
+  /*
+   * Oleada de un encuentro (reto, templo, Ofrenda) alrededor de (x, y). o.plain: enemigos normales (si no, de élite: vida ×o.hpK,
+   * 1,6 por defecto, y daño ×1,25). (1.5, bloque C) o.reserve: la oleada tiene su sitio guardado (n por encima del tope de
+   * siempre); o.champ: el último sale de campeón.
+   */
   function challenge(x, y, n, t = G.Game.st.time, o = {}) {
     players = G.Game.everyone();
-    const out = [], D = o.d || [220, 320];
-    for (let i = 0; i < n && G.EnemyMgr.count < capAt(t) + OVER; i++) {
+    const out = [], D = o.d || [220, 320], cap = capAt(t) + OVER + (o.reserve ? n : 0), hpK = o.hpK || 1.6;
+    for (let i = 0; i < n && G.EnemyMgr.count < cap; i++) {
       const def = plainPick(t), a = i / n * 6.2832 + G.U.rand(-0.3, 0.3), d = G.U.rand(D[0], D[1]);
       const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.8;
       if (!isFlyer(def) && !G.World.isFree(px, py, 14)) continue;
-      const e = make(def, px, py, t, { noChamp: true });
-      if (!o.plain && !e.elite) { e.elite = true; e.maxHp = e.hp = Math.round(e.maxHp * 1.6); e.dmg *= 1.25; e.xp = Math.round(e.xp * 1.6); }
+      const last = o.champ && i === n - 1;
+      const e = make(def, px, py, t, { noChamp: true, pre: e => {
+        if (!o.plain && !e.elite) { e.elite = true; e.maxHp = e.hp = Math.round(e.maxHp * hpK); e.dmg *= 1.25; e.xp = Math.round(e.xp * 1.6); }
+        if (last) e.makeChamp();
+      } });
       G.FX.ring(px, py, 4, 36, o.plain ? '#ffd23f' : '#ff6b6b', 0.4, 3);
       out.push(e);
     }
