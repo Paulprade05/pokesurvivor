@@ -361,6 +361,8 @@ G.Events = (() => {
     reset, update, bag, onNet, drawables, drawHud, hasPill,
     get golden() { return !!cur && cur.id === 'gold'; },
     get current() { return cur ? cur.id : null; },
+    /** (1.5, bloque L) El Pokémon perdido, para el mapa de la pausa: { dex, x, y, tx, ty (su marca), follow } o null. */
+    get lostAt() { return lost && { dex: lost.dex, x: lost.x, y: lost.y, tx: lost.tx, ty: lost.ty, follow: lost.state === 'follow' }; },
     /** Para pruebas. */
     debugStart(id) { start(id, G.Game.st.time, G.Game.everyone()); },
     debugThief() { spawnThief(G.Game.everyone(), G.Game.st.time); },

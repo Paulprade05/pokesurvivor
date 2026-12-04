@@ -68,14 +68,14 @@ test('premios: +9 % de experiencia y +12 % de monedas por nivel (al tope +45 % y
   assert.equal(G.Encounters.purse(pl), Math.round(100 * 1.1 * 1.6));
 });
 
-test('santuario: 7 por partida (1.5), se pulsa («Tocar»), aceptar o no lo apaga; al tope no se apagan: traen la Ofrenda', () => {
+test('santuario: 10 por partida (1.5; 7 hasta el bloque L), se pulsa («Tocar»), aceptar o no lo apaga; al tope no se apagan: traen la Ofrenda', () => {
   const { G, reg } = load();
   const E = G.Encounters, C = G.Curse;
   assert.ok(!E.TYPES.curse.off && E.TYPES.curse.act === 'Tocar' && E.TYPES.curse.art === 'curse');
   for (let s = 1; s <= 50; s++) {
     let x = s; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
     const plan = E.makePlan(rnd);
-    assert.equal(plan.filter(p => p.type === 'curse').length, 7, `semilla ${s}`);
+    assert.equal(plan.filter(p => p.type === 'curse').length, 10, `semilla ${s}`);
     assert.ok(plan.filter(p => p.type === 'curse').length > plan.filter(p => p.type === 'temple').length, 'más que templos');
   }
   const pl = player(G); G.Game.player = pl;

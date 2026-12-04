@@ -59,12 +59,15 @@ G.World = (() => {
   const TS = 48;                           // tamaño de tile en mundo
   const GS = TS / PT;                      // unidades de mundo por px del pintor (3)
   const CW = N * TS;                       // tamaño de chunk en mundo (768)
-  const WV = 5;                            // versión del mundo (1: casillas de 32, sin `wv`; 2: casillas de 48; 3: terreno
+  const WV = 6;                            // versión del mundo (1: casillas de 32, sin `wv`; 2: casillas de 48; 3: terreno
                                            //  limpio y arboledas con paso, bloque 6; 4: arboledas con una casilla libre
-                                           //  entre árboles, bloque 6b; 5: mapa finito con borde, 1.5 bloque K)
-  // (1.5, bloque K) Mapa finito: casillas [-HALF, HALF) en los dos ejes (9600 × 9600 unidades). LIM: su borde en unidades.
+                                           //  entre árboles, bloque 6b; 5: mapa finito con borde, 1.5 bloque K;
+                                           //  6: mapa de 250 × 250, 1.5 bloque L)
+  // (1.5, bloque K) Mapa finito: casillas [-HALF, HALF) en los dos ejes. LIM: su borde en unidades.
+  //  (1.5, bloque L, 04-12-2026, el dueño: «el mapa quiero que sea un poco más grande, 250 × 250»: HALF 100 → 125,
+  //  12 000 × 12 000 unidades.)
   //  FAR: más allá ya no es el mapa (la arena de la grieta va a 5000+ casillas): ahí no se limita nada.
-  const HALF = 100, LIM = HALF * TS, FAR = LIM + 40 * TS;
+  const HALF = 125, LIM = HALF * TS, FAR = LIM + 40 * TS;
   // Franja del borde, en casillas desde el límite hacia dentro: pared hasta EDGE_W + EDGE_V·ruido (2-6) y, a tramos,
   //  agua delante de la pared (hasta SHORE más).
   const EDGE_W = 2, EDGE_V = 4, SHORE = 3;
@@ -1207,6 +1210,32 @@ G.World = (() => {
   }
   function purgeEdges() { for (const e of edges.values()) G.U.freeCanvas(e.cv); edges.clear(); }
 
+  // ---------------- los interactivos del mapa, para el mapa de la pausa (1.5, bloque L) ----------------
+  /**
+   * Torres de poder, manantiales, cofres y cofres con candado cuya casilla cae en el rectángulo [x0, x1] × [y0, y1] (unidades
+   * de mundo) y dentro del mapa: [{ type, tx, ty, x, y }], donde los pone placeProps (terreno con terrainRaw, sin crear
+   * chunks). Salen de la semilla: en grupo, todos tienen los mismos. Lo llama world/explore.js al descubrir una zona (sus
+   * chunks ya existen: el terreno del mapa los crea), así nunca se calcula todo el mapa de golpe (eran 55-65 ms).
+   */
+  function specialsInRect(x0, y0, x1, y1) {
+    const a = Math.max(-HALF, Math.floor(x0 / TS)), b = Math.max(-HALF, Math.floor(y0 / TS));
+    const c = Math.min(HALF - 1, Math.floor(x1 / TS)), d = Math.min(HALF - 1, Math.floor(y1 / TS));
+    if (a > c || b > d) return [];
+    return specialsIn(a, b, c, d)
+      .filter(s => terrainRaw(s.tx, s.ty) === FLOOR)
+      .map(s => ({ type: s.type, tx: s.tx, ty: s.ty, x: s.tx * TS + TS / 2, y: s.ty * TS + TS - 4 }));
+  }
+  /**
+   * Cómo está uno de specialsInRect: 'gone' (cofre abierto), 'off' (torre usada o manantial seco: en su chunk, si está
+   * creado) o '' (por usar). No crea chunks.
+   */
+  function specialState(s) {
+    if (broken.has(s.tx + ',' + s.ty)) return 'gone';
+    const c = data.get(ckey(Math.floor(s.tx / N), Math.floor(s.ty / N)));
+    const p = c && c.props.find(o => o.tx === s.tx && o.ty === s.ty);
+    return p && (p.used || p.dry) ? 'off' : '';
+  }
+
   // ---------------- límites del mapa (1.5, bloque K) ----------------
 
   /** ¿Está (x, y) en la zona del mapa (no en la arena de la grieta, que va muy lejos)? */
@@ -1233,6 +1262,8 @@ G.World = (() => {
   return {
     // (1.5, bloque K) Mapa finito.
     HALF, LIM, bounds, outside, keepIn, inMap,
+    // (1.5, bloque L) Los interactivos de todo el mapa y su estado (mapa de la pausa).
+    specialsInRect, specialState,
     grassField,
     TS, GS, CW, WV, reset, setBiome, biomeName, liquidKind, liquidEffect, walkable, cellAt, fillCells,
     kindAt, isWall, isLiquid, isFree, collide, projectileBlock, propsInCircle, nearestBreakable,

@@ -942,24 +942,21 @@ G.RunUI = (() => {
 
   /*
    * (1.5, bloque K) Página «Mapa»: lo explorado del mapa (world/explore.js dibuja el lienzo al enseñarla: drawPauseMap) y,
-   * al lado, qué es cada cosa y cuánto llevas descubierto. Los encuentros, sólo los de tipos que ya has visto.
+   * al lado, qué es cada cosa y cuánto llevas descubierto.
+   * (1.5, bloque L) La leyenda, con los lugares que ya salen en el mapa (G.Explore.places: encuentros, torres, manantiales,
+   * cofres, grieta, Pokémon de evento), en el orden de G.Explore.PLACE, y «Usado o abierto» si alguno lo está.
    */
   function pzMap(pl) {
-    const E = G.Encounters, X = G.Explore, coop = G.Coop.active && G.Game.everyone().length > 1;
-    const key = (col, txt, ico) => `<li><span class="pzm-dot" style="--c:${col}">${ico ? G.Icons.html(ico, 18) : ''}</span><span>${G.T(txt)}</span></li>`;
-    const NAME = { shop: 'Tienda', egg: 'Huevo', smeargle: 'Pintor', machine: 'Mejora', temple: 'Templo de vitaminas',
-                   challenge: 'Santuario de reto', curse: 'Santuario maldito' };
-    const ICO = { temple: 'hpup', challenge: 'type:fighting', curse: 'curse' };
-    const types = E && E.list ? [...new Set(E.list.filter(e => X.explored(e.x, e.y)).map(e => e.type))] : [];
-    const enc = types.filter(t => NAME[t]).map(t => {
-      const M = E.MARK && E.MARK[t], T = E.TYPES[t];
-      return key((M && M.col) || (T && T.col) || '#fff', NAME[t], (M && M.ico) || ICO[t]);
-    });
+    const X = G.Explore, coop = G.Coop.active && G.Game.everyone().length > 1;
+    const key = (col, txt, ico, off) => `<li${off ? ' class="off"' : ''}><span class="pzm-dot" style="--c:${col}">${ico ? G.Icons.html(ico, 18) : ''}</span><span>${G.T(txt)}</span></li>`;
+    const list = X.places(), kinds = new Set(list.map(p => p.kind));
+    const spots = Object.keys(X.PLACE).filter(k => kinds.has(k)).map(k => key(X.colorOf(k), X.PLACE[k].name, X.PLACE[k].ico));
+    if (list.some(p => p.off)) spots.push(key('#8a8f9c', 'Usado o abierto', '', true));
     const pct = Math.round(X.share() * 100);
     return `<div class="pzm-box"><canvas id="pause-map" aria-label="${G.T('Mapa de lo explorado')}"></canvas></div>
       <section class="ps-card pz-card pzm-key"><h3><span>${G.T('Mapa')}</span></h3>
         <p class="pzm-pct"><b>${pct} %</b> <span>${G.T('explorado')}</span></p>
-        <ul>${key('#ffd23f', 'Tú')}${coop ? key('#5fb4ff', 'Compañeros') : ''}${pl.companion && !pl.companion.egg ? key('#7be08a', 'Tu compañero') : ''}${enc.join('')}</ul>
+        <ul>${key('#ffd23f', 'Tú')}${coop ? key('#5fb4ff', 'Compañeros') : ''}${pl.companion && !pl.companion.egg ? key('#7be08a', 'Tu compañero') : ''}${spots.join('')}</ul>
         <p class="pzm-tip">${G.T('Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.')}</p></section>`;
   }
   /** Dibuja el mapa de la pausa (si su página se ve). */

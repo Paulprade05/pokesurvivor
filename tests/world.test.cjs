@@ -19,12 +19,12 @@ function loadWorld(seed = 1234) {
   return G.World;
 }
 
-test('world: 48-unit tiles, 768-unit chunks, world version 5 (1.5 block K: finite map)', () => {
+test('world: 48-unit tiles, 768-unit chunks, world version 6 (1.5 block L: 250 × 250 map)', () => {
   const W = loadWorld();
   assert.equal(W.TS, 48);
   assert.equal(W.GS, 3);
   assert.equal(W.CW, 768);
-  assert.equal(W.WV, 5);
+  assert.equal(W.WV, 6);
 });
 
 test('world: the same seed gives the same terrain; the starting clearing stays free (≈ 290 units, like before)', () => {

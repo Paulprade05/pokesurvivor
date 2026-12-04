@@ -2749,9 +2749,12 @@ body.pad .upg-detail:not(:empty) { display: grid; gap: 4px; padding: 10px 12px; 
   .upg-box .upg-body { grid-template-columns: 146px minmax(0, 1fr); align-items: start; gap: 10px; }
   .upg-mon {
     position: sticky; top: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; padding: 6px; border-radius: 12px;
-    max-height: calc(100 * var(--vh) - 66px - var(--sa-t) - var(--sa-b)); max-height: calc(100 * var(--dvh) - 66px - var(--sa-t) - var(--sa-b));
+    /* (1.5, bloque M) Lo que mide la hoja por dentro (como en el ordenador, bloque I): con «pantalla − 66 px» medía más
+       que la hoja (la cabecera y las pestañas ocupan ~110 px) y «Planear build» quedaba cortado abajo (844×390). */
+    max-height: 100cqh;
     overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
   }
+  .upg-box .upg-body { container-type: size; }
   .upg-mon::-webkit-scrollbar { display: none; }
   .upg-stage { flex: none; width: 100%; height: 72px; border-radius: 10px; }
   /* Los tipos, pequeños, encima del escenario (arriba a la izquierda): una línea menos. */
@@ -3512,7 +3515,9 @@ button.fav-slot:focus-visible { outline: var(--focus); outline-offset: 2px; }
 .fav-plus { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(var(--hl-rgb), .14); color: var(--c-yellow); }
 /* Marcas: icono y cifra con su nombre, en fichas pequeñas. */
 .tc-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.tc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+/* (1.5, bloque M) Fichas de 134 px como poco: con 118, en inglés «Achievements» salía cortado («Achievemen…»,
+   1280×720 y 1920×1080). Con 9 marcas quedan 3 × 3. */
+.tc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 6px; }
 .tc-stat { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px 6px 6px; border-radius: var(--rad-m); background: var(--card); border: 1px solid var(--line-1); }
 .tc-stat > .ico-tile { --tile: 34px; flex: none; border-radius: 10px; }
 .tc-stat > .ico-tile img { display: block; }
@@ -5866,14 +5871,17 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
   background: #141824; box-shadow: inset 0 0 0 2px var(--line-1), 0 6px 18px rgba(0, 0, 0, .35);
 }
 .pzm-box > canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.pzm-key { flex: 1 1 170px; min-width: 0; margin: 0; align-self: flex-start; }
-.pzm-key ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pzm-key { flex: 1 1 170px; min-width: 0; margin: 0; align-self: flex-start; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.pzm-key ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); }
 .pzm-key li { display: flex; align-items: center; gap: 10px; font: 700 var(--fs-m)/1.2 var(--font-display); }
 .pzm-dot {
   flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
   background: rgba(10, 12, 20, .75); box-shadow: inset 0 0 0 3px var(--c);
 }
 .pzm-dot:empty { width: 16px; height: 16px; margin: 0 5px; background: var(--c); box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0, 0, 0, .5); }
+/* (1.5, bloque L) Leyenda de los lugares: más filas (ver G.Explore.PLACE); «Usado o abierto», apagada como en el mapa. */
+.pzm-key li.off { color: var(--muted); }
+.pzm-key li.off .pzm-dot { opacity: .6; }
 .pzm-pct { margin: 0 0 12px; font: 700 var(--fs-m)/1.2 var(--font-display); color: var(--muted); }
 .pzm-pct b { font-size: calc(var(--fs-l) * 1.4); color: var(--ink); font-variant-numeric: tabular-nums; }
 .pzm-tip { margin: 12px 0 0; font-size: var(--fs-s); line-height: 1.35; color: var(--muted); }
@@ -5881,7 +5889,7 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
 @container (max-aspect-ratio: 4/3) {
   .fs-scroll[data-page="map"] > [data-pg="map"] { flex-direction: column; align-items: center; height: auto; }
   .pzm-box { --side: min(100cqw - 4px, 100cqh - 64px); }
-  .pzm-key { align-self: stretch; }
+  .pzm-key { align-self: stretch; max-height: none; overflow: visible; }
 }
 /* (1.5, bloque H) Pausa, página 1: ataques y, debajo, las pasivas. En pantalla de ordenador (la interfaz ya crece con
    ella), las 4 pasivas en una fila y las filas de ataque más bajas: todo cabe sin bajar. */
@@ -5929,6 +5937,9 @@ body.pad .t-pick > .fs-bar { position: absolute; left: 42px; right: 42px; bottom
 body.pad .scr.fs-scr > .box.fs.t-pick { padding-bottom: 86px; }
 @media (min-width: 600px) and (min-height: 521px) {
   .t-pick .card.pick-card { min-height: min(calc(46 * var(--vh)), 400px); justify-content: center; }
+  /* (1.5, bloque M) Con muchas ramas (Eevee, 8) van en dos filas: con ese alto, la segunda quedaba cortada
+     (1280×720 y 1920×1080). Las de rejilla, con su alto. */
+  .t-pick .evo-cards.many .card.pick-card { min-height: 0; }
 }
 
 /* Resumen: la cabecera con el icono a la izquierda y el récord a la derecha. */
