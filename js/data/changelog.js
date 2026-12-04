@@ -16,6 +16,17 @@ G.CHANGELOG = [
      "The map is a bit bigger: 250 × 250 tiles (before 200 × 200)."],
     ["Y para que no cueste más encontrarlos, más encuentros por partida: 5 templos (antes 3), 5 Kecleon (antes 3) y 10 santuarios malditos (antes 7).",
      "And so they aren't harder to find, more encounters per run: 5 temples (before 3), 5 Kecleon (before 3) and 10 cursed shrines (before 7)."]] },
+  { d: '2026-12-04', title: ["Pantallas revisadas, con y sin mando", "Screens checked, with and without a controller"], fix: [
+    ["Evolución con muchas ramas (Eevee, 8): en el ordenador la segunda fila de cartas salía cortada abajo; ahora caben las 8.",
+     "Evolutions with many branches (Eevee, 8): on PC the second row of cards was cut off at the bottom; now all 8 fit."],
+    ["Mejoras en el móvil tumbado: «Planear build», abajo en la columna del Pokémon, salía cortado; la columna ya se desliza dentro de la hoja.",
+     "Upgrades on a landscape phone: «Plan build», at the bottom of the Pokémon column, was cut off; the column now scrolls inside the sheet."],
+    ["Ficha de entrenador en inglés: «Achievements» salía cortado («Achievemen…»); las marcas van ahora en fichas algo más anchas.",
+     "Trainer card in English: «Achievements» was cut off («Achievemen…»); the stats now sit in slightly wider tiles."],
+    ["Con mando, al abrir un desplegable (orden, filtros…) sus botones salían en otra barra encima de la de la pantalla y se pisaban; ahora salen en la misma barra.",
+     "With a controller, opening a dropdown (sort, filters…) showed its buttons in a second bar on top of the screen's bar and they overlapped; they now show in the same bar."],
+    ["Ajustes › Colocar los botones: la etiqueta «Abrir cofre» se salía por la derecha de la pantalla en el ordenador; cada etiqueta se queda dentro.",
+     "Settings › Place the buttons: the «Open chest» label went off the right edge of the screen on PC; every label now stays on screen."]] },
   { d: '2026-12-04', title: ["Mapa con borde y mapa en la pausa", "A map with edges and a map in the pause menu"], new: [
     ["El mapa ya no es infinito: es grande (unos 30 minutos para recorrerlo entero a paso normal) y acaba en acantilados, bosques cerrados y agua, como en Mundo Misterioso. Nada sale del mapa: ni tú, ni tu compañero, ni los Pokémon salvajes, ni los ataques.",
      "The map is no longer endless: it's big (about 30 minutes to cover it all at a normal pace) and ends in cliffs, thick forests and water, like in Mystery Dungeon. Nothing leaves the map: not you, your partner, wild Pokémon or attacks."],
