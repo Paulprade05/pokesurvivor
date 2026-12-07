@@ -740,6 +740,8 @@ G.I18n.add({
     'Choose which move always goes in each slot (keys 1-4 or the icons at the bottom), for muscle memory. If you do not have that many moves yet, it goes to the closest slot.',
   'Golpe Crítico': 'Critical Hit', '+3% de críticos (x1,5 de daño)': '+3% critical chance (x1.5 damage)',
   'Cambio de cartas': 'Card reroll', '+1 cambio de cartas de nivel por run': '+1 level-up card reroll per run',
+  'Suerte y maldición': 'Luck and curse', '+8% suerte y +1 nivel de maldición': '+8% luck and +1 curse level',
+  'Empiezas la partida con más suerte (mejores rarezas) y maldita: enemigos más duros, más experiencia y monedas. En cooperativo la maldición la pone el anfitrión': 'You start the run with more luck (better rarities) and cursed: tougher enemies, more experience and coins. In co-op the host sets the curse',
   'Veto': 'Ban', 'Bloquea 1 movimiento: no te sale en las cartas': 'Ban 1 move: it never shows up in your cards',
   'Elegir ({x})': 'Choose ({x})',
   'Toca los movimientos que no quieres que te salgan en las cartas ({x}). El movimiento de inicio no se puede vetar.':

@@ -81,7 +81,7 @@ test('suerte: un número de 0 a 1 por jugador, con tope, que apunta el registro'
   assert.match(source('js/entities/player.js'), /this\.fortune = 0;/);
 });
 
-test('rareza en las mejoras (1.5, bloque F): agranda lo que sube el nivel ×1/1,15/1,3/1,6, sin el extra aparte de la 1.0', () => {
+test('rareza en las mejoras (1.5, bloque F): agranda lo que sube el nivel ×1/1,2/1,5/2 (bloque P), sin el extra aparte de la 1.0', () => {
   assert.deepEqual(J(G.PowerBudget.verify(G)), [], 'cabe en el presupuesto de poder');
   assert.deepEqual(J(G.PowerBudget.verify15(G)), [], 'y en el de la 1.5');
   assert.deepEqual(J(C.MULT), J(G.PowerBudget.V15.CARD_MULT));
@@ -90,10 +90,10 @@ test('rareza en las mejoras (1.5, bloque F): agranda lo que sube el nivel ×1/1,
   C.apply(m, 2); C.apply(m, 3); C.apply(m, 3);
   assert.deepEqual(J(m.rc), [0, 0, 1, 2]);
   assert.equal(C.best(m), 3); assert.equal(C.best({}), -1);
-  assert.equal(C.text(1), 'Mejora ×1,15'); assert.equal(C.text(0), '');
-  // Con la suerte, más rareza: lo que vale de media una carta, ×1,10 sin suerte y ×1,17 con la suerte al tope (bloque B).
+  assert.equal(C.text(1), 'Mejora ×1,2'); assert.equal(C.text(0), '');
+  // Con la suerte, más rareza: lo que vale de media una carta, ×1,15 sin suerte y ×1,265 con la suerte al tope (bloque P; antes ×1,10 / ×1,17).
   const avg = f => R.table(f).reduce((a, w, i) => a + w / 100 * C.MULT[i], 0);
-  assert.ok(Math.abs(avg(0) - 1.099) < 0.001 && Math.abs(avg(1) - 1.171) < 0.001, avg(0) + ' / ' + avg(1));
+  assert.ok(Math.abs(avg(0) - 1.15) < 0.001 && Math.abs(avg(1) - 1.265) < 0.001, avg(0) + ' / ' + avg(1));
 });
 
 test('Player.moveK ya no suma extra de rareza (va en los números del ataque)', () => {
