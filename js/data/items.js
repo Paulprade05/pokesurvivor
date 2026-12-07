@@ -63,7 +63,9 @@ G.Rarity = (() => {
 })();
 
 G.Items = (() => {
-  const RAR = G.Rarity.TIERS.map((t, i) => Object.assign({ k: [0.85, 1.1, 1.35, 1.65][i] }, t));
+  // (Bloque P, 07-12-2026, lo pidió el dueño) Más distancia entre rarezas: ×0,85 / 1,1 / 1,35 / 1,65 → ×0,8 / 1,15 / 1,55 / 2.
+  // Los topes de la suma (CAP, DMG_CAP) no cambian: el máximo con todo es el mismo, sólo se llega antes con buenas rarezas.
+  const RAR = G.Rarity.TIERS.map((t, i) => Object.assign({ k: [0.8, 1.15, 1.55, 2][i] }, t));
   const EVO_T = 600, EVO_K = 1.6, EX_K = [0, 0, 1, 1.5];
   // Topes de la suma de todos los objetos (fracciones). spd puede bajar (Brazal Firme) hasta SPD_MIN.
   const CAP = { atk: 0.9, cd: 0.4, spd: 0.6, red: 0.35, regen: 0.035, xp: 1.2, coin: 1.5, crit: 0.25, critD: 0.6,

@@ -432,6 +432,11 @@ G.Game = (() => {
     // Registro de la partida (core/registro.js): lo que pasa en ella, para estudiarla luego.
     try { G.Reg.start(pl, { chosen, coop, upg: G.DB.upgradesOf(chosen), seed: G.World.seed }); }
     catch (e) { console.error('[Game] no se pudo empezar el registro:', e); }
+    // (1.5, bloque P) Mejora «Suerte y maldición»: la suerte, tuya; la maldición, del grupo.
+    if (perks.fortune) G.Fortune.add(pl, perks.fortune);
+    // En cooperativo, la del anfitrión, que viaja en el arranque (cfg.curse, social-ui.js): cada uno la pone y se da sus premios.
+    const curse0 = coop ? (coop.curse | 0) : perks.curse;
+    if (curse0 && G.Curse) G.Curse.setLevel(curse0, true);
     bwNext = performance.now() + 4000; bwHits = 0; bwStep = 0; goodX = pl ? pl.x : 0; goodY = pl ? pl.y : 0;
   }
 

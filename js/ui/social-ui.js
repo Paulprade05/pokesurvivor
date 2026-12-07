@@ -438,7 +438,9 @@
       }
       const cfg = {
         k: 'start', seed: Math.floor(Math.random() * 1e6), host: room.host, wv: G.World.WV,
-        members: room.members.map(m => ({ uid: m.uid, name: m.name, dex: m.dex, shiny: !!m.shiny }))
+        members: room.members.map(m => ({ uid: m.uid, name: m.name, dex: m.dex, shiny: !!m.shiny })),
+        // (1.5, bloque P) La maldición es del grupo: la de la mejora «Suerte y maldición» del anfitrión, para todos desde el principio.
+        curse: G.Upgrades && G.DB.save ? G.Upgrades.perks(G.DB.upgradesOf(G.DB.save.partner)).curse | 0 : 0
       };
       G.Social.setOpen(false);
       G.Net.broadcast(cfg);

@@ -83,8 +83,12 @@ G.PowerBudget = (() => {
       // se cuenta entonces CARD_REAL, lo que suma en una racha buena con la suerte al tope (el 10 % de ataques más afortunados:
       // ×1,24, medido con tools/balance.cjs --ups-k en el bloque B) y el límite de daño de la 1.5 sube a lo que el dueño aceptó
       // (LIMIT.dmg ×2,15: «sin tope, con suerte alta llega a ×2,1»).
-      CARD_MULT: [1, 1.15, 1.3, 1.6], CARD_DMG_NONNUM: CARD.EXTRA.slice(), CARD_CAP: null, CARD_REAL: 0.24,
-      LIMIT: Object.assign({}, LIMIT, { dmg: 2.15 }),
+      // Bloque P (07-12-2026, lo pidió el dueño: «una épica sobre una rara o una legendaria sobre las otras no sirve de mucho»):
+      // ×1,15 / ×1,3 / ×1,6 → ×1,2 / ×1,5 / ×2 y, sin números, +2 / +4 / +7 % → +3 / +6 / +10 %. CARD_REAL escala con el
+      // percentil 90 de lo que suma un ataque de 7 cartas con la suerte al tope (0,257 → 0,400, simulación): 0,24 → 0,37, y el
+      // límite de daño de la 1.5 sube de ×2,15 a ×2,4 para que quepa (pendiente del visto bueno del dueño en el PR).
+      CARD_MULT: [1, 1.2, 1.5, 2], CARD_DMG_NONNUM: [0, 0.03, 0.06, 0.10], CARD_CAP: null, CARD_REAL: 0.37,
+      LIMIT: Object.assign({}, LIMIT, { dmg: 2.4 }),
       // Proyectiles con decimales: se lanza la parte entera; el anfitrión acepta cantidades con decimales (netPass).
       DECIMALS: { floor: true },
       // Kecleon: 2 objetos, 2 vitaminas, suerte, maldición; curarte sólo con menos de la mitad de vida; sin huevos;
