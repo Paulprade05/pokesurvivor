@@ -5566,6 +5566,9 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
    la barra de ataques y arriba en medio, el reloj y las barras de los jefes. Con la
    pausa o las cartas abiertas, abajo (arriba tapaba sus botones). */
 body:has(> #topbar.hidden) .ach-pop { top: auto; bottom: max(12px, var(--sa-b)); pointer-events: none; }
+/* Con las cartas de nivel, abajo a la derecha (en el móvil tumbado, arriba a la derecha): en medio tapaba «Cambiar opciones» y «Descartar». */
+body:has(> #topbar.hidden):has(> #scr-levelup:not(.hidden)) .ach-pop { left: auto; right: max(12px, var(--sa-r)); transform: none; }
+@media (max-height: 520px) { body:has(> #topbar.hidden):has(> #scr-levelup:not(.hidden)) .ach-pop { top: max(6px, var(--sa-t)); bottom: auto; } }
 body:has(> #topbar.hidden):not(:has(> .scr:not(.hidden))) .ach-pop {
   top: calc(max(8px, var(--sa-t)) + 56px); bottom: auto; left: auto; right: max(10px, var(--sa-r));
   transform: none; max-width: min(320px, calc(46 * var(--vw))); padding: 6px 12px; gap: 8px; pointer-events: none;
@@ -6921,9 +6924,9 @@ body.touch :is(.bld-opt, .bld-slot) { min-height: var(--tap); }
 }
 /* Mejoras (28-11-2026): el Pokémon se elige en «Elige Pokémon»; el botón cubre la cara del selector. */
 #scr-upgrades .upg-sel > #upg-mon[hidden] { display: none; }
-.upg-pick { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--rad-m);
+#upg-pick { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--rad-m);
   background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.upg-pick:focus-visible { outline: var(--focus); outline-offset: 2px; }
+#upg-pick:focus-visible { outline: var(--focus); outline-offset: 2px; }
 /* Mochila (28-11-2026): «cómo se usa» en un aviso con borde de hoja, no una línea suelta. */
 #scr-bag .box .bag-hint { position: relative; margin: 0 0 4px; padding: 9px 12px 9px 40px; border-radius: var(--rad-m);
   background: rgba(var(--hl-rgb), .07); border: 1px solid rgba(var(--hl-rgb), .28); color: var(--ink); line-height: 1.4; }
