@@ -6,6 +6,9 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-07', title: ["Elige tu movimiento Z", "Pick your Z-Move"], new: [
+    ["Si tienes varios Cristales Z y llevas 2 ataques de un segundo tipo, la partida se para y te pregunta qué movimiento Z quieres usar. Vuelve a preguntar cada vez que se te active uno más, y el elegido se queda mientras tengas sus 2 ataques.",
+     "If you have several Z-Crystals and get 2 moves of a second type, the run pauses and asks which Z-Move you want to use. It asks again each time another one turns on, and your choice stays while you keep its 2 moves."]] },
   { d: '2026-12-07', title: ["Lugares fijos desde el principio", "Fixed places from the start"], chg: [
     ["Templos, santuarios de reto y malditos, Kecleon, Chansey, Smeargle y Porygon ya no salen con el tiempo: están en el mapa desde el minuto 0, cada uno en un sitio fijo de la partida, repartidos por todo el mapa. Sólo tienes que encontrarlos. Sólo los jefes y las grietas siguen saliendo con el tiempo.",
      "Temples, challenge and cursed shrines, Kecleon, Chansey, Smeargle and Porygon no longer show up over time: they're on the map from minute 0, each in a fixed spot for the run, spread across the whole map. You just have to find them. Only bosses and rifts still appear over time."],

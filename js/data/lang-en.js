@@ -3379,5 +3379,8 @@ G.I18n.add({
   'Porygon (mejora)': 'Porygon (upgrade)', 'Grieta (legendarios)': 'Rift (legendaries)', 'Pokémon perdido': 'Lost Pokémon',
   'Marca del perdido': "Lost Pokémon's goal", 'Pokémon con monedas': 'Pokémon with coins', 'Cofre con candado': 'Locked chest', 'Cofre': 'Chest',
   'Torre de poder': 'Power tower', 'Manantial': 'Spring', 'Usado o abierto': 'Used or opened',
-  'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).'
+  'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).',
+  '¡Tienes varios movimientos Z!': 'You have several Z-Moves!', 'Elige qué tipo de movimiento Z quieres usar': 'Choose which type of Z-Move you want to use',
+  'El que llevas ahora': 'The one you have now',
+  'Se activa con el Cristal Z de un tipo y 2 ataques de ese tipo en tus huecos. Si cumplen varios, la partida te pregunta cuál quieres.': 'It turns on with a type’s Z-Crystal and 2 moves of that type in your slots. If several qualify, the run asks you which one you want.'
 });
