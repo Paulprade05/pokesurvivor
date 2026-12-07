@@ -17,19 +17,77 @@
  *
  * Cooperativo: decide el anfitrión y avisa con 'ev' (ver coop.js). Todos ven lo
  * mismo y el premio es para todos.
+ *
+ * (1.5, bloque N, 07-12-2026; el dueño: «no quiero que nada tenga un tiempo minimo de salida salvo los jefes o las grietas el
+ *  resto quiero que tenga una posicion fija y yo los tenga que encontrar por el mapa») El Pokémon perdido y los Pokémon con
+ *  monedas ya no salen por tiempo: esperan desde el minuto 0 en sus sitios fijos (G.Encounters.spots, de la semilla: lost y
+ *  thief, 3 de cada). El perdido, quieto con su «!» hasta que lo tocas: entonces te sigue (uno a la vez) y tienes LOST_TIME s
+ *  para llevarlo a su marca. El de las monedas, dormido hasta que alguien se acerca a THIEF_WAKE: entonces huye THIEF_LIFE s.
+ *  Cada sitio, una vez. En grupo, el anfitrión decide y lo dice ('lu' / 'tu' con el número del sitio). La horda y la hora
+ *  dorada no son lugares: siguen cada 4-5 minutos.
  */
 G.Events = (() => {
   const EVERY = [240, 300], DUR = 30, LOST_TIME = 120;
-  const THIEF_FIRST = [120, 240], THIEF_NEXT = [240, 360], THIEF_LIFE = 15;
+  const THIEF_LIFE = 15, THIEF_WAKE = 320, THIEF_GOLD = 0.25;
   const authority = () => !G.Coop.active || G.Coop.isHost;
 
-  let nextT = 0, cur = null, last = null, thiefT = 0, thieves = 0;
+  let nextT = 0, cur = null, last = null;
+  const anims = new Map();   // (bloque N) los que esperan en su sitio: id del sitio -> Animator
   let lost = null;      // { dex, name, x, y, hp, maxHp, state, follow, tx, ty, t, anim, r, hitCd, netT, grant }
 
   function reset() {
     nextT = G.U.rand(EVERY[0], EVERY[1]);
-    cur = null; last = null; lost = null;
-    thiefT = G.U.rand(THIEF_FIRST[0], THIEF_FIRST[1]); thieves = 0;
+    cur = null; last = null; lost = null; anims.clear();
+  }
+
+  // ---------------- sitios fijos (1.5, bloque N) ----------------
+  /** Los sitios de G.Encounters (lost / thief): { id, type, x, y, k, used }. */
+  const spots = () => { const s = G.Encounters && G.Encounters.spots; return Array.isArray(s) ? s : []; };
+  const lostPool = () => G.DEX.filter(p => p.rarity <= 3 && !p.leg && G.SPRITE_META[p.dex] && !G.Sprites.hovers(p.dex));
+  /** Qué Pokémon espera en un sitio (sale de su número k: igual en todos los ordenadores). */
+  function spotDex(s) {
+    if (s.dex) return s.dex;
+    if (s.type === 'thief') return (s.dex = s.k < THIEF_GOLD ? 1000 : 52);
+    const pool = lostPool();
+    return (s.dex = pool.length ? pool[Math.floor(s.k * pool.length) % pool.length].dex : 25);
+  }
+  function animOf(s) {
+    let a = anims.get(s.id);
+    if (!a) { G.Sprites.preload([spotDex(s)]); a = new G.Sprites.Animator(spotDex(s), 1); a.dir = 0; anims.set(s.id, a); }
+    return a;
+  }
+  /** Cada fotograma: los que esperan (su animación) y, quien manda, si alguien toca al perdido o despierta al de las monedas. */
+  function spotsTick(dt, players, time) {
+    const alive = players.filter(p => !p.dead);
+    for (const s of spots()) {
+      if (s.used || (s.type !== 'lost' && s.type !== 'thief')) continue;
+      if (G.Camera.sees && G.Camera.sees(s.x, s.y, 120)) { const a = animOf(s); a.update(dt); a.loop('Idle'); }
+      if (!authority()) continue;
+      if (s.type === 'lost') {
+        if (lost) continue;                                // uno a la vez: los demás esperan
+        const r = G.Sprites.bodyRadius(spotDex(s));
+        const p = alive.find(o => G.U.dist2(o.x, o.y, s.x, s.y) < (o.r + r + 18) ** 2);
+        if (p && takeLost(s, p)) { s.used = true; if (G.Coop.isHost) G.Coop.broadcast(['ev', 'lu', s.id]); }
+      } else if (!G.EnemyMgr.bossAlive() && alive.some(o => G.U.dist2(o.x, o.y, s.x, s.y) < THIEF_WAKE * THIEF_WAKE)) {
+        s.used = true;
+        spawnThief(players, time, s);
+        if (G.Coop.isHost) G.Coop.broadcast(['ev', 'tu', s.id]);
+      }
+    }
+  }
+  /** Lo tocas: te sigue y su marca sale a 700-850 de él. */
+  function takeLost(s, p) {
+    let to = null;
+    for (let i = 0; i < 30 && !to; i++) {
+      const a = Math.random() * 6.2832, d = G.U.rand(700, 850);
+      const x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d * 0.85;
+      if (G.World.isFree(x, y, 30) && !(G.World.outside && G.World.outside(x, y, 300))) to = [x, y];
+    }
+    if (!to) return false;
+    makeLost({ dex: spotDex(s), x: s.x, y: s.y, tx: to[0], ty: to[1], state: 'follow', follow: p, hp: 100, grant: Math.random() < 0.2 });
+    say('¡' + lost.name + ' te sigue! Llévalo a la marca verde', 3, '#7dffb0');
+    G.Audio.sfx('confirm');
+    return true;
   }
 
   // ---------------- ciclo ----------------
@@ -44,22 +102,15 @@ G.Events = (() => {
       if (cur.id !== 'lost' && cur.t >= cur.dur && authority()) end();
     }
     if (lost) lostTick(dt, players);
+    spotsTick(dt, players, time);
     if (!authority()) return;
-
-    if (thieves < 2) {
-      thiefT -= dt;
-      if (thiefT <= 0) {
-        if (G.EnemyMgr.bossAlive()) thiefT = 8;
-        else { spawnThief(players, time); thieves++; thiefT = G.U.rand(THIEF_NEXT[0], THIEF_NEXT[1]); }
-      }
-    }
 
     if (cur) return;
     nextT -= dt;
     if (nextT > 0) return;
     if (G.EnemyMgr.bossAlive()) { nextT = 10; return; }
     nextT = G.U.rand(EVERY[0], EVERY[1]);
-    const ids = ['horde', 'gold', 'lost'].filter(id => id !== last);
+    const ids = ['horde', 'gold'].filter(id => id !== last);     // (bloque N: el perdido ya no va por tiempo)
     start(G.U.pick(ids), time, players);
   }
 
@@ -73,12 +124,9 @@ G.Events = (() => {
       G.Sprites.preload(defs.map(d => d.dex));
       cur = { id, t: 0, dur: DUR, type, defs };
       G.Spawner.burst(Math.round(6 * G.Coop.scaleRate(players.length)));
-    } else if (id === 'gold') {
-      cur = { id, t: 0, dur: DUR };
-      for (const e of G.EnemyMgr.all()) if (!e.remote) e.makeGolden();
     } else {
-      if (!spawnLost(players)) return;
-      cur = { id, t: 0, dur: Infinity };
+      cur = { id: 'gold', t: 0, dur: DUR };
+      for (const e of G.EnemyMgr.all()) if (!e.remote) e.makeGolden();
     }
     announce();
     if (G.Coop.isHost) G.Coop.broadcast(['ev', 's', id, cur.type || '']);
@@ -87,8 +135,7 @@ G.Events = (() => {
   function announce() {
     if (!cur) return;
     if (cur.id === 'horde') say('¡Horda de tipo ' + G.U.TYPE_NAME[cur.type] + '!', 3, G.U.TYPE_COLOR[cur.type]);
-    else if (cur.id === 'gold') say('¡Hora dorada! Doble de experiencia', 3, '#ffd23f');
-    else if (lost) say('¡Un ' + lost.name + ' se ha perdido! Búscalo y llévalo a la marca', 3.4, '#7dffb0');
+    else say('¡Hora dorada! Doble de experiencia', 3, '#ffd23f');
     G.Audio.sfx(cur.id === 'gold' ? 'shiny' : 'surge');
   }
 
@@ -108,9 +155,9 @@ G.Events = (() => {
 
   const THIEF = { col: '#F2C35A' };
 
-  function spawnThief(players, time) {
-    const gold = Math.random() < 0.25;
-    const dex = gold ? 1000 : 52;
+  /** at: su sitio fijo (bloque N; sin él, cerca de un jugador: sólo para pruebas). */
+  function spawnThief(players, time, at = null) {
+    const dex = at ? spotDex(at) : Math.random() < THIEF_GOLD ? 1000 : 52, gold = dex === 1000;
     const mon = G.DEX_BY[dex];
     if (!mon || !G.SPRITE_META[dex]) return;
     const pl = G.U.pick(players.filter(p => !p.dead).length ? players.filter(p => !p.dead) : players);
@@ -120,7 +167,7 @@ G.Events = (() => {
                   spd: 92, dmg: 0, xp: 10, loot: gold ? 'gold' : 'coins' };
     for (let i = 0; i < 12; i++) {
       const a = Math.random() * 6.2832, d = G.U.rand(230, 300);
-      const x = pl.x + Math.cos(a) * d, y = pl.y + Math.sin(a) * d * 0.8;
+      const x = at && !i ? at.x : pl.x + Math.cos(a) * d, y = at && !i ? at.y : pl.y + Math.sin(a) * d * 0.8;
       if (!G.World.isFree(x, y, 14)) continue;
       const e = new G.Enemy(def, x, y, { hp: 1, spd: 1, dmg: 1 });
       e.life = THIEF_LIFE;
@@ -133,28 +180,6 @@ G.Events = (() => {
   }
 
   // ---------------- Pokémon perdido ----------------
-
-  function spawnLost(players) {
-    const alive = players.filter(p => !p.dead);
-    const pl = G.U.pick(alive.length ? alive : players);
-    const pool = G.DEX.filter(p => p.rarity <= 3 && !p.leg && G.SPRITE_META[p.dex] && !G.Sprites.hovers(p.dex));
-    const mon = G.U.pick(pool);
-    let at = null, to = null;
-    for (let i = 0; i < 20 && !at; i++) {
-      const a = Math.random() * 6.2832, d = G.U.rand(220, 300);
-      const x = pl.x + Math.cos(a) * d, y = pl.y + Math.sin(a) * d * 0.8;
-      if (G.World.isFree(x, y, 16)) at = [x, y];
-    }
-    for (let i = 0; i < 30 && at && !to; i++) {
-      const a = Math.random() * 6.2832, d = G.U.rand(700, 850);
-      const x = at[0] + Math.cos(a) * d, y = at[1] + Math.sin(a) * d * 0.85;
-      if (G.World.isFree(x, y, 30)) to = [x, y];
-    }
-    if (!at || !to) return false;
-    makeLost({ dex: mon.dex, x: at[0], y: at[1], tx: to[0], ty: to[1], state: 'wait', hp: 100, grant: Math.random() < 0.2 });
-    G.Sprites.preload([mon.dex]);
-    return true;
-  }
 
   function makeLost(o) {
     const mon = G.DEX_BY[o.dex];
@@ -199,7 +224,7 @@ G.Events = (() => {
       }
     }
     if (L.flash > 0) L.flash -= dt;
-    if (L.t > LOST_TIME) return gone(L.name + ' se ha cansado de esperar y se ha ido…');
+    if (L.t > LOST_TIME) return gone(L.name + ' se ha cansado de esperar y se ha ido…');   // (bloque N: desde que te sigue)
 
     if (G.Coop.isHost && (L.netT -= dt) <= 0) {
       L.netT = 0.1;
@@ -216,7 +241,6 @@ G.Events = (() => {
     if (G.Coop.isHost) G.Coop.broadcast(['ev', 'rw', L.dex, L.grant ? 1 : 0]);
     reward(L.dex, L.grant);
     lost = null;
-    end();
   }
 
   /** En cada ordenador: cura, y si toca, el Pokémon se une a tu colección. */
@@ -234,7 +258,6 @@ G.Events = (() => {
     if (G.Coop.isHost) G.Coop.broadcast(['ev', 'lx', msg]);
     say(msg, 3);
     lost = null;
-    end();
   }
 
   // ---------------- red ----------------
@@ -252,14 +275,37 @@ G.Events = (() => {
       }
       case 'rw': reward(ev[2], !!ev[3]); lost = null; break;
       case 'lx': say(ev[2], 3); lost = null; break;
+      // (Bloque N) El anfitrión: el perdido de ese sitio ya te sigue / el de las monedas de ese sitio ha despertado.
+      case 'lu': case 'tu': { const s = spots().find(o => o.id === ev[2]); if (s) s.used = true; break; }
     }
   }
 
   // ---------------- dibujo ----------------
 
-  /** El Pokémon perdido y la marca, para ordenarlos por Y con el resto. */
+  /** (Bloque N) Los que esperan en su sitio y se ven: el perdido con su «!» y el de las monedas con una moneda que bota. */
+  function waiting() {
+    const out = [], now = performance.now() / 1000;
+    for (const s of spots()) {
+      if (s.used || (s.type !== 'lost' && s.type !== 'thief') || !(G.Camera.sees && G.Camera.sees(s.x, s.y, 120))) continue;
+      const a = animOf(s), dex = spotDex(s);
+      out.push({ x: s.x, y: s.y, r: G.Sprites.bodyRadius(dex), draw(ctx) {
+        G.Sprites.drawShadow(ctx, dex, s.x, s.y, 1);
+        a.draw(ctx, s.x, s.y, {});
+        const by = s.y - G.Sprites.bodyHeight(dex, 1) - 14 - Math.abs(Math.sin(now * 5 + s.id)) * 6;
+        if (s.type === 'thief') { G.Icons.draw(ctx, 'coin', Math.round(s.x - 8), Math.round(by - 12), 16); return; }
+        ctx.save();
+        ctx.font = '700 16px Grenze,"Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(4,10,6,.9)'; ctx.strokeText('!', s.x, by);
+        ctx.fillStyle = '#7dffb0'; ctx.fillText('!', s.x, by);
+        ctx.restore();
+      } });
+    }
+    return out;
+  }
+
+  /** El Pokémon perdido y la marca, para ordenarlos por Y con el resto (y, bloque N, los que esperan en su sitio). */
   function drawables() {
-    if (!lost) return [];
+    if (!lost) return waiting();
     const L = lost;
     const now = performance.now() / 1000;
     // (1.5, bloque A: parpadeo) Los dos, con su x y su y de verdad: el dibujo con perspectiva (game.js, place) los usa para
@@ -306,7 +352,7 @@ G.Events = (() => {
         ctx.fillStyle = '#5fe08a'; ctx.fillRect(L.x - w / 2, y, w * Math.max(0, L.hp / L.maxHp), 3.4);
       }
     };
-    return [goal, mon];
+    return [goal, mon, ...waiting()];
   }
 
   /** ¿Hay cuenta atrás de un evento en pantalla? (hud.js le guarda su sitio en la pila de arriba) */

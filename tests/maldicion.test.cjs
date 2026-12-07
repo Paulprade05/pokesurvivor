@@ -72,12 +72,8 @@ test('santuario: 10 por partida (1.5; 7 hasta el bloque L), se pulsa («Tocar»)
   const { G, reg } = load();
   const E = G.Encounters, C = G.Curse;
   assert.ok(!E.TYPES.curse.off && E.TYPES.curse.act === 'Tocar' && E.TYPES.curse.art === 'curse');
-  for (let s = 1; s <= 50; s++) {
-    let x = s; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
-    const plan = E.makePlan(rnd);
-    assert.equal(plan.filter(p => p.type === 'curse').length, 10, `semilla ${s}`);
-    assert.ok(plan.filter(p => p.type === 'curse').length > plan.filter(p => p.type === 'temple').length, 'más que templos');
-  }
+  assert.equal(E.COUNT.curse, 10, '(1.5, bloque N) 10 fijos desde el minuto 0');
+  assert.ok(E.COUNT.curse > E.COUNT.temple, 'más que templos');
   const pl = player(G); G.Game.player = pl;
   const e = { type: 'curse', used: false, done: false };
   assert.equal(E.pressable(e), true);

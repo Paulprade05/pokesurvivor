@@ -86,31 +86,15 @@ test('Más PP: +1 de cantidad por toma, por encima del tope de Réplica (EXTRA_M
   assert.equal(full.count, noPP + 2 * n, 'Más PP no cuenta para EXTRA_MAX');
 });
 
-test('el plan (1.5, bloque C): en cualquier minuto, repartidos; templos 3, Kecleon 3, malditos 7, Chansey 1; Smeargle y Porygon a veces; sin reto', () => {
-  let rare = { smeargle: 0, machine: 0 };
-  for (let s = 1; s <= 300; s++) {
-    const plan = E.makePlan(seeded(s)), n = {};
-    for (const x of plan) {
-      n[x.type] = (n[x.type] || 0) + 1;
-      const w = E.WIN[x.type];
-      assert.ok(x.t >= w[0] && x.t <= w[1], `${x.type} en su ventana: ${x.t}`);
-      assert.ok(!E.TYPES[x.type].off, x.type + ' no sale aún');
-    }
-    for (const t in E.COUNT) assert.equal(n[t], E.COUNT[t], `semilla ${s}: ${t}`);
-    assert.equal(n.challenge, undefined, 'el reto no va en el plan');
-    // Repartidos: los de un mismo tipo, uno en cada trozo de su ventana.
-    for (const t in E.COUNT) {
-      const ts = plan.filter(x => x.type === t).map(x => x.t), [a0, b0] = E.WIN[t], w = (b0 - a0) / E.COUNT[t];
-      ts.forEach((v, i) => assert.ok(v >= a0 + w * i - 1 && v <= a0 + w * (i + 1) + 1, `${t} ${i}: ${v}`));
-    }
-    for (const t in rare) rare[t] += n[t] || 0;
-    for (let i = 1; i < plan.length; i++) assert.ok(plan[i].t >= plan[i - 1].t);
-  }
-  // (Bloque L: mapa de 250 × 250, el dueño eligió ×1,5: templos y Kecleon 5, malditos 10, MAX_ALIVE 15.)
-  assert.equal(E.COUNT.curse, 10, 'el dueño: 7 malditos, ×1,5 con el mapa de 250'); assert.ok(E.COUNT.curse > E.COUNT.temple);
-  assert.equal(E.COUNT.temple, 5); assert.equal(E.COUNT.shop, 5); assert.equal(E.COUNT.egg, 1); assert.equal(E.MAX_ALIVE, 15);
-  for (const t in rare) assert.ok(rare[t] / 300 > 0.35 && rare[t] / 300 < 0.55, t + ' ' + rare[t] / 300);
-  assert.match(source('js/systems/encounters.js'), /!G\.Rift\.inArena && !G\.Rift\.rift/, 'con la grieta abierta no se coloca ninguno');
+test('cuántos (1.5, bloque N: todos fijos desde el minuto 0, sin plan por minutos ni reto al azar)', () => {
+  // (Bloque L: mapa de 250 × 250, el dueño eligió ×1,5: templos y Kecleon 5, malditos 10. Bloque N: retos 3, Smeargle y
+  //  Porygon 1, y 3 sitios del Pokémon perdido y 3 de los Pokémon con monedas.)
+  assert.deepEqual(J(E.COUNT), { temple: 5, shop: 5, curse: 10, challenge: 3, egg: 1, smeargle: 1, machine: 1 });
+  assert.deepEqual(J(E.SPOTS), { lost: 3, thief: 3 });
+  assert.ok(E.COUNT.curse > E.COUNT.temple);
+  for (const t in E.COUNT) assert.ok(E.TYPES[t] && !E.TYPES[t].off, t);
+  assert.equal(E.makePlan, undefined, 'ya no hay plan por minutos');
+  assert.equal(E.WIN, undefined); assert.equal(E.MAX_ALIVE, undefined, 'no se quita ninguno por haber muchos');
 });
 
 test('precios: medios, suben con el minuto, la rareza y la repetición; la máquina por escalón', () => {

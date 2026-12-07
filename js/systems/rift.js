@@ -131,6 +131,8 @@ G.Rift = (() => {
       const a = Math.random() * 6.2832, d = G.U.rand(380, 560);
       const x = near.x + Math.cos(a) * d, y = near.y + Math.sin(a) * d * 0.85;
       if (!G.World.isFree(x, y, 22)) continue;
+      // (1.5, bloque N) Los encuentros ya están fijos desde el principio: la grieta no se abre encima de ninguno.
+      if (G.Encounters && G.Encounters.near && (G.Encounters.near(x, y, 120) || []).length) continue;
       show(x, y, TTL);
       rift.mark = mark;
       if (G.Coop.isHost) G.Coop.broadcast(['rift', Math.round(x), Math.round(y), TTL]);
