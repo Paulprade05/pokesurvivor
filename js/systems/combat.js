@@ -78,7 +78,7 @@ G.Combat = (() => {
     if (z === undefined) {
       // (Con la megapiedra puesta, sin Z: una cosa u otra, ver G.Shop.wears.)
       z = pl.z = G.Shop && G.Shop.ringHas && G.Shop.ringHas(pl.mon && pl.mon.dex) && G.Shop.wears(pl.mon.dex) !== 'mega'
-        ? { type: null, def: null, n: 0, need: null, needN: 0, have: [], nm: -1, t: 0, cd: 0, m: null, dealt: 0, uses: 0, hintAt: 0 } : null;
+        ? { type: null, def: null, n: 0, need: null, needN: 0, have: [], seen: [], ask: null, pick: null, nm: -1, t: 0, cd: 0, m: null, dealt: 0, uses: 0, hintAt: 0 } : null;
     }
     // (Sólo cuando cambian tus ataques: aprender uno es lo único que lo mueve.)
     if (z && z.nm !== pl.moves.length && !(z.t > 0)) zPick(pl, z);
@@ -87,11 +87,22 @@ G.Combat = (() => {
 
   /** Qué cristal va con los ataques que llevas (y, si ninguno, la pista). */
   function zPick(pl, z) {
-    const first = z.nm < 0, was = z.type, wasN = z.needN, wasNeed = z.need, s = G.Shop.zState(pl.mon.dex, pl.moves, pl.mon.types);
+    const first = z.nm === -1, was = z.type, wasN = z.needN, wasNeed = z.need, s = G.Shop.zState(pl.mon.dex, pl.moves, pl.mon.types);
     z.nm = pl.moves.length;
-    z.type = s.type && G.Moves.Z[s.type] ? s.type : null;
+    // (07-12-2026) Varios cristales listos: se pregunta cuál (G.Game.offerZ, desde zTick) cada vez que se
+    // suma uno nuevo, y el elegido (z.pick, sólo esta partida) manda mientras siga listo. Mientras no
+    // eliges, sigue el que iba.
+    const ok = s.have.filter(h => h.n >= G.Shop.Z_NEED && G.Moves.Z[h.t]).map(h => h.t);
+    const fresh = ok.filter(t => !z.seen.includes(t));
+    z.seen.push(...fresh);
+    if (ok.length < 2) z.ask = null;
+    else if (fresh.length) z.ask = ok;
+    else if (z.ask) z.ask = ok;
+    z.type = z.pick && ok.includes(z.pick) ? z.pick : z.ask && ok.includes(was) ? was
+      : s.type && G.Moves.Z[s.type] ? s.type : null;
     z.def = z.type ? G.Moves.Z[z.type] : null;
-    z.n = s.n; z.need = s.need; z.needN = s.needN; z.have = s.have;
+    const h = z.type && s.have.find(x => x.t === z.type);
+    z.n = h ? h.n : 0; z.need = s.need; z.needN = s.needN; z.have = s.have;
     const now = performance.now();
     if (z.type && z.type !== was) {
       // ¡Listo! (al empezar ya listo, sin aviso: el botón late y basta)
@@ -100,6 +111,14 @@ G.Combat = (() => {
         G.Audio.sfx('confirm');
       }
     } else if (!z.type && (first || z.needN !== wasN || z.need !== wasNeed)) z.hintAt = now;   // la pista, un rato
+  }
+
+  /** Has elegido el tipo Z en la carta: va ése mientras tengas sus 2 ataques (sólo esta partida). */
+  function zChoose(pl, t) {
+    const z = pl.z;
+    if (!z || !t) return;
+    z.pick = t;
+    if (!(z.t > 0)) { z.nm = -2; zPick(pl, z); }
   }
 
   /** Pulsar el Z (tecla, botón del HUD o del mando). → true si se ha activado. */
@@ -129,7 +148,13 @@ G.Combat = (() => {
   /** Cada fotograma: lo lanza mientras dura y luego corre su recarga. */
   function zTick(dt, pl, now) {
     const z = zOf(pl);
-    if (!z || (!z.type && !(z.cd > 0))) return;
+    if (!z) return;
+    // Un cristal más listo: la carta para elegir el tipo (si ahora no se puede abrir, en el fotograma siguiente).
+    if (z.ask && !(z.t > 0) && !pl.dead && G.Game.offerZ) {
+      const opts = z.ask;
+      if (G.Game.offerZ(opts, z.type, t => zChoose(pl, t))) z.ask = null;
+    }
+    if (!z.type && !(z.cd > 0)) return;
     if (z.t > 0) {
       z.t -= dt;
       if (z.m && !pl.dead) tickMove(dt, pl, z.m, now);
@@ -10518,6 +10543,6 @@ G.Combat = (() => {
   /* ---------------- fin de los ataques únicos: Normal, Fuego, Agua, Planta, Eléctrico, Hielo ---------------- */
 
   return { tick, resolve, ghostCast, ghostOrbit, updateFields, drawGroundFields, drawAirFields, clearFields, purgeWebs,
-           reach, cooldown, wardBlock, zOf, zUse, mx: MXT,
+           reach, cooldown, wardBlock, zOf, zUse, zChoose, mx: MXT,
            get fieldCount() { return fields.length; } };
 })();
