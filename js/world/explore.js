@@ -21,6 +21,9 @@
  *   - Pokémon con monedas (duendes del tesoro, events.js) mientras siguen en el mapa;
  *   - la grieta (systems/rift.js) y el Pokémon perdido con su marca (events.js), aunque estén en la niebla: el juego ya los
  *     anuncia y los señala en la pantalla. Se van al cerrarse o al acabar.
+ *  (1.5, bloque N, 07-12-2026) Todo eso ya está en el mapa desde el minuto 0 en sitios fijos (encounters.js layout): sale en
+ *  cuanto descubres su zona. También los Pokémon perdidos y los Pokémon con monedas que esperan en su sitio
+ *  (G.Encounters.spots); al tocarlo o despertarlo se van de su sitio (el perdido sigue saliendo mientras te sigue).
  *  Nada de esto mira listas en cada fotograma: places() sólo se llama al dibujar el mapa (con la pausa abierta). En grupo,
  *  todos ven lo mismo sin mandar nada nuevo: los encuentros, la grieta, el perdido y los cofres abiertos ya viajan por la red
  *  y los interactivos salen de la semilla (la torre usada y el manantial seco son de cada uno, como en el juego).
@@ -229,6 +232,7 @@ G.Explore = (() => {
       out.push({ kind: s.type, x: s.x, y: s.y, off: !!st });
     }
     if (E && E.list) for (const e of E.list) if (PLACE[e.type] && explored(e.x, e.y)) out.push({ kind: e.type, x: e.x, y: e.y, off: !!(e.used || e.done) });
+    if (E && Array.isArray(E.spots)) for (const s of E.spots) if (!s.used && PLACE[s.type] && explored(s.x, s.y)) out.push({ kind: s.type, x: s.x, y: s.y, off: false });
     const M = G.EnemyMgr && G.EnemyMgr.all ? G.EnemyMgr.all() : [];
     for (const e of M) if (e.behavior === 'thief' && !e.dead && W.inMap(e.x, e.y) && explored(e.x, e.y)) out.push({ kind: 'thief', x: e.x, y: e.y, off: false });
     const rift = G.Rift && G.Rift.rift;

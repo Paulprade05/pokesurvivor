@@ -231,14 +231,10 @@ test('cooperativo: su estado viaja en el tuyo y lo de otro se comprueba', () => 
   assert.match(coop, /cp: G\.Companion \? G\.Companion\.readNet\(a\[19\]\)/);
 });
 
-test('Chansey: una vez por partida, en cualquier minuto de su ventana (1.5, bloque C); Kecleon ya no vende huevos', () => {
+test('Chansey: una por partida, fija desde el minuto 0 (1.5, bloque N); Kecleon ya no vende huevos', () => {
   const E = G.Encounters;
   assert.ok(!E.TYPES.egg.off); assert.equal(E.TYPES.egg.dex, 113); assert.equal(E.TYPES.egg.act, 'Hablar');
-  for (let s = 1; s <= 200; s++) {
-    const eggs = E.makePlan(seeded(s)).filter(x => x.type === 'egg');
-    assert.equal(eggs.length, 1);
-    assert.ok(eggs[0].t >= E.WIN.egg[0] && eggs[0].t <= E.WIN.egg[1], 'en su ventana: ' + eggs[0].t);
-  }
+  assert.equal(E.COUNT.egg, 1, '(1.5, bloque N) una Chansey fija por partida, desde el minuto 0');
   // (Dueño, Propuesta 1.5 §2) Huevos, sólo Chansey.
   const pl = player({ bonusCoins: 9999 }); G.Game.player = pl;
   assert.ok(!E.shopOffers(pl, { type: 'shop' }).some(x => x.kind === 'egg'));

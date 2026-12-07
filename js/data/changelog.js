@@ -6,6 +6,15 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-07', title: ["Lugares fijos desde el principio", "Fixed places from the start"], chg: [
+    ["Templos, santuarios de reto y malditos, Kecleon, Chansey, Smeargle y Porygon ya no salen con el tiempo: están en el mapa desde el minuto 0, cada uno en un sitio fijo de la partida, repartidos por todo el mapa. Sólo tienes que encontrarlos. Sólo los jefes y las grietas siguen saliendo con el tiempo.",
+     "Temples, challenge and cursed shrines, Kecleon, Chansey, Smeargle and Porygon no longer show up over time: they're on the map from minute 0, each in a fixed spot for the run, spread across the whole map. You just have to find them. Only bosses and rifts still appear over time."],
+    ["Por partida: 5 templos, 5 Kecleon, 10 santuarios malditos, 3 santuarios de reto y una Chansey, un Smeargle y un Porygon (antes Smeargle y Porygon sólo salían a veces y los retos dependían de la suerte). El reto que hagas primero da 1 objeto; el segundo, elegir entre 2; el tercero, entre 3.",
+     "Per run: 5 temples, 5 Kecleon, 10 cursed shrines, 3 challenge shrines and one Chansey, one Smeargle and one Porygon (Smeargle and Porygon used to show up only sometimes and challenges depended on luck). The first challenge you do gives 1 item; the second, a choice of 2; the third, a choice of 3."],
+    ["Los Pokémon perdidos (3) y los Pokémon cargados de monedas (3) también esperan en su sitio desde el principio: al perdido lo tocas y te sigue (tienes 2 minutos para llevarlo a su marca); el de las monedas despierta y huye cuando te acercas.",
+     "Lost Pokémon (3) and Pokémon loaded with coins (3) also wait in their spot from the start: touch the lost one and it follows you (you have 2 minutes to take it to its goal); the coin one wakes up and runs when you get close."],
+    ["En grupo todos tenéis los lugares en los mismos sitios. La grieta ya no se abre encima de un templo o un santuario.",
+     "In a group everyone has the places in the same spots. The rift no longer opens on top of a temple or shrine."]] },
   { d: '2026-12-04', title: ["Lugares en el mapa", "Places on the map"], new: [
     ["Pausa › Mapa: en cuanto descubres una zona salen sus lugares, aunque no te hayas acercado: templos, santuarios de reto y malditos, Kecleon, Chansey, Smeargle, Porygon, torres de poder, manantiales, cofres y cofres con candado, cada uno con su icono y su color. También la grieta, el Pokémon perdido y su marca, y los Pokémon cargados de monedas.",
      "Pause › Map: as soon as you uncover an area its places appear, even if you haven't gone near them: temples, challenge and cursed shrines, Kecleon, Chansey, Smeargle, Porygon, power towers, springs, chests and locked chests, each with its own icon and colour. Also the rift, the lost Pokémon and its goal, and Pokémon loaded with coins."],

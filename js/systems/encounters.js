@@ -63,6 +63,16 @@
  *   - Smeargle: también ataques fusionados (sale de su grupo; el vínculo no se devuelve; el 2.º hueco de objeto se queda).
  *   - Vitaminas +4 puntos por toma (G.PowerBudget.V15.VIT, topes igual); Más PP sale aunque no sirva y va a un ataque al azar.
  *
+ * (1.5, bloque N, 07-12-2026; el dueño: «no quiero que nada tenga un tiempo minimo de salida salvo los jefes o las grietas el
+ *  resto quiero que tenga una posicion fija y yo los tenga que encontrar por el mapa») Ya no hay plan por minutos ni reto al
+ *  azar: al empezar la partida (primer update), layout() los coloca TODOS en sitios fijos que salen de la semilla del mundo
+ *  (G.World.seed): en grupo, cada ordenador saca lo mismo sin esperar a la red (y el anfitrión, además, los dice con 'enc' 'a').
+ *  Repartidos por el mapa (una rejilla de GRID × GRID trozos: cada lugar en un trozo distinto mientras queden), a SEP como
+ *  poco entre ellos, fuera de paredes y agua y a HOME_MIN del inicio. Existen y se usan desde el minuto 0; no vuelven a salir.
+ *  Cuántos (COUNT; lo de una partida larga con el mapa de 250 × 250): templos 5, Kecleon 5, malditos 10, retos 3, Chansey,
+ *  Smeargle y Porygon 1. Además, los sitios del Pokémon perdido y de los Pokémon con monedas (SPOTS, los usa events.js).
+ *  El reto: su número (1.º, 2.º, 3.º: su premio) es el orden en que los empiezas.
+ *
  * Cooperativo: el anfitrión los coloca y avisa ('enc', 'a': el invitado los pone en el mismo sitio). Lo demás es de cada
  *   uno (cada ordenador lo suyo, nada por la red): tu bolsa, tu templo, tu Smeargle, tu máquina. El reto es compartido: lo
  *   lleva el anfitrión (salen sus enemigos), y al acabar cada uno cobra si estaba en el círculo. Las oleadas del templo
@@ -188,11 +198,16 @@ G.Encounters = (() => {
    *  (4,6 → 2,6 por partida); el dueño eligió subir ×1,5 para la misma densidad: templos 3 → 5, Kecleon 3 → 5, malditos
    *  7 → 10 y MAX_ALIVE 10 → 15. Chansey, reto, Smeargle y Porygon, igual.
    */
-  const MAP_R = 2000, GAP = 60, SEP = 700, MAX_ALIVE = 15, FOUND_R = 260;   // FOUND_R: un compañero (su pantalla no se sabe)
-  const COUNT = { temple: 5, shop: 5, curse: 10, egg: 1 };
-  const WIN = { temple: [30, 1680], shop: [150, 1740], curse: [90, 1680], egg: [120, 1200], smeargle: [180, 1500], machine: [480, 1680] };
-  const RARE = { smeargle: 0.45, machine: 0.45 };
-  const CH = { max: 3, every: 30, p0: 0.06, pLuck: 0.10, from: 45, picks: [1, 2, 3], epic: 0.75 };
+  /*
+   * (1.5, bloque N) Todos fijos desde el minuto 0 (layout). COUNT: los de cada tipo; el reto, 3 (antes, al azar y como mucho 3);
+   *  Smeargle y Porygon, 1 (antes salían el 45 % de las partidas). SPOTS: sitios del Pokémon perdido y de los Pokémon con
+   *  monedas (events.js; antes, uno cada 4-5 min y 2 por partida). SEP: separación mínima entre dos; HOME_MIN: del inicio;
+   *  GRID: trozos por lado de la rejilla con la que se reparten.
+   */
+  const MAP_R = 2000, SEP = 900, HOME_MIN = 1400, GRID = 6, FOUND_R = 260;   // FOUND_R: un compañero (su pantalla no se sabe)
+  const COUNT = { temple: 5, shop: 5, curse: 10, challenge: 3, egg: 1, smeargle: 1, machine: 1 };
+  const SPOTS = { lost: 3, thief: 3 };
+  const CH = { picks: [1, 2, 3], epic: 0.75 };
   const SEEN_R = 420;                    // a esta distancia cuenta como «encontrado» (registro)
   // (Templos 3D) Zona grande para los tres (antes, templo 88 y reto 170), templo más largo (antes 8 s) y sus oleadas.
   const ZONE_R = 220, TEMPLE_R = ZONE_R, TEMPLE_T = 12, CHALLENGE_R = ZONE_R, CHALLENGE_T = 30, AWAY_T = 6;
@@ -234,32 +249,82 @@ G.Encounters = (() => {
   const now = () => (G.Game.st ? G.Game.st.time || 0 : 0);
   const minute = () => now() / 60;
 
-  let list = [], plan = [], nextId = 1, ch = null;   // ch: el reto en marcha { e, t, away, wave }
-  let home = null, chN = 0, chT = 0;                  // home: donde empezó la partida; chN: retos colocados; chT: su sorteo
+  let list = [], nextId = 1, ch = null;              // ch: el reto en marcha { e, t, away, wave }
+  let home = null, chN = 0;                           // home: donde empezó la partida; chN: retos empezados (su número)
+  let laid = false, spots = [];                       // (bloque N) ya colocados; sitios de events.js: { id, type, x, y, k, used }
   let trap = null;                                    // (1.5) la Ofrenda en marcha (de tu jugador): { e, t, wt, coins }
   let pend = null;                                    // (1.5) premio del reto esperando a que no haya otra pantalla: { e, items }
   const imgs = {};
 
-  // ---------------- el plan de la partida ----------------
-  /**
-   * (1.5, bloque C) Qué sale y cuándo: de cada tipo, COUNT[tipo] momentos al azar en su ventana WIN, uno en cada trozo igual
-   * (así no se juntan todos al principio o al final); Smeargle y Porygon, uno con probabilidad RARE. El reto no va aquí (CH).
-   * Con una grieta abierta, en la arena o con el Juicio no se coloca ninguno: esperan a que acabe (update).
-   */
-  function makePlan(rnd = Math.random) {
-    const out = [];
-    for (const type in COUNT) {
-      const [a, b] = WIN[type], n = COUNT[type], w = (b - a) / n;
-      for (let i = 0; i < n; i++) out.push({ t: Math.round(a + w * (i + rnd())), type });
-    }
-    for (const type in RARE) if (rnd() < RARE[type]) out.push({ t: Math.round(WIN[type][0] + rnd() * (WIN[type][1] - WIN[type][0])), type });
-    return out.sort((a, b) => a.t - b.t);
+  function reset() {
+    list = []; nextId = 1; ch = null; home = null; chN = 0; trap = null; pend = null; laid = false; spots = [];
+    for (const k in TYPES) if (TYPES[k].dex && !TYPES[k].off) G.Sprites.preload([TYPES[k].dex]);
   }
 
-  function reset() {
-    list = []; nextId = 1; ch = null; home = null; chN = 0; chT = 0; trap = null; pend = null;
-    plan = makePlan();
-    for (const k in TYPES) if (TYPES[k].dex && !TYPES[k].off) G.Sprites.preload([TYPES[k].dex]);
+  // ---------------- dónde va cada uno (1.5, bloque N) ----------------
+  /** Azar con semilla (mulberry32): lo mismo en cada ordenador con la misma semilla. */
+  function seeded(s) {
+    let a = s >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function shuffle(a, rnd) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  /** ¿Cabe uno de zona `zone` en (x, y)? Dentro del mapa, lejos del inicio, sin pared ni agua y lejos de los ya puestos. */
+  function fits(x, y, zone, put, B) {
+    const m = EDGE + zone, cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2;
+    if (x < B.x0 + m || x > B.x1 - m || y < B.y0 + m || y > B.y1 - m) return false;
+    if (G.U.dist2(x, y, cx, cy) < (HOME_MIN + zone) ** 2) return false;
+    if (put.some(p => G.U.dist2(p.x, p.y, x, y) < Math.max(SEP, p.zone + zone + 200) ** 2)) return false;
+    if (!G.World.isFree(x, y, 40) || !G.World.isFree(x + 30, y, 20) || !G.World.isFree(x - 30, y, 20)) return false;
+    if (G.World.isLiquid && G.World.isLiquid(x, y)) return false;
+    return !zone || zoneOk(x, y, zone);
+  }
+  /**
+   * (1.5, bloque N) Coloca todo lo fijo de la partida con la semilla del mundo: [{ type, x, y, zone, k }] (k: un número al azar
+   * de la semilla para lo que lo necesite, como qué Pokémon es el perdido). El mapa se parte en GRID × GRID trozos barajados y
+   * cada lugar va a un sitio al azar del siguiente trozo (si no cabe tras unos intentos, prueba el siguiente): así quedan
+   * repartidos por todo el mapa y nunca dos juntos. Sin límites (G.World.bounds() null) no hay sitio fijo: [].
+   */
+  function layoutOf(seed) {
+    const B = G.World.bounds ? G.World.bounds() : null;
+    if (!B || !(B.x1 > B.x0 && B.y1 > B.y0)) return [];
+    const rnd = seeded(((seed | 0) * 2654435761 + 0x5eed) | 0);
+    const want = [];
+    for (const t in COUNT) for (let i = 0; i < COUNT[t]; i++) want.push(t);
+    for (const t in SPOTS) for (let i = 0; i < SPOTS[t]; i++) want.push(t);
+    shuffle(want, rnd);
+    const cells = [], cw = (B.x1 - B.x0) / GRID, chh = (B.y1 - B.y0) / GRID;
+    for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) cells.push([i, j]);
+    shuffle(cells, rnd);
+    const put = [];
+    for (const type of want) {
+      const zone = (TYPES[type] && TYPES[type].zone) || 0;
+      let at = null;
+      for (let c = 0; c < cells.length && !at; c++) {
+        const cell = cells.shift();
+        cells.push(cell);                                 // (el trozo usado o sin sitio, al final de la cola)
+        for (let a = 0; a < 20 && !at; a++) {
+          const x = Math.round(B.x0 + (cell[0] + rnd()) * cw), y = Math.round(B.y0 + (cell[1] + rnd()) * chh);
+          if (fits(x, y, zone, put, B)) at = { type, x, y, zone, k: rnd() };
+        }
+      }
+      if (at) put.push(at);
+    }
+    return put;
+  }
+  /** Al empezar: los encuentros, a la lista (ids 1, 2, 3… en el mismo orden en todos); los sitios de events.js, a spots. */
+  function layout() {
+    laid = true;
+    let id = 1;
+    for (const p of layoutOf(G.World.seed)) {
+      if (!TYPES[p.type]) { spots.push({ id: spots.length + 1, type: p.type, x: p.x, y: p.y, k: p.k, used: false }); continue; }
+      const e = list.find(o => o.id === id) || make({ id, type: p.type, x: p.x, y: p.y });
+      id++;
+      if (G.Coop.isHost) G.Coop.broadcast(['enc', 'a', e.id, e.type, e.x, e.y, 0]);
+    }
+    nextId = Math.max(nextId, id);
   }
 
   // ---------------- colocarlos ----------------
@@ -287,27 +352,7 @@ G.Encounters = (() => {
     return [Math.round(A.x0 + m + rnd() * (A.x1 - A.x0 - 2 * m)), Math.round(A.y0 + m + rnd() * (A.y1 - A.y0 - 2 * m))];
   }
 
-  /**
-   * (1.5, bloque C) Un sitio libre al azar de la zona (randomPoint, repartido por igual en su superficie),
-   * fuera de la vista de todos (también su zona), lejos de los demás encuentros y de la grieta. who: los jugadores.
-   */
-  function spotFor(who, rnd = Math.random, zone = 0) {
-    const view = G.Camera.outerRadius ? G.Camera.outerRadius() : 600;
-    const away = view + zone + GAP;
-    for (let i = 0; i < 120; i++) {
-      const [x, y] = randomPoint(rnd, zone, who);
-      if (who.some(p => G.U.dist2(p.x, p.y, x, y) < away * away)) continue;
-      if (!G.World.isFree(x, y, 40) || !G.World.isFree(x + 30, y, 20) || !G.World.isFree(x - 30, y, 20)) continue;
-      if (G.World.isLiquid && G.World.isLiquid(x, y)) continue;
-      if (list.some(e => G.U.dist2(e.x, e.y, x, y) < Math.max(SEP, (e.zone || 0) + zone + 200) ** 2)) continue;
-      if (G.Rift.rift && G.U.dist2(G.Rift.rift.x, G.Rift.rift.y, x, y) < (400 + zone * 0.5) ** 2) continue;
-      // (Templos 3D) Con zona: casi toda por donde se puede andar (6 de 8 puntos a 0,6 del radio, sin pared ni agua).
-      if (zone && !zoneOk(x, y, zone)) continue;
-      return [x, y];
-    }
-    return null;
-  }
-
+  /** (Templos 3D) Con zona: casi toda por donde se puede andar (6 de 8 puntos a 0,6 del radio, sin pared ni agua). */
   function zoneOk(x, y, R) {
     let ok = 0;
     for (let i = 0; i < 8; i++) {
@@ -363,34 +408,11 @@ G.Encounters = (() => {
     if (T.zone) { e.zone = T.zone; e.r = T.zone; e.ring = ringOf(e); e.wt = 0; }
     if (T.dex) { e.dex = T.dex; e.anim = new G.Sprites.Animator(T.dex, 1); e.anim.dir = 0; e.decor = decorOf(e); }
     list.push(e);
-    // Sin sitio para todos: se va el más viejo sin usar que no se ve; antes uno que ya encontraste (28-11-2026: antes se
-    // iba alguno que nadie había visto).
-    const idle = list.filter(x => !x.used && !x.done && x !== e && !onScreen(x));
-    if (list.filter(x => !x.used && !x.done).length > MAX_ALIVE && idle.length) list.splice(list.indexOf(idle.find(x => x.found) || idle[0]), 1);
+    // (1.5, bloque N) Ya no se quita ninguno por haber muchos: son los fijos de la partida.
     return e;
   }
 
-  /** Lo pone en un sitio al azar (spotFor) y, en grupo, lo dice. nth: el reto (1.º, 2.º, 3.º: su premio). */
-  function place(type, who, nth = 0) {
-    const at = spotFor(who, Math.random, TYPES[type].zone || 0);
-    if (!at) return null;
-    const e = make({ type, x: at[0], y: at[1], nth });
-    if (G.Coop.isHost) G.Coop.broadcast(['enc', 'a', e.id, type, e.x, e.y, nth]);
-    return e;
-  }
   function moveTo(e, x, y) { e.x = x; e.y = y; if (e.zone) e.ring = ringOf(e); if (e.decor) e.decor = decorOf(e); }
-
-  /**
-   * (1.5, bloque C; dueño: «si tienes suerte puedes encontrarte uno en cualquier momento de la partida pero máximo 3») El reto:
-   * cada CH.every s, si no hay otro esperando, se sortea con la suerte de quien manda.
-   */
-  function rollChallenge(dt, who, rnd = Math.random) {
-    if ((chT += dt) < CH.every) return;
-    chT = 0;
-    if (chN >= CH.max || now() < CH.from || list.some(e => e.type === 'challenge' && !e.used && !e.done)) return;
-    const luck = G.Fortune.of(G.Game.player || who[0]);
-    if (rnd() < (CH.p0 + CH.pLuck * luck) * CH.every / 60 && place('challenge', who, chN + 1)) chN++;
-  }
 
   function onScreen(e) {
     const p = G.Camera.toScreen(e.x, e.y), w = innerWidth, h = innerHeight;
@@ -400,16 +422,11 @@ G.Encounters = (() => {
   // ---------------- cada fotograma ----------------
   function update(dt, pl) {
     if (!pl) return;
-    const t = now();
-    if (!home) home = { x: pl.x, y: pl.y };              // (1.5) donde empieza la partida: el centro de la zona de encuentros
+    if (!home) home = { x: pl.x, y: pl.y };              // (1.5) donde empieza la partida
+    if (!laid && G.World && G.World.isFree) layout();     // (1.5, bloque N) todos, fijos, al empezar (también el invitado)
     if (authority() && !G.Rift.inArena && !G.Rift.rift && !(G.Judgment && G.Judgment.active)) {
       let who = G.Game.everyone().filter(p => !p.dead);
       if (!who.length) who = [pl];
-      while (plan.length && plan[0].t <= t) {
-        if (!place(plan[0].type, who)) break;            // sin sitio: se vuelve a mirar en un momento
-        plan.shift();
-      }
-      rollChallenge(dt, who);
       // (28-11-2026) Encontrado: lo has tenido en la pantalla (de su zona, la mitad) o un compañero lo ha tenido cerca.
       for (const e of list) {
         const z = (e.zone || 0) * 0.5, R = FOUND_R + z;
@@ -644,10 +661,12 @@ G.Encounters = (() => {
   function startChallenge(e) {
     if (ch || e.used) return;
     e.used = true;
+    // (1.5, bloque N) Su número (y su premio) es el orden en que los empiezas: el 1.º, el 2.º, el 3.º.
+    e.nth = e.nth || ++chN;
     ch = { e, t: 0, away: 0, wave: 0, inT: 0 };
     G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' });
     G.Audio.sfx('boss');
-    if (G.Coop.isHost) G.Coop.broadcast(['enc', 'cs', e.id]);
+    if (G.Coop.isHost) G.Coop.broadcast(['enc', 'cs', e.id, e.nth]);
   }
   function challengeTick(dt) {
     ch.t += dt;
@@ -712,9 +731,16 @@ G.Encounters = (() => {
   function onNet(ev, from) {
     const byId = id => list.find(e => e.id === id);
     switch (ev[1]) {
-      case 'a': if (!byId(ev[2])) { make({ id: ev[2], type: ev[3], x: ev[4], y: ev[5], nth: ev[6] | 0 }); nextId = Math.max(nextId, ev[2] + 1); } break;
+      // (1.5, bloque N) El invitado ya los ha colocado con la semilla: si alguno no coincide, manda el anfitrión.
+      case 'a': {
+        const e = byId(ev[2]);
+        if (e && e.type !== ev[3]) list.splice(list.indexOf(e), 1);
+        if (e && e.type === ev[3]) { if (e.x !== ev[4] || e.y !== ev[5]) moveTo(e, ev[4], ev[5]); }
+        else { make({ id: ev[2], type: ev[3], x: ev[4], y: ev[5], nth: ev[6] | 0 }); nextId = Math.max(nextId, ev[2] + 1); }
+        break;
+      }
       case 'c': { const e = byId(ev[2]); if (e && G.Coop.isHost) startChallenge(e); break; }            // (de un invitado)
-      case 'cs': { const e = byId(ev[2]); if (e && !ch) { e.used = true; ch = { e, t: 0, away: 0, wave: 0, inT: 0 }; G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' }); } break; }
+      case 'cs': { const e = byId(ev[2]); if (e && !ch) { e.used = true; e.nth = (ev[3] | 0) || e.nth; chN = Math.max(chN, e.nth | 0); ch = { e, t: 0, away: 0, wave: 0, inT: 0 }; G.Spawner.say(G.I18n.f('¡Reto! Aguanta {x} s en el círculo', CHALLENGE_T), 3, true, { col: '#ff6b6b' }); } break; }
       case 'ce': { const e = byId(ev[2]); if (e) { const share = ch && ch.e === e && ch.t > 0 ? ch.inT / ch.t : null; ch = null; e.done = true; reward(e, !!ev[3], share); } break; }
       // (Bloque F) La maldición: un invitado la acepta (k, al anfitrión) y el anfitrión dice el nivel nuevo a todos (ku).
       case 'k': if (G.Coop.isHost && G.Curse.level < G.Curse.MAX) { const e = byId(ev[2]); if (e) e.used = true; G.Curse.setLevel(G.Curse.level + 1); G.Coop.broadcast(['enc', 'ku', G.Curse.level, ev[2] | 0]); } break;
@@ -962,14 +988,12 @@ G.Encounters = (() => {
   }
 
   return {
-    TYPES, MARK, COL_H, CATALOG, PRICE, RAR_K, MACHINE, LUCK, LUCK_PER_SHOP, ZONE_R, TEMPLE_R, TEMPLE_T, TEMPLE_WAVE, CHALLENGE_R, CHALLENGE_T, MAX_ALIVE, SEEN_R,
-    MAP_R, COUNT, WIN, RARE, CH, HEAL_BELOW, BOND_P, BOND_LUCK, TRAP_T, TRAP_COINS, TRAP_PER_MIN,
-    reset, update, makePlan, press, pressable, purse, price, machinePrice, shopOffers, canBuy, buy, forgettable, forget, upgradeItem,
-    near, drawables, drawGround, models, keys3d, onNet, marks, decorOf, randomPoint, area, bondChance, rewardItems, startTrap, trapCoins, rollChallenge,
-    get list() { return list; }, get plan() { return plan; }, get challenge() { return ch; }, get trap() { return trap; },
+    TYPES, MARK, COL_H, CATALOG, PRICE, RAR_K, MACHINE, LUCK, LUCK_PER_SHOP, ZONE_R, TEMPLE_R, TEMPLE_T, TEMPLE_WAVE, CHALLENGE_R, CHALLENGE_T, SEEN_R,
+    MAP_R, COUNT, SPOTS, SEP, HOME_MIN, GRID, CH, HEAL_BELOW, BOND_P, BOND_LUCK, TRAP_T, TRAP_COINS, TRAP_PER_MIN,
+    reset, update, layoutOf, press, pressable, purse, price, machinePrice, shopOffers, canBuy, buy, forgettable, forget, upgradeItem,
+    near, drawables, drawGround, models, keys3d, onNet, marks, decorOf, randomPoint, area, bondChance, rewardItems, startTrap, trapCoins,
+    get list() { return list; }, get spots() { return spots; }, get challenge() { return ch; }, get trap() { return trap; },
     get home() { return home; }, get challenges() { return chN; },
-    /** Para pruebas: dónde saldría uno de este tipo ahora (spotFor, sin ponerlo). */
-    debugSpot(type) { return spotFor([G.Game.player], Math.random, TYPES[type].zone || 0); },
     /** Para pruebas: lo lleva a (x, y) como si se recolocara (con su zona y su decoración). */
     debugMove(e, x, y) { moveTo(e, x, y); return e; },
     debugPlace(type, d = 160) { const pl = G.Game.player; return make({ type, x: Math.round(pl.x + d), y: Math.round(pl.y) }); }
