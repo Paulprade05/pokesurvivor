@@ -39,3 +39,15 @@ https://paulprade05.github.io/pokesurvivor/ (sin dominio propio).
 - Sin TURN ni Worker: el cooperativo va sólo con conexión directa (STUN gratis de Google;
   `G.TURN_API = ''` en `js/core/firebase-config.js`). No añadir nada de pago.
 - Mantenimiento: `MAINTENANCE` en `js/main.js` (con `?dev` se puede entrar para probar).
+## Trabajo con Claude (proyecto en la nube)
+- Skills del proyecto en `.claude/skills/`:
+  - `publicar`: sólo si el dueño lo pide en su último mensaje.
+  - `probar-partida`
+  - `medir-equilibrio`
+  - `analizar-partidas`
+- Segundo cerebro: vault de Obsidian en el repo privado `Paulprade05/pokesurvivor-vault`, clonado en `../pokesurvivor-vault`. Cada tarea añade una entrada a `03 Estado/Diario.md` y actualiza la nota del tema. Después ejecuta `python3 -I comprobar-vault.py .` y hace commit y push del vault.
+- Un hilo por bloque o tarea, en modo caveman (respuestas cortas, resultado primero).
+- Juego sólo en español e inglés.
+- Arte con pxl y `docs/ESTILO-ARTE.md`, nunca PixelLab.
+- Siempre como invitado; nunca crear cuentas.
+- Nunca `--force` ni `--no-verify`.
