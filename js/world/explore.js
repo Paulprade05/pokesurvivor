@@ -4,7 +4,7 @@
  *
  * Rejilla de baja resolución: el mapa (world.js bounds, 250 × 250 casillas desde el bloque L) en celdas de CELL unidades
  * (2 × 2 casillas): N × N = 125 × 125 bytes. Cada celda guarda 0 (sin ver, niebla) o lo que hay (1 suelo, 2 pared, 3 agua o lava).
- * Se descubre lo que hay a R unidades de cada jugador (más o menos su pantalla), y sólo cuando cambia de celda: casi
+ * Se descubre lo que hay a R unidades de cada jugador (más que su pantalla desde el bloque Q), y sólo cuando cambia de celda: casi
  * nunca hace nada (no baja los FPS). En grupo, cada uno descubre alrededor de todos: todos ven el mismo mapa sin
  * mandar nada por la red. Cada partida empieza de cero (reset).
  *
@@ -30,7 +30,10 @@
  */
 G.Explore = (() => {
   const CELL = 96;                 // unidades de mundo por celda (2 casillas de 48)
-  const R = 420;                   // lo que se descubre alrededor de cada jugador (la pantalla: 960 × 540)
+  // Lo que se descubre alrededor de cada jugador. (1.5, bloque Q, 07-12-2026, el dueño: «que la zona de niebla se quite
+  // más fácil, que en el mapa se pueda ver más de lo que se ve en cámara») 420 → 720: más que la pantalla entera
+  // (960 × 540, media diagonal 550), unas 3 veces más superficie por paso. Sigue siendo sólo al cambiar de celda.
+  const R = 720;
   let N = 0, LIM = 0, seen = null, count = 0;
   const last = new Map();          // jugador -> índice de su última celda
   const spots = new Map();         // (bloque L) torres, manantiales y cofres de lo descubierto: "tx,ty" -> { type, tx, ty, x, y }

@@ -6,6 +6,9 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-07', title: ["Más mapa descubierto", "More of the map uncovered"], chg: [
+    ["Pausa › Mapa: la niebla se quita mucho más fácil. Al andar descubres más que lo que se ve en la pantalla (unas 3 veces más zona que antes), así que el mapa enseña lo que hay un poco más allá de la cámara.",
+     "Pause › Map: the fog clears much more easily. As you walk you uncover more than what's on screen (about 3 times more area than before), so the map shows what lies a bit beyond the camera."]] },
   { d: '2026-12-07', title: ["Lugares fijos desde el principio", "Fixed places from the start"], chg: [
     ["Templos, santuarios de reto y malditos, Kecleon, Chansey, Smeargle y Porygon ya no salen con el tiempo: están en el mapa desde el minuto 0, cada uno en un sitio fijo de la partida, repartidos por todo el mapa. Sólo tienes que encontrarlos. Sólo los jefes y las grietas siguen saliendo con el tiempo.",
      "Temples, challenge and cursed shrines, Kecleon, Chansey, Smeargle and Porygon no longer show up over time: they're on the map from minute 0, each in a fixed spot for the run, spread across the whole map. You just have to find them. Only bosses and rifts still appear over time."],

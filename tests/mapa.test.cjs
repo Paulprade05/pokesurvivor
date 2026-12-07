@@ -113,9 +113,9 @@ test('explore: a 125 × 125 grid of 2 × 2-tile cells; reveals what the screen s
   const pl = { x: 0, y: 0 };
   X.update([pl]);
   const first = X.count;
-  // Un círculo de R = 420 (4,4 celdas de radio): unas 60 celdas.
-  assert.ok(first > 50 && first < 75, 'descubiertas ' + first);
-  assert.ok(X.explored(0, 0) && X.explored(380, 0) && !X.explored(700, 0));
+  // (Bloque Q) Un círculo de R = 720 (7,5 celdas de radio): unas 177 celdas. Más que la pantalla (media diagonal 550).
+  assert.ok(first > 160 && first < 195, 'descubiertas ' + first);
+  assert.ok(X.explored(0, 0) && X.explored(550, 0) && X.explored(0, -550) && X.explored(450, 300) && !X.explored(1000, 0));
   // Quieto: no vuelve a mirar el terreno.
   let calls = 0;
   const ta = G.World.terrainAt;
@@ -125,7 +125,7 @@ test('explore: a 125 × 125 grid of 2 × 2-tile cells; reveals what the screen s
   // Una celda más allá: sólo lo nuevo (una franja), mirando 4 casillas por celda.
   pl.x = 96 + 10;
   X.update([pl]);
-  assert.ok(X.count > first && X.count - first < 15, 'nuevas ' + (X.count - first));
+  assert.ok(X.count > first && X.count - first < 25, 'nuevas ' + (X.count - first));
   assert.equal(calls, (X.count - first) * 4);
   G.World.terrainAt = ta;
   // Lo que guarda cada celda: 1 suelo, 2 pared, 3 líquido. En el claro del inicio, suelo.
@@ -137,11 +137,11 @@ test('explore: several players (co-op) reveal around each one; nothing outside t
   X.update([{ x: -4000, y: -4000 }, { x: 4000, y: 4000 }, { x: 5000 * 48, y: 6000 * 48 }]);
   assert.ok(X.explored(-4000, -4000) && X.explored(4000, 4000));
   const n = X.count;
-  assert.ok(n > 100 && n < 150, 'dos círculos: ' + n);
+  assert.ok(n > 320 && n < 390, 'dos círculos: ' + n);
   // En el borde, la pared descubierta se guarda como pared.
   X.update([{ x: -5960, y: 0 }]);
   assert.equal(X.seen[62 * 125 + 0], 2);
-  assert.ok(X.share() > 0 && X.share() < 0.03);
+  assert.ok(X.share() > 0 && X.share() < 0.035);
   X.reset();
   assert.equal(X.count, 0);
   assert.ok(!X.explored(-4000, -4000));
