@@ -532,9 +532,6 @@ G.RunUI = (() => {
         <div class="caught-row" id="over-caught"></div></section>` : ''}`;
     $('over-pg-caught').classList.toggle('hidden', !(r.caught && r.caught.length));
     $('btn-again').onclick = onBack;
-    $('over-mon').innerHTML = ovClassic(r.cl);
-    const av = $('over-mon').querySelector('.ov-cl-av');
-    if (av && r.cl.dex && G.DEX_BY[r.cl.dex]) av.appendChild(G.UI.spriteCanvas(r.cl.dex, 56, 56, { scale: 2, shiny: r.cl.shiny }));
     if (r.caught && r.caught.length) {
       const row = $('over-caught');
       for (const c of r.caught) {
@@ -544,6 +541,9 @@ G.RunUI = (() => {
         row.appendChild(w);
       }
     }
+    $('over-mon').innerHTML = ovClassic(r.cl);
+    const av = $('over-mon').querySelector('.ov-cl-av');
+    if (av && r.cl.dex && G.DEX_BY[r.cl.dex]) av.appendChild(G.UI.spriteCanvas(r.cl.dex, 56, 56, { scale: 2, shiny: r.cl.shiny }));
     headIcons('scr-over');
     G.UI.show('scr-over');
     setPage('scr-over', 'over-stats', 'sum');
