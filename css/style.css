@@ -6767,6 +6767,8 @@ html:not(.no-anim) #scr-menu .logo .t1 { animation: logo-float 4.6s ease-in-out 
   box-shadow: var(--sh-2), inset 0 0 0 4px var(--rc), inset 0 0 26px -6px var(--rc), 0 0 22px -2px color-mix(in srgb, var(--rc) 70%, transparent);
 }
 .pick-card .pc-eyebrow .rar-badge { margin-top: 0; letter-spacing: .02em; text-transform: none; }
+/* (1.5) Pasiva con rareza: la chapa y «Hueco de pasiva» juntos, con aire entre ellos y partiendo por la chapa si no caben. */
+.pick-card .pc-eyebrow:has(.atk-rar + .pc-slot) { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
 .pick-card .pc-rar { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; font: 800 13px/1.25 var(--font); color: var(--rc); }
 .pick-card .pc-rar img, .pick-card .pc-rar svg { width: 20px; height: 20px; flex: none; }
 /* Rombos de la rareza (en em: crecen con la chapa) y la chapa con rombos y nombre. */

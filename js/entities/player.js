@@ -90,6 +90,8 @@ G.Player = class Player {
     this.items = [];
     this.bellHeal = 0;         // curación pendiente del Cascabel Concha
     this.statsTaken = {};      // mejoras de stat cogidas (condición de evolución)
+    this.statsVal = {};        // (1.5) valor de cada pasiva con la rareza de sus cartas (G.LevelUp: tope = max)
+    this.statsRc = {};         // (1.5) cartas de cada rareza de cada pasiva
     this.abil = null;          // efecto de su habilidad (data/ability-fx.js), lo pone game.js
     // (Movimiento Z, this.z: lo pone combat.js, zOf, la primera vez que se mira; null sin Pulsera Z.)
   }

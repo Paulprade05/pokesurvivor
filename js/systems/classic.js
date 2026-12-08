@@ -43,7 +43,7 @@ G.Classic = (() => {
   /** Lo que cuenta de un jugador (o de un Pokémon con unas Mejoras): ver exact. */
   function stateOf(pl) {
     return { mon: pl.mon, maxHp: pl.maxHp, hp: pl.hp, atkMul: pl.atkMul, spdMul: pl.spdMul, dmgReduce: pl.dmgReduce, baseSpd: pl.baseSpd,
-             vit: pl.vit ? Object.assign({}, pl.vit) : null, statsTaken: pl.statsTaken || {},
+             vit: pl.vit ? Object.assign({}, pl.vit) : null, statsTaken: pl.statsTaken || {}, statsVal: pl.statsVal || {},
              megaK: G.Mega && G.Mega.active(pl) ? G.Mega.IN_K : 1,
              addMaxHp(a) { this.maxHp += a; this.hp += a; } };
   }
@@ -93,12 +93,12 @@ G.Classic = (() => {
   const VIT = { hpup: ['hp'], protein: ['pa'], calcium: ['sa'], iron: ['df'], zinc: ['sd'], carbos: ['spd'] };
 
   /** [{ k, a, b }]: antes y después de coger la carta de mejora id (o [] si no toca ninguna). */
-  function cardDelta(pl, id) {
+  function cardDelta(pl, id, x = 1) {
     if (!pl || !(id in CARD)) return [];
     const def = G.LevelUp.STATS.find(x => x.id === id);
     if (!def) return [];
     const keys = CARD[id] || [side(pl)], s = stateOf(pl), a = of(pl);
-    def.apply(s);
+    def.apply(s, x);
     const b = rounded(exact(s));
     return keys.map(k => ({ k, a: a[k], b: b[k] }));
   }

@@ -103,7 +103,7 @@ test('Player.moveK ya no suma extra de rareza (va en los números del ataque)', 
   assert.equal(p.moveK({ z: 1 }), 1, 'los movimientos Z, no');
 });
 
-test('cartas: sólo la de subir un ataque sale con rareza; sube un nivel (nunca dos) y el extra se queda en el ataque', () => {
+test('cartas: la de subir un ataque (y las pasivas) sale con rareza; sube un nivel (nunca dos) y el extra se queda en el ataque', () => {
   const ctx = { G: {}, console, Math };
   ctx.window = ctx;
   vm.createContext(ctx);
@@ -127,7 +127,8 @@ test('cartas: sólo la de subir un ataque sale con rareza; sube un nivel (nunca 
   }
   const seen = [];
   assert.ok(rs[0] / 4000 < 0.36 && rs[3] > 0, 'con suerte 1, la tabla de arriba: ' + rs);
-  for (const c of H.LevelUp.offer(pl, 99)) if (c.type !== 'up') assert.equal(c.r, undefined, c.key);
+  // (08-12-2026) Las pasivas también llevan rareza (tests/rarezas-pasivas.test.cjs); aprender y evolucionar, no.
+  for (const c of H.LevelUp.offer(pl, 99)) if (c.type !== 'up' && !(c.type === 'stat' && H.LevelUp.isPassive(c.key.slice(5)))) assert.ok(!c.r, c.key);
   let up;
   do up = H.LevelUp.offer(pl, 99).find(x => x.type === 'up'); while (up.r !== 3);
   H.Moves.levelUp = (x, r) => { x.lvl++; seen.push(r); };

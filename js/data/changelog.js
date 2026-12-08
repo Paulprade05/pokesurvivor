@@ -6,6 +6,9 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-08', title: ["Pasivas con rareza", "Passives with rarity"], new: [
+    ["Las pasivas también salen con rareza, como las mejoras de ataque: la rara sube ×1,2, la épica ×1,5 y la legendaria ×2 lo que da la carta, y la suerte mejora las probabilidades. El tope de cada pasiva no cambia: con rarezas altas se llega antes. La Baya Zidra no lleva rareza.",
+     "Passives now come with a rarity too, like move upgrades: rare gives ×1.2, epic ×1.5 and legendary ×2 of what the card grants, and luck improves the odds. Each passive's cap stays the same: high rarities just get there sooner. The Sitrus Berry has no rarity."]] },
   { d: '2026-12-08', title: ["Modo daltónico", "Colour-blind mode"], new: [
     ["Modo daltónico en Ajustes › Accesibilidad: las rarezas de los Pokémon y de los ataques y objetos pasan a gris, azul cielo, azul, naranja y amarillo (cada una con distinto brillo) y llevan estrellas o rombos que dicen cuál es sin mirar el color, también en la colección del Gacha y al elegir compañero.",
      "Colour-blind mode in Settings › Accessibility: Pokémon, move and item rarities switch to grey, sky blue, blue, orange and yellow (each with a different brightness) and carry stars or diamonds that tell them apart without the colour, also in the Gacha collection and when picking a partner."]] },
