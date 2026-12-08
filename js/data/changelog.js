@@ -26,6 +26,16 @@ G.CHANGELOG = [
   fix: [
     ["«Abandonar run» ahora pregunta antes: con un clic sin querer se perdía la partida.",
      "«Quit run» now asks first: one accidental click used to end the run."]] },
+  { d: '2026-12-08', title: ["Pantallas más pulidas", "More polished screens"], chg: [
+    ["Resumen de la partida: las estadísticas de tu Pokémon (al empezar → al acabar) pasan a la columna de la izquierda, con su sprite, y las 5 cifras (con Megas) van en una sola fila. Antes la columna se quedaba vacía y «Megas» salía sola debajo.",
+     "Run summary: your Pokémon's stats (at the start → at the end) move to the left column, with its sprite, and the 5 figures (with Megas) fit in one row. Before, that column was empty and «Megas» sat alone underneath."],
+    ["Ajustes › Cuenta, como invitado: ahora explica qué ganas con una cuenta gratis (progreso en la nube, amigos y cooperativo, ranking). Historial de partidas vacío: aviso centrado con icono, como en el resto de listas.",
+     "Settings › Account, as a guest: it now explains what you get with a free account (cloud progress, friends and co-op, leaderboard). Empty run history: a centred notice with an icon, like the other lists."]],
+  fix: [
+    ["Cartas de nivel y de objeto en el móvil: una carta con mucho texto ya no corta su última línea («Sin hueco de pasiva», la evolución del objeto); se aprieta para que quepa.",
+     "Level-up and item cards on mobile: a card with lots of text no longer cuts off its last line («No passive slot left», the item's evolution); it tightens up to fit."],
+    ["Amigos: un apodo largo ya no se parte a media palabra en tu tarjeta.",
+     "Friends: a long nickname no longer breaks mid-word on your card."]] },
   { d: '2026-12-07', title: ["Más mapa descubierto", "More of the map uncovered"], chg: [
     ["Pausa › Mapa: la niebla se quita mucho más fácil. Al andar descubres más que lo que se ve en la pantalla (unas 3 veces más zona que antes), así que el mapa enseña lo que hay un poco más allá de la cámara.",
      "Pause › Map: the fog clears much more easily. As you walk you uncover more than what's on screen (about 3 times more area than before), so the map shows what lies a bit beyond the camera."]] },

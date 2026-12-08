@@ -205,7 +205,7 @@ G.RunUI = (() => {
     $('lvl-reroll').onclick = reroll;
     $('lvl-discard').onclick = toggleDiscard;
     G.UI.show('scr-levelup');
-    fitCards($('cards'));
+    fitSoon($('cards'));
     guard($('cards'));
   }
 
@@ -220,6 +220,15 @@ G.RunUI = (() => {
     for (const c of box.children) {
       for (let i = 0; i < CROWD.length && c.scrollHeight > c.clientHeight + 1; i++) c.classList.add(CROWD[i]);
     }
+  }
+  /**
+   * (Bloque S, 08-12-2026) Se mira al sacarlas y otra vez cuando han acabado de entrar y de cargar los
+   * iconos: medidas antes, una carta rara con mucho texto se quedaba sin apretar y su última línea
+   * («Sin hueco de pasiva») salía cortada por el borde.
+   */
+  function fitSoon(box) {
+    fitCards(box);
+    setTimeout(() => { if (box.isConnected) fitCards(box); }, 450);
   }
 
   /** Cabecera de las cartas: cuántos huecos de ataque y de pasiva llevas (la tira la pone run-ui.js). */
@@ -247,7 +256,7 @@ G.RunUI = (() => {
     p.rerolls = (p.rerolls || 0) + 1;
     G.Audio.sfx('select');
     renderCards(G.LevelUp.offer(p));
-    fitCards($('cards'));
+    fitSoon($('cards'));
   }
 
   /*
@@ -426,7 +435,7 @@ G.RunUI = (() => {
       if (!G.LevelUp.discard(p, offers[i])) return;
       G.Audio.sfx('select');
       renderCards(G.LevelUp.offer(p));
-      fitCards($('cards'));
+      fitSoon($('cards'));
       return;
     }
     const c = offers[i], cb = offerCb;
@@ -475,11 +484,15 @@ G.RunUI = (() => {
   const ovTile = (icon, label, value, full = '') =>
     `<div class="ov-tile"${full ? ` title="${full}"` : ''}><span class="ico-tile s">${G.Icons.html(icon, 30)}</span><b>${value}</b><span>${label}</span></div>`;
 
-  /** (1.5, bloque E) Sus estadísticas clásicas al empezar → al acabar (G.Classic), en el resumen. */
+  /**
+   * (1.5, bloque E) Sus estadísticas clásicas al empezar → al acabar (G.Classic). (Bloque S, 08-12-2026) En la
+   * columna de la izquierda, debajo de «Volver al menú» y con su sprite: antes iba al final del resumen y la
+   * columna se quedaba vacía (en PC, media pantalla).
+   */
   function ovClassic(cl) {
     if (!cl || !G.Classic) return '';
     const C = G.Classic, name = G.Mons && G.Mons.name ? G.Mons.name(cl.name) : cl.name;
-    return `<div class="ov-cl"><span class="ov-lbl">${G.T('Tu Pokémon')} · <span translate="no">${name}</span> <small>(${G.T('al empezar → al acabar')})</small></span>
+    return `<div class="ov-cl"><div class="ov-cl-head"><span class="ov-cl-av" aria-hidden="true"></span><span class="ov-lbl">${G.T('Tu Pokémon')}<b translate="no">${name}</b><small>${G.T('al empezar → al acabar')}</small></span></div>
       <div class="ov-cl-grid">${C.KEYS.map(k => C.change(C.NAME[k], cl.a[k], cl.b[k])).join('')}</div></div>`;
   }
   function showOver(r, onBack, onReplay) {
@@ -511,7 +524,6 @@ G.RunUI = (() => {
           ${r.judge ? `<div class="ov-judge"><span class="ico-tile s t-gold">${G.Icons.html('ball4', 30)}</span>
             <div class="grow"><span class="ov-lbl">Ante Arceus</span><b>${G.U.mmss(r.judge.time)} · ${r.judge.bosses} ${r.judge.bosses === 1 ? 'legendario' : 'legendarios'}</b></div></div>` : ''}
           <div class="ov-tiles ov-dmg">${dmg('choiceband', 'Daño total', r.dealt)}${dmg('rockyhelmet', 'Daño recibido', r.taken)}${dmg('berry', 'Curación', r.healed)}</div>
-          ${ovClassic(r.cl)}
         </div>
       </div>
       <section class="fs-pg ov-sec ov-moves" data-pg="moves"><h3>Movimientos</h3>
@@ -534,6 +546,9 @@ G.RunUI = (() => {
         row.appendChild(w);
       }
     }
+    $('over-mon').innerHTML = ovClassic(r.cl);
+    const av = $('over-mon').querySelector('.ov-cl-av');
+    if (av && r.cl.dex && G.DEX_BY[r.cl.dex]) av.appendChild(G.UI.spriteCanvas(r.cl.dex, 56, 56, { scale: 2, shiny: r.cl.shiny }));
     headIcons('scr-over');
     G.UI.show('scr-over');
     setPage('scr-over', 'over-stats', 'sum');
@@ -579,6 +594,7 @@ G.RunUI = (() => {
     cards.forEach((c, i) => box.appendChild(cardEl(c, i, () => { if (guarded()) return; G.UI.hide('scr-item'); cb(c.slot); }, false)));
     $('item-keys').innerHTML = cards.map((_, i) => '<kbd>' + (i + 1) + '</kbd>').join(' ');
     G.UI.show('scr-item');
+    fitSoon(box);              // (bloque S: en 667 el texto de la evolución salía cortado)
     guard(box);
   }
 
