@@ -18,7 +18,7 @@
  */
 G.Difficulty = (() => {
   const LV = {
-    easy:   { hp: 0.7,  dmg: 0.6,  rate: 0.85, bossHp: 0.75, coin: 0.6, xp: 1,    col: '#5fd36a', name: 'Fácil',
+    easy:   { hp: 0.6,  dmg: 0.5,  rate: 0.85, bossHp: 0.65, coin: 0.6, xp: 1,    col: '#5fd36a', name: 'Fácil',
               d: 'Enemigos con menos vida y daño, y salen menos.', r: '×0,6 monedas · No cuenta para el ranking' },
     normal: { hp: 1,    dmg: 1,    rate: 1,    bossHp: 1,    coin: 1,   xp: 1,    col: '#ffd23f', name: 'Normal',
               d: 'El juego de siempre.', r: 'Monedas normales · Cuenta para el ranking' },
