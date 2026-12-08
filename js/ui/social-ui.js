@@ -436,8 +436,12 @@
         room = G.Social.room;
         if (!room || !room.isHost || room.members.length < 2) return;
       }
+      // (v15, bloque Z) La dificultad, del anfitrión para todos.
+      const diff = G.Difficulty ? await G.Difficulty.pick() : 'normal';
+      room = G.Social.room;
+      if (!diff || !room || !room.isHost || room.members.length < 2) return;
       const cfg = {
-        k: 'start', seed: Math.floor(Math.random() * 1e6), host: room.host, wv: G.World.WV,
+        k: 'start', seed: Math.floor(Math.random() * 1e6), host: room.host, wv: G.World.WV, diff,
         members: room.members.map(m => ({ uid: m.uid, name: m.name, dex: m.dex, shiny: !!m.shiny })),
         // (1.5, bloque P) La maldición es del grupo: la de la mejora «Suerte y maldición» del anfitrión, para todos desde el principio.
         curse: G.Upgrades && G.DB.save ? G.Upgrades.perks(G.DB.upgradesOf(G.DB.save.partner)).curse | 0 : 0

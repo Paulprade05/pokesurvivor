@@ -126,7 +126,7 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=5f9195c079">
+<link rel="stylesheet" href="css/style.css?v=6fd97daafa">
 <script src="js/core/locales.js?v=8949b86c57"></script>
 <script src="js/noframe.js"></script>
 </head>
@@ -340,6 +340,18 @@
   </div>
 </section>
 
+<!-- ====== Elegir el modo al pulsar Jugar (1.5, bloque W: js/ui/mode-ui.js, systems/modes.js): ventana pequeña ====== -->
+<section id="scr-mode" class="scr dim hidden" role="dialog" aria-modal="true" aria-labelledby="mode-title">
+  <div class="box mcard mode-box" data-nav data-nav-cols="1">
+    <h2 id="mode-title">¿Qué partida quieres jugar?</h2>
+    <div class="mode-list" id="mode-list"></div>
+    <div class="mcard-acts">
+      <button class="btn ghost block" id="mode-back" type="button" data-back data-nav-row>Volver</button>
+    </div>
+    <footer class="fs-bar" data-auto aria-hidden="true"></footer>
+  </div>
+</section>
+
 <!-- ====== Vincular Gmail para recuperar la cuenta (js/ui/login.js, offerRecovery): ventana pequeña ====== -->
 <section id="scr-recover" class="scr dim hidden" role="dialog" aria-labelledby="rec-title">
   <div class="box mcard" data-nav data-nav-cols="1">
@@ -380,15 +392,20 @@
       <h2 id="set-title">Ajustes</h2>
     </header>
     <div class="set-main">
-      <nav class="set-nav" id="set-nav" role="tablist" aria-label="Ajustes">
-        <button class="set-tab" type="button" role="tab" data-t="sound" data-tico="metronome"><span class="ico-tile s"></span><span class="set-tab-t">Sonido</span></button>
-        <button class="set-tab" type="button" role="tab" data-t="gfx" data-tico="scope-lens"><span class="ico-tile s"></span><span class="set-tab-t">Gráficos</span></button>
-        <button class="set-tab" type="button" role="tab" data-t="ctl" data-tico="protective-pads"><span class="ico-tile s"></span><span class="set-tab-t">Controles</span></button>
-        <button class="set-tab" type="button" role="tab" data-t="a11y" data-tico="wide-lens"><span class="ico-tile s"></span><span class="set-tab-t">Accesibilidad</span></button>
-        <button class="set-tab" type="button" role="tab" data-t="acc" data-tico="crown"><span class="ico-tile s"></span><span class="set-tab-t">Cuenta</span></button>
-        <button class="set-tab" type="button" role="tab" data-t="about" data-tico="ball"><span class="ico-tile s"></span><span class="set-tab-t">Acerca de</span></button>
+      <nav class="set-nav" id="set-nav" role="tablist" aria-label="Ajustes" data-nav data-nav-zone data-nav-skip data-nav-cols="1" data-nav-first=".set-tab.on">
+        <button class="set-tab" type="button" role="tab" data-t="game" data-tico="quick-claw"><span class="ico-tile s"></span><span class="set-tab-x"><span class="set-tab-t">Juego</span><small class="set-tab-s">Idioma y la partida</small></span></button>
+        <button class="set-tab" type="button" role="tab" data-t="sound" data-tico="metronome"><span class="ico-tile s"></span><span class="set-tab-x"><span class="set-tab-t">Sonido</span><small class="set-tab-s">Música y efectos</small></span></button>
+        <button class="set-tab" type="button" role="tab" data-t="gfx" data-tico="scope-lens"><span class="ico-tile s"></span><span class="set-tab-x"><span class="set-tab-t">Gráficos</span><small class="set-tab-s">Calidad y rendimiento</small></span></button>
+        <button class="set-tab" type="button" role="tab" data-t="ui" data-tico="star-piece"><span class="ico-tile s"></span><span class="set-tab-x"><span class="set-tab-t">Interfaz</span><small class="set-tab-s">Animaciones y tamaños</small></span></button>
+        <button class="set-tab" type="button" role="tab" data-t="ctl" data-tico="protective-pads"><span class="ico-tile s"></span><span class="set-tab-x"><span class="set-tab-t">Controles</span><small class="set-tab-s">Mando, teclado y táctil</small></span></button>
+        <button class="set-tab" type="button" role="tab" data-t="a11y" data-tico="wide-lens"><span class="ico-tile s"></span><span class="set-tab-x"><span class="set-tab-t">Accesibilidad</span><small class="set-tab-s">Ver y jugar mejor</small></span></button>
+        <button class="set-tab" type="button" role="tab" data-t="acc" data-tico="crown"><span class="ico-tile s"></span><span class="set-tab-x"><span class="set-tab-t">Cuenta</span><small class="set-tab-s">Tu partida guardada</small></span></button>
+        <button class="set-tab" type="button" role="tab" data-t="about" data-tico="ball"><span class="ico-tile s"></span><span class="set-tab-x"><span class="set-tab-t">Acerca de</span><small class="set-tab-s">Versión y créditos</small></span></button>
       </nav>
-      <div id="set-body" class="set-body" role="tabpanel" aria-labelledby="set-title" data-nav data-nav-auto></div>
+      <div class="set-pane">
+        <header class="set-ph"><span class="ico-tile" id="set-ph-i" aria-hidden="true"></span><div><h3 id="set-ph-t"></h3><small id="set-ph-s"></small></div></header>
+        <div id="set-body" class="set-body" role="tabpanel" aria-labelledby="set-title" data-nav data-nav-auto data-nav-zone></div>
+      </div>
     </div>
     <footer class="fs-bar" data-auto aria-hidden="true"></footer>
   </div>
@@ -663,12 +680,12 @@
     <header class="sheet-head">
       <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
       <h2>Misiones</h2>
-      <div class="sheet-row">
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span>
         <div class="tabs" id="goals-tabs" role="tablist">
           <button class="tab on" type="button" role="tab" data-tab="missions">Misiones</button>
           <button class="tab" type="button" role="tab" data-tab="ach">Logros</button>
           <button class="tab" type="button" role="tab" data-tab="profile">Perfil</button>
-        </div>
+        </div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span>
       </div>
     </header>
     <div id="goals-body" class="sheet-body goals-body"></div>
@@ -686,13 +703,13 @@
     <header class="sheet-head">
       <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
       <h2>Compendio</h2>
-      <div class="sheet-row">
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span>
         <div class="tabs cmp-tabs" id="cmp-tabs" role="tablist" aria-label="Compendio">
           <button class="tab on" type="button" role="tab" data-tab="moves" aria-controls="cmp-rows">Ataques</button>
           <button class="tab" type="button" role="tab" data-tab="passives" aria-controls="cmp-rows">Pasivas</button>
           <button class="tab" type="button" role="tab" data-tab="items" aria-controls="cmp-rows">Objetos</button>
           <button class="tab" type="button" role="tab" data-tab="mons" aria-controls="cmp-rows">Pokémon</button>
-        </div>
+        </div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span>
       </div>
     </header>
     <div class="cmp-main">
@@ -723,11 +740,12 @@
     <div class="sheet-body bld-body" data-nav>
       <aside class="bld-plan" id="bld-plan" aria-label="Tu plan"></aside>
       <div class="bld-pick">
+        <div class="tab-row bld-tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span>
         <div class="tabs bld-tabs" role="tablist" aria-label="Qué planear">
           <button class="tab on" type="button" role="tab" data-k="m" aria-selected="true" aria-controls="bld-grid">Ataques</button>
           <button class="tab" type="button" role="tab" data-k="p" aria-selected="false" aria-controls="bld-grid">Pasivas</button>
           <button class="tab" type="button" role="tab" data-k="i" aria-selected="false" aria-controls="bld-grid">Objetos</button>
-        </div>
+        </div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span></div>
         <div class="bld-tools" id="bld-tools" data-nav-row></div>
         <div class="bld-grid" id="bld-grid" data-nav-row data-pad-ok="Poner / quitar"></div>
       </div>
@@ -778,7 +796,7 @@
       <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
       <h2>Pokédex</h2>
       <span id="dex-total" class="dx-total"></span>
-      <div class="sheet-row"><div class="gen-tabs" id="dex-gens" role="tablist" aria-label="Región"></div></div>
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span><div class="gen-tabs" id="dex-gens" role="tablist" aria-label="Región"></div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span></div>
     </header>
     <div class="dex-main">
       <div class="dex-list" id="dex-list" data-nav data-nav-zone data-nav-first="#dex-grid .cell.on">
@@ -856,7 +874,7 @@
         <h2>Mejoras</h2>
         <p class="sub">Cada Pokémon tiene sus propias mejoras: sólo cuentan cuando juegas con él.</p>
       </div>
-      <div class="sheet-row"><div class="gen-tabs upg-tabs" id="upg-tabs" role="tablist" aria-label="Apartados"></div></div>
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span><div class="gen-tabs upg-tabs" id="upg-tabs" role="tablist" aria-label="Apartados"></div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span></div>
     </header>
     <div class="sheet-body upg-body">
       <div class="upg-mon" data-nav data-nav-zone data-nav-skip>
@@ -881,7 +899,7 @@
     <header class="sheet-head">
       <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
       <h2>Gacha</h2>
-      <div class="sheet-row"><div class="gen-tabs" id="gacha-gens" role="tablist" aria-label="Regiones"></div></div>
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span><div class="gen-tabs" id="gacha-gens" role="tablist" aria-label="Regiones"></div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span></div>
     </header>
     <div class="sheet-body gacha-body">
       <!-- Cartel de la región: texto a un lado y sus legendarios (canvas a escala entera) al otro. -->
@@ -899,6 +917,12 @@
         <!-- Región anterior / siguiente (también deslizando el dedo por el cartel). -->
         <button class="gh-nav prev" type="button" id="gacha-prev" aria-label="Región anterior" title="Región anterior"></button>
         <button class="gh-nav next" type="button" id="gacha-next" aria-label="Región siguiente" title="Región siguiente"></button>
+      </section>
+      <!-- (v15-t, 08-12-2026) La colección de la región a la vista: los que tienes y las siluetas de los que faltan
+           (sólo en pantallas grandes; gacha-ui.js renderCol). -->
+      <section class="panel gacha-col" id="gacha-col" aria-labelledby="gacha-col-t">
+        <div class="gc-head"><b id="gacha-col-t">Pokémon de la región</b><small id="gacha-col-n"></small></div>
+        <div class="gc-grid" id="gacha-col-grid"></div>
       </section>
       <div class="gacha-info">
         <div class="panel gacha-pity">
@@ -1089,6 +1113,7 @@
           <span class="pad-hint" data-pad-act="tabPrev"></span>
           <button class="fs-page on" type="button" role="tab" aria-selected="true" data-page="sum">Resumen</button>
           <button class="fs-page" type="button" role="tab" aria-selected="false" data-page="moves">Movimientos</button>
+          <button class="fs-page" type="button" role="tab" aria-selected="false" data-page="review" id="over-pg-review">Repaso</button>
           <button class="fs-page" type="button" role="tab" aria-selected="false" data-page="caught" id="over-pg-caught">Shinies</button>
           <span class="pad-hint" data-pad-act="tabNext"></span>
         </div>
@@ -1148,6 +1173,6 @@
 </section>
 
 <!-- datos generados -->
-<script defer src="js/app.min.js?v=2e524fd944"></script>
+<script defer src="js/app.min.js?v=3399137aaf"></script>
 </body>
 </html>

@@ -243,7 +243,7 @@ G.Judgment = (() => {
   function update(dt, pl, time) {
     if (!phase) {
       sampleDps(dt);                        // (para la vida del primer legendario)
-      if (authority() && time >= AT && !G.Rift.inArena) start();
+      if (authority() && time >= AT && !G.Rift.inArena && !(G.Mode && G.Mode.endless())) start();   // (sin fin: nunca)
       return;
     }
     if (phase !== 'fight') return;

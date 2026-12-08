@@ -12,6 +12,7 @@
  *                   A                           abrir cofres (mantenido, el de candado) · entrar y hablar en la aldea ·
  *                                               saltar la animación de Arceus        open
  *                   B                           correr en la aldea                   run
+ *                   Y                           mapa grande (en la partida; ui/bigmap.js) map
  *                   X                           movimiento Z o mega                  zmove
  *                   (sin botón)                 ataque 1-4                           m1..m4
  *                   stick derecho               apuntar (con "Apuntar a mano" en Accesibilidad; no se cambia)
@@ -76,6 +77,7 @@ G.Pad = (() => {
     pause: { ctx: 'game', def: [9], name: 'Pausa · «Ir a…» en la aldea', s: 'Pausa', need: true },
     goto: { ctx: 'game', def: [8], name: '«Ir a…» en la aldea · pausa en la partida', s: '«Ir a…»' },
     run: { ctx: 'game', def: [1], name: 'Correr en la aldea' },
+    map: { ctx: 'game', def: [3], name: 'Mapa grande (en la partida)', s: 'Mapa grande' },
     m1: { ctx: 'game', def: [], name: 'Ataque 1' }, m2: { ctx: 'game', def: [], name: 'Ataque 2' },
     m3: { ctx: 'game', def: [], name: 'Ataque 3' }, m4: { ctx: 'game', def: [], name: 'Ataque 4' },
     ok: { ctx: 'ui', def: [0], name: 'Aceptar', need: true },
@@ -844,6 +846,14 @@ G.Pad = (() => {
 
     const M = map();
     const on = a => M[a].some(hit), held = a => M[a].some(i => now[i]);
+    // (1.5, bloque V) El mapa grande, mientras se ve, se lleva el mando entero (ui/bigmap.js).
+    if (G.BigMap && G.BigMap.isOpen()) {
+      vec = [0, 0]; navDir = null;
+      if (showing) hideFocus();
+      const tr = i => (p.buttons[i] && (p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0))) || 0;
+      G.BigMap.pad({ x, y, rx: axisR(p, 2), ry: axisR(p, 3), lt: tr(6), rt: tr(7), hit, dt, mapBtn: (M.map || [])[0] ?? -1 });
+      return;
+    }
     if (uiMode()) {
       vec = [0, 0];
       walkT = 0;
@@ -898,6 +908,7 @@ G.Pad = (() => {
       // Back / View: lo mismo (en la aldea, «Ir a…»; jugando, la pausa).
       if (on('pause') || on('goto')) { if (go) go.click(); else G.Input.virtual('escape'); }
       if (on('open')) { G.Input.virtual('space'); G.Input.virtualAct('open'); }
+      if (on('map') && !(G.Village && G.Village.walking && G.Village.walking())) G.Input.virtual('keym');   // (bloque V) el mapa grande
       if (held('open')) G.Input.virtualHold('open');
       if (held('run')) G.Input.virtualHold('run');            // (17-11-2026) correr en la aldea (village.js running)
     }
@@ -908,6 +919,7 @@ G.Pad = (() => {
   /** → null (no hay barra: sin mando, eligiendo botón o jugando) o { mode: 'walk' | 'list' | 'ui', ... }. */
   function context() {
     if (!isActive || grabFn) return null;
+    if (G.BigMap && G.BigMap.isOpen()) return null;        // (bloque V) el mapa grande lleva sus propias pistas
     if (!uiMode()) return G.Village && G.Village.walking && G.Village.walking() ? { mode: 'walk' } : null;
     // (1.5, bloque M) Con la pantalla de debajo: sus pistas van en su barra (pad-ui), no en otra encima.
     if (G.Dropdown && G.Dropdown.open) return { mode: 'list', top: (topScreen() || {}).id || '', dialog: (innerDialog() || {}).id || '' };

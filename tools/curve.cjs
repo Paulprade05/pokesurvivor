@@ -42,6 +42,7 @@
  *   Cada partida tiene un estilo (atk / def / mix) y un apetito de riesgo, del azar de la partida (con CURVE_SEED, el
  *   mismo para la misma partida); --estilo atk|def|mix lo fija. Hoy ya elige con criterio: objetos (quedarse o cambiar,
  *   según rareza, progreso de evolución y tiempo que queda), qué ataque fusionar y la rareza de las cartas (si la tienen).
+ *   --dificultad easy|normal|hard  la dificultad elegida (systems/difficulty.js; de serie, la guardada: normal).
  *   --maldicion si|no|auto  --companero si|no|auto  fuerzan esas decisiones para medir con y sin.
  *   «pw=» en cada minuto: multiplicador de ataque / reducción de daño / vida máxima (presupuesto: js/data/power-budget.js);
  *   en RESULT, «bot=» (lo que ha decidido) y «v1=» (suerte, maldición, vitaminas, compañero y lo gastado en la tienda).
@@ -67,8 +68,8 @@
  *     trampa     santuario maldito con la maldición al tope (G.Curse.level >= G.Curse.MAX): sigue sin used y su pantalla trae
  *                una carta data-kind="trap" («Ofrenda»); aceptada, encierra 10 s en su zona.
  *     vinculo    Kecleon: carta data-kind="bond" con data-price; comprada, sale #scr-bond como en la grieta.
- *     masPP      Más PP (vitamina ppup) se ofrece aunque no sirva y va a un ataque al azar: el bot la valora según la parte
- *                de sus ataques con cantidad.
+ *     masPP      Más PP (vitamina ppup) va a uno al azar de los ataques que lanzan varios y sólo se ofrece si tiene alguno
+ *                (bloque U).
  *     buscar     encuentros en sitios al azar de todo el mapa: el bot sólo «ve» los que tiene en pantalla (G.Camera.sees), su
  *                columna de luz si asoma (G.Encounters.COL_H, bloque D) o a G.Encounters.MARK_R si algún bloque lo da; se acuerda
  *                de ellos y, si no ve nada, explora lo que no ha pisado.
@@ -455,8 +456,8 @@ BOT.pick = function (cards, cardInfo) {
     const PB = G.PowerBudget || {}, min = BOT.dmin(), hp = BOT.hpFrac();
     const coins = G.Encounters && G.Encounters.purse ? G.Encounters.purse(pl) : pl.coins || 0;
     const atks = pl.moves.filter(m => !BOT.isSupport(m)), phys = atks.length ? atks.filter(m => m.cat === 'physical').length / atks.length : 0.5;
-    // (1.5, masPP) Parte de sus ataques que tienen cantidad (Más PP va a uno al azar).
-    const ppShare = BOT.v15.masPP ? (atks.length ? atks.filter(m => typeof m.count === 'number' && G.Moves.passiveKeys(m.kind, 'amt').includes('count')).length / atks.length : 0) : undefined;
+    // (1.5, masPP) Más PP va a uno al azar de los ataques que lanzan varios (bloque U): sirve siempre que tenga alguno.
+    const ppShare = BOT.v15.masPP ? (G.Vitamins.ppMoves(pl).length ? 1 : 0) : undefined;
     const vitOk = c => BotDecide.vitamin([c], pl.vit || {}, PB.VIT || {}, phys, BOT.style, ppShare) === 0;
     const curseOk = () => BotDecide.curse({ hpFrac: hp, minute: min, upg: BOT.upg, recentFalls: window.V ? V.deaths.filter(d => d > min * 60 - 120).length : 0,
       level: pl.curse || 0, cap: (G.Curse && G.Curse.MAX) || 3, style: BOT.style, roll: Math.random(), force: BOT.force.curse });
@@ -719,6 +720,8 @@ async function one(dex, upg, tag, speed, cap, want, pref, v1) {
       BOT.on = true;
       // (2.0, bloque 5) --speed marca la partida como acelerada y el reloj de tickets no contaría: con ?dev se le dice que sí.
       if (G.Tickets) G.Tickets.debugIgnoreTamper = true;
+      // (v15, bloque Z) --dificultad easy|normal|hard: la que usa G.Flow.play (sin su ventana).
+      if (v1.diff && G.Settings) G.Settings.set('diff', v1.diff);
       G.Flow.play();
       await sleep(1500);
       BOT.log.push('estilo ' + BOT.style.name + ' riesgo ' + BOT.style.risk);
@@ -871,11 +874,11 @@ async function main() {
   if (flag('one')) {
     const [dex, upg, tag] = args;
     const want = opt('quiere', ''), pref = opt('pref', '');
-    const v1 = { style: opt('estilo', ''), curse: opt('maldicion', ''), egg: opt('companero', ''), v15: opt('v15', '') };
+    const v1 = { style: opt('estilo', ''), curse: opt('maldicion', ''), egg: opt('companero', ''), v15: opt('v15', ''), diff: opt('dificultad', '') };
     return one(+dex, upg, tag, +opt('speed', 2), +opt('cap', 1860), want ? want.split(',') : null, pref ? pref.split(',') : null, v1);
   }
   const par = +opt('par', 6), speed = opt('speed', '2'), cap = opt('cap', '1860'), chrome = opt('chrome', ''), want = opt('quiere', ''), pref = opt('pref', '');
-  const estilo = opt('estilo', ''), maldicion = opt('maldicion', ''), companero = opt('companero', ''), v15 = opt('v15', '');
+  const estilo = opt('estilo', ''), maldicion = opt('maldicion', ''), companero = opt('companero', ''), v15 = opt('v15', ''), dificultad = opt('dificultad', '');
   if (v15) require('./bot-decide.js').v15(v15);      // (un interruptor mal escrito para aquí, no en cada partida)
   const pp0 = opt('pp', process.env.PUPPETEER_CORE || ''), pp = pp0 && path.resolve(pp0);
   const out = path.resolve(opt('out', path.join(os.tmpdir(), 'ps-curve-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-'))));
@@ -900,6 +903,7 @@ async function main() {
       if (pref) a.push('--pref', pref);
       if (estilo) a.push('--estilo', estilo);
       if (maldicion) a.push('--maldicion', maldicion);
+      if (dificultad) a.push('--dificultad', dificultad);
       if (companero) a.push('--companero', companero);
       if (v15) a.push('--v15', v15);
       spawn(process.execPath, a, { stdio: ['ignore', f, f] }).on('exit', () => { running--; console.log('hecha', j.tag); next(); });

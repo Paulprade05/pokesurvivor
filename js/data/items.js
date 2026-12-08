@@ -399,7 +399,7 @@ G.Items = (() => {
     it.evo = true;
     refresh(pl);
     if (pl.remote) return;
-    const col = RAR[it.r].col;
+    const col = G.Rarity.color(it.r);   // (v15-y) la de ahora: cambia con el modo daltónico
     G.Spawner.say('¡' + BY[it.id].name + ' ha evolucionado a ' + BY[it.id].evo + '!', 3.2, true);
     G.FX.ring(pl.x, pl.y, 8, 150, col, 0.8, 6);
     G.FX.burst(pl.x, pl.y - pl.bodyH * 0.5, col, 40, 240);

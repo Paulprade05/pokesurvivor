@@ -500,6 +500,10 @@ G.RunUI = (() => {
     $('scr-over').classList.toggle('is-dead', !!r.dead);
     $('over-ico').innerHTML = G.Icons.html(r.dead ? 'revive' : 'star', 60);
     $('over-record').classList.toggle('hidden', !r.record);
+    // (1.5, bloque W) Sin fin y desafío del día: su nombre y tu mejor marca en ese modo, encima del título.
+    const md = r.mode, eyebrow = $('over-title').parentNode.querySelector('.eyebrow');
+    if (eyebrow) eyebrow.textContent = !md ? 'Resumen de la partida'
+      : G.I18n.f(md.mode === 'daily' ? 'Desafío del día · tu mejor marca: {x}' : 'Modo sin fin · tu récord: {x}', G.U.mmss(md.best));
     const n = v => Math.round(v || 0).toLocaleString(G.I18n.locale);
     // Daño de millones: abreviado («1,2 M») para que quepa en su baldosa (la cifra entera, al pasar el ratón).
     const big = v => {
@@ -517,6 +521,9 @@ G.RunUI = (() => {
           <div class="ov-coins-txt"><span class="ov-lbl">Pokémonedas ganadas</span><b class="ov-big">+${n(r.coins)}</b><small>${r.breakdown}</small></div>
           ${tickets}
         </div>`;
+    // (Repaso, 08-12-2026) Daño por minuto, nivel y vida y momentos clave de esta partida (ui/review-ui.js).
+    let review = '';
+    try { if (G.Reg.lastRun && G.Review) review = G.Review.html(G.Reg.lastRun); } catch (e) { console.warn('[Repaso]', e); }
     $('over-stats').innerHTML = `
       <div class="fs-pg ov-top" data-pg="sum">
         <div class="ov-figs">
@@ -528,9 +535,11 @@ G.RunUI = (() => {
       </div>
       <section class="fs-pg ov-sec ov-moves" data-pg="moves"><h3>Movimientos</h3>
         ${r.moves.length ? movesTable(r.moves, r.time, false) : '<p class="muted">—</p>'}</section>
+      ${review ? `<section class="fs-pg ov-sec ov-review" data-pg="review"><h3>Repaso de la partida</h3>${review}</section>` : ''}
       ${r.caught && r.caught.length ? `<section class="fs-pg ov-sec caught" data-pg="caught"><h3>${G.Icons.html('shiny', 18)}<span>${r.caught.length} Shinies conseguidos</span></h3>
         <div class="caught-row" id="over-caught"></div></section>` : ''}`;
     $('over-pg-caught').classList.toggle('hidden', !(r.caught && r.caught.length));
+    $('over-pg-review').classList.toggle('hidden', !review);
     $('btn-again').onclick = onBack;
     // (Calidad de vida, 08-12-2026) «Jugar otra vez»: otra partida con el mismo Pokémon sin pasar por el menú. En una sala
     //  de cooperativo no sale (manda el anfitrión), ni con una versión nueva esperando (al menú, para recargar).
@@ -977,6 +986,7 @@ G.RunUI = (() => {
     return `<div class="pzm-box"><canvas id="pause-map" aria-label="${G.T('Mapa de lo explorado')}"></canvas></div>
       <section class="ps-card pz-card pzm-key"><h3><span>${G.T('Mapa')}</span></h3>
         <p class="pzm-pct"><b>${pct} %</b> <span>${G.T('explorado')}</span></p>
+        <button class="btn pzm-big" type="button" data-bigmap>${G.Icons.html('search', 18)}<span>${G.T('Pantalla grande')}</span><kbd class="kbd-hint">M</kbd></button>
         <ul>${key('#ffd23f', 'Tú')}${coop ? key('#5fb4ff', 'Compañeros') : ''}${pl.companion && !pl.companion.egg ? key('#7be08a', 'Tu compañero') : ''}${spots.join('')}</ul>
         <p class="pzm-tip">${G.T('Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.')}</p></section>`;
   }
@@ -988,20 +998,23 @@ G.RunUI = (() => {
   }
   addEventListener('resize', () => requestAnimationFrame(drawPauseMap));
   /**
-   * (1.5, bloque K) Tecla M (game.js): con la pausa arriba del todo, cambia entre el mapa y la primera página; jugando
-   * (open: la función que abre la pausa), la abre en el mapa. true si ha hecho algo.
+   * (1.5, bloque K) Tecla M (game.js). (Bloque V, 08-12-2026) Abre el mapa grande (ui/bigmap.js): con la pausa arriba del
+   * todo, encima de ella (al cerrarlo, sigue la pausa en su mapa); jugando (open: la función que abre la pausa), para la
+   * partida con la pausa debajo y al cerrarlo se vuelve a jugar. true si ha hecho algo.
    */
   function mapKey(open) {
     const others = [...document.querySelectorAll('.scr:not(.hidden)')].some(s => s.id !== 'scr-pause');
     if (others) return false;
     if (G.UI.isOpen('scr-pause')) {
-      setPage('scr-pause', 'pause-sum', $('pause-sum').dataset.page === 'map' ? 'atk' : 'map');
+      setPage('scr-pause', 'pause-sum', 'map');
+      G.BigMap.show(false);
       return true;
     }
     if (!open) return false;
     open();
     if (!G.UI.isOpen('scr-pause')) return false;
     setPage('scr-pause', 'pause-sum', 'map');
+    G.BigMap.show(true);
     return true;
   }
 
@@ -1094,6 +1107,8 @@ G.RunUI = (() => {
   function renderPauseSum() {
     const pl = G.Game.player, b = $('pause-build'), has = !!pl && pl.buildDex != null;
     $('pause-sum').innerHTML = pauseSummary();
+    const big = $('pause-sum').querySelector('[data-bigmap]');   // (1.5, bloque V) el mapa grande
+    if (big) big.onclick = () => G.BigMap.show(false);
     b.classList.toggle('hidden', !has);
     $('pause-y-hint').classList.toggle('hidden', !has);
     if (!has) return;

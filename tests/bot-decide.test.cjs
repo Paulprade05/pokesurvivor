@@ -66,8 +66,8 @@ test('vitaminas y templo: respeta el tope de cada vitamina y su lado', () => {
   const VIT = G.PowerBudget.VIT, o = [{ id: 'protein', r: 0 }, { id: 'calcium', r: 0 }, { id: 'hpup', r: 0 }];
   assert.equal(D.vitamin(o, {}, VIT, 1, ATK), 0, 'físico: Proteína');
   assert.equal(D.vitamin(o, {}, VIT, 0, ATK), 1, 'especial: Calcio');
-  assert.equal(D.vitamin(o, { protein: 0.15 }, VIT, 1, ATK), 2, 'Proteína al tope: otra');
-  assert.equal(D.vitamin(o, { protein: 0.15, calcium: 0.15, hpup: 0.25 }, VIT, 1, ATK), -1);
+  assert.equal(D.vitamin(o, { protein: 0.30 }, VIT, 1, ATK), 2, 'Proteína al tope: otra');
+  assert.equal(D.vitamin(o, { protein: 0.30, calcium: 0.30, hpup: 0.50 }, VIT, 1, ATK), -1);
   assert.equal(D.vitamin(o, {}, VIT, 0.5, DEF), 2, 'el defensivo, Más PS');
   assert.equal(D.temple({ hpFrac: 0.9, enemies: 5, full: false, charge: 0, style: MIX }), true);
   assert.equal(D.temple({ hpFrac: 0.2, enemies: 5, full: false, charge: 0.1, style: MIX }), false);

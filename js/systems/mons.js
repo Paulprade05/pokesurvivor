@@ -43,6 +43,7 @@ G.Mons = (() => {
   function rolledNature(dex, created) { return G.NATURES[Math.floor(roll(dex, 'nat', created) * G.NATURES.length)]; }
   /** La que tiene ahora: la de la Menta o la que le tocó. */
   function natureOf(dex) {
+    if (G.Mode && G.Mode.isDaily()) return (G.NATURE_BY && G.NATURE_BY.hardy) || { id: 'hardy', n: ['Fuerte', 'Hardy'], up: '', down: '' };      // (1.5, bloque W) el desafío del día: todos igual
     const s = save(), p = s && s.pnat && s.pnat[dex];
     return (p && G.NATURE_BY[p[0]]) || rolledNature(dex);
   }
@@ -97,6 +98,7 @@ G.Mons = (() => {
   }
   /** { id, slot }: la de la Cápsula o la que le tocó. */
   function abilityOf(dex) {
+    if (G.Mode && G.Mode.isDaily()) { const l0 = slots(dex); return { id: l0[0] || '', slot: 0 }; }   // (desafío: la primera)
     const s = save(), p = s && s.pabil && s.pabil[dex], l = slots(dex);
     let slot = p && l[p[0]] ? p[0] : rolledSlot(dex);
     if (!l[slot]) slot = 0;

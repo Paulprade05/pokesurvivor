@@ -524,7 +524,8 @@ G.CompendiumUI = (() => {
     }).join('');
     const table = rows ? `<table class="cmp-stats"><thead><tr><th></th><th><span>Nv.</span> 1</th><th><span>Nv.</span> ${max}</th>`
       + `${e ? `<th class="gold" title="${esc(G.T(e.name))}">★</th>` : ''}</tr></thead><tbody>${rows}</tbody></table>` : '';
-    h += sec('Cómo sube', (ladder ? `<ol class="cmp-ladder">${ladder}</ol>` : '') + table);
+    // (v15-t) En pantallas anchas, la escalera y la tabla una al lado de la otra (.cmp-up): cabe más sin desplazarse.
+    h += sec('Cómo sube', `<div class="cmp-up">${ladder ? `<ol class="cmp-ladder">${ladder}</ol>` : ''}${table}</div>`);
 
     // Evolución: en qué, con qué carta y a qué nivel, y lo que gana.
     const need = G.LevelUp.evoNeed ? G.LevelUp.evoNeed(def) : null;

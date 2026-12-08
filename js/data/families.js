@@ -110,7 +110,7 @@ G.Fam = (() => {
   }
   function noteRun(d) {
     const s = G.DB && G.DB.save, pl = G.Game && G.Game.player;
-    if (!s || !pl || !G.DEX_BY[pl.dex]) return;
+    if (!s || !pl || !G.DEX_BY[pl.dex] || d.mode === 'daily') return;      // (el del desafío no es tuyo)
     const now = [Math.floor(+d.time || 0), pl.level | 0, pl.kills | 0, pl.bosses | 0];
     s.prec = s.prec && typeof s.prec === 'object' ? s.prec : {};
     const old = Array.isArray(s.prec[pl.dex]) ? s.prec[pl.dex] : [0, 0, 0, 0];

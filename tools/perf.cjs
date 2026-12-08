@@ -190,7 +190,7 @@ const HELPERS = () => {
   window.__play = async (seed) => {
     clearInterval(window.__rainI);
     if (G.Game.state === 'playing' || G.Game.player) return;
-    document.querySelector('#scr-menu [data-go="play"]').click();
+    document.querySelector('#scr-menu [data-go="play"]').click(); { const nm = document.querySelector('#scr-mode:not(.hidden) [data-mode="normal"]'); if (nm) nm.click(); }   // (bloque W: el modo, normal)
     for (let i = 0; i < 60 && G.Game.state !== 'playing'; i++) await sleep(200);
     await sleep(1500);
     G.World.reset(seed); await sleep(500);

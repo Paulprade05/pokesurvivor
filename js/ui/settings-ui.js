@@ -1,7 +1,9 @@
 /* ============ settings-ui.js — pantalla de Ajustes (PC y móvil) ============
  * Se abre por encima de lo que haya (menú o pausa) y al cerrar vuelve ahí.
- * Pestañas (#set-nav, cada una con el icono de un objeto): Sonido · Gráficos ·
- * Controles · Accesibilidad · Cuenta · Acerca de.
+ * Apartados (#set-nav, cada uno con el icono de un objeto, su nombre y de qué va; v15-t, 08-12-2026): Juego · Sonido ·
+ * Gráficos · Interfaz · Controles · Accesibilidad · Cuenta · Acerca de. Encima de las opciones, la cabecera del apartado
+ * (#set-ph); en pantallas anchas, las filas en dos columnas (style.css, «Ajustes por apartados»). Con mando: LB / RB
+ * cambian de apartado y la cruceta, desde el borde izquierdo, pasa a la columna de apartados (dos zonas, ui/nav.js).
  * Los ajustes son de este dispositivo (G.Settings / G.Audio en el navegador).
  * Cada ajuste es una fila (.list-row): los de sí/no son interruptores (toda la
  * fila es un botón role="switch" con data-k) y los de varias opciones, un
@@ -13,9 +15,52 @@ G.SettingsUI = (() => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const VERSION = '2.1 · 2026-11-01';
   const REPO = G.UI.REPO;
-  let tab = 'sound';
+  let tab = 'game';
+
+  // (v15-t, 08-12-2026) Animaciones de la interfaz (Ajustes › Interfaz): con el ajuste apagado, body.no-uianim las quita
+  // (style.css, «Animaciones de la interfaz»). Al abrirse una pantalla, .ui-enter un momento: lo de dentro entra en cascada.
+  function uiAnim() { document.body.classList.toggle('no-uianim', G.Settings.get('uiAnim') === false); }
+  function watchScreens() {
+    if (typeof MutationObserver === 'undefined') return;
+    const mo = new MutationObserver(ms => {
+      if (G.Settings.get('uiAnim') === false) return;
+      for (const m of ms) {
+        const el = m.target;
+        if (!el.classList || !el.classList.contains('scr') || el.classList.contains('hidden')) continue;
+        if (m.oldValue && !/\bhidden\b/.test(m.oldValue)) continue;
+        el.classList.add('ui-enter');
+        clearTimeout(el._uiT);
+        el._uiT = setTimeout(() => el.classList.remove('ui-enter'), 900);
+      }
+    });
+    for (const el of document.querySelectorAll('.scr')) mo.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  }
+
+  // (v15-y, 08-12-2026) Modo daltónico (Ajustes › Accesibilidad): las rarezas (de los Pokémon y de los ataques y objetos)
+  // pasan a una paleta que se distingue con cualquier tipo de daltonismo (de Okabe e Ito: gris, azul cielo, azul, naranja
+  // y amarillo, cada una con distinto brillo), y body.cb les pone además estrellas donde sólo había color (style.css,
+  // «Modo daltónico»). Se cambian los colores en su sitio (G.Rarity.TIERS, G.Gacha.RARITY_COLOR y las variables --r1..--r5),
+  // así todo lo que los lee (cartas, HUD, brillos del suelo, Gacha, Pokédex) los coge sin tocarlo.
+  const CB_ITEM = ['#c9d1d9', '#56b4e9', '#ff8a2a', '#f0e442'];
+  const CB_MON = { 1: '#a7aeb6', 2: '#56b4e9', 3: '#3c7dff', 4: '#ff8a2a', 5: '#f0e442', 6: '#ff9ee6' };
+  let baseItem = null, baseMon = null;
+  function cbMode() {
+    const on = !!G.Settings.get('cb');
+    document.body.classList.toggle('cb', on);
+    if (G.Rarity) {
+      if (!baseItem) baseItem = G.Rarity.TIERS.map(t => t.col);
+      G.Rarity.TIERS.forEach((t, i) => { t.col = on ? CB_ITEM[i] : baseItem[i]; });
+    }
+    if (G.Gacha && G.Gacha.RARITY_COLOR) {
+      if (!baseMon) baseMon = Object.assign({}, G.Gacha.RARITY_COLOR);
+      Object.assign(G.Gacha.RARITY_COLOR, on ? CB_MON : baseMon);
+    }
+  }
 
   function init() {
+    uiAnim(); cbMode();
+    G.Settings.on(k => { if (k === 'uiAnim') uiAnim(); if (k === 'cb') cbMode(); });
+    watchScreens();
     document.querySelectorAll('#set-nav .set-tab').forEach(b => {
       b.id = 'set-tab-' + b.dataset.t;
       b.setAttribute('aria-controls', 'set-body');
@@ -23,6 +68,13 @@ G.SettingsUI = (() => {
       const ic = b.querySelector('.ico-tile');
       if (ic && !ic.firstChild) ic.innerHTML = G.Icons.html(b.dataset.tico, 30);
       b.onclick = () => { if (tab === b.dataset.t) return; G.Audio.sfx('click'); tab = b.dataset.t; render(); };
+    });
+    // (v15-t, 08-12-2026) Con mando, como en una consola: desde el borde izquierdo de las opciones la cruceta pasa a la
+    // columna de apartados (dos zonas, ui/nav.js) y, al moverse por ella, el apartado se ve al momento; → vuelve a las opciones.
+    $('set-nav').addEventListener('nav-focus', e => {
+      const b = e.target.closest && e.target.closest('.set-tab');
+      if (!b || e.detail.auto || tab === b.dataset.t) return;
+      G.Audio.sfx('click'); tab = b.dataset.t; render();
     });
     // Al conectar o quitar un mando con Controles abierto, se ve al momento.
     for (const ev of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(ev, () => { if (isOpen() && tab === 'ctl') keep(); });
@@ -43,6 +95,9 @@ G.SettingsUI = (() => {
 
   function open(t) {
     if (t) tab = t;
+    // Se entra siempre por las opciones (no por la columna de apartados).
+    $('set-nav').setAttribute('data-nav-skip', '');
+    $('set-body').removeAttribute('data-nav-skip');
     $('scr-settings').classList.remove('hidden');
     render();
   }
@@ -107,7 +162,7 @@ G.SettingsUI = (() => {
   }
   function soundTab() {
     const muted = !!G.Audio.settings.muted;
-    return section('Sonido')
+    return section('Volumen')
       + `<div class="list set-list${muted ? ' set-mute' : ''}" id="set-sound">`
       + volRow('music', 'Música', 'metronome') + volRow('sfx', 'Efectos', 'shell-bell')
       + `<button type="button" class="list-row set-row set-switch" role="switch" aria-checked="${muted}" id="set-mute">`
@@ -235,61 +290,79 @@ G.SettingsUI = (() => {
   const maxOk = () => G.Settings.desk || G.Settings.max || !G.Settings.touch;
   function gfxTab() {
     const auto = ['baja', 'media', 'alta'][G.Settings.autoLevel];
-    return section('Idioma', 'El juego se recarga al cambiarlo.')
-      + `<div class="list-row set-row set-col"><div class="chips" translate="no">${G.I18n.choices.map(([v, l]) =>
-           `<button type="button" class="chip ${G.I18n.lang === v ? 'on' : ''}" data-lang="${v}" aria-pressed="${G.I18n.lang === v}">${l}</button>`).join('')}</div></div>`
-      + section('Calidad', 'Cuántos efectos y partículas se dibujan. <b>Auto</b> la baja sola si el juego va a tirones (ahora: ' + auto + ').')
-      + '<p class="set-sub">Ultra: el mapa en 2,5D como en los juegos de DS (cámara inclinada con perspectiva y relieve). Pide más al aparato.</p>'
-      // (12-11-2026) Máxima: para PC (la app de Windows la elige sola). En móvil manda Auto.
-      + (maxOk() ? '<p class="set-sub">Máxima: Ultra con todo (más resolución, bordes suaves, sombras finas, brillo y más partículas). Para PC con buena tarjeta gráfica.</p>' : '')
+    return section('Calidad', 'Cuántos efectos y partículas se dibujan. <b>Auto</b> la baja sola si el juego va a tirones (ahora: ' + auto + ').')
       + list(choice('quality', (maxOk() ? [['max', 'Máxima']] : []).concat([['auto', 'Auto'], ['ultra', 'Ultra'], ['high', 'Alta'], ['mid', 'Media'], ['low', 'Baja']])),
+        // (12-11-2026) Máxima: para PC (la app de Windows la elige sola). En móvil manda Auto.
+        '<div class="list-row set-row set-qinfo"><small>Ultra: el mapa en 2,5D como en los juegos de DS (cámara inclinada con perspectiva y relieve). Pide más al aparato.</small>'
+          + (maxOk() ? '<small>Máxima: Ultra con todo (más resolución, bordes suaves, sombras finas, brillo y más partículas). Para PC con buena tarjeta gráfica.</small>' : '') + '</div>')
+      + section('Mundo')
+      + list(
         // (Ultra 3D, 01-11-2026) Sólo cuenta con Ultra y las casillas de Mundo Misterioso.
         G.TILESETS && G.TILESETS.length ? toggle('ultra3d', 'Ultra en 3D (WebGL)', 'Con Ultra, las paredes, las rocas y los cofres en 3D de verdad, con luz y sombras y su pixel art encima. Si el aparato no puede, se ven como antes.') : '',
+        G.TILESETS && G.TILESETS.length ? toggle('pmdTiles', 'Casillas de Mundo Misterioso', 'El suelo, las paredes, el agua, los árboles, los cofres y las trampas con el arte de Exploradores del Cielo. Apagado: el dibujo propio del juego.') : '',
+        toggle('anim', 'Animaciones del mundo', 'Árboles y hierba con viento, bichos, agua, recogidas y adornos de los ataques. Apágalo si el aparato va justo: el mundo se queda quieto y los ataques se siguen viendo.'),
         // (12-11-2026) Filtro opcional para los sprites (core/pixfilter.js), con una vista previa: sin filtro y con él.
         toggle('pixSmooth', 'Pokémon más nítidos', 'Suaviza los píxeles de los Pokémon con un filtro hecho para pixel art: bordes y curvas más redondos, sin emborronar ni cambiar sus colores. De serie, encendido sólo con la calidad Máxima.'),
         '<div class="list-row set-row set-pix"><canvas id="set-pix-prev" width="240" height="112" aria-hidden="true"></canvas><small>Sin filtro · Con filtro</small></div>')
-      + section('Pantalla')
-      + list(toggle('dmgNumbers', 'Números de daño', 'Los números que salen al golpear y al recibir daño.'),
-        toggle('calm', 'Menos sacudidas y destellos', 'La cámara tiembla menos y los fogonazos son suaves.'),
-        toggle('fps', 'Mostrar FPS', 'Fotogramas por segundo, en la esquina de abajo.'),
-        toggle('anim', 'Animaciones', 'Árboles y hierba con viento, bichos, agua, recogidas y adornos de los ataques. Apágalo si el aparato va justo: el mundo se queda quieto y los ataques se siguen viendo.'),
-        G.TILESETS && G.TILESETS.length ? toggle('pmdTiles', 'Casillas de Mundo Misterioso', 'El suelo, las paredes, el agua, los árboles, los cofres y las trampas con el arte de Exploradores del Cielo. Apagado: el dibujo propio del juego.') : '',
-        toggle('hpUnder', 'Vida bajo tu Pokémon', 'Una barra pequeña bajo tu Pokémon (y bajo tus compañeros) con la vida que le queda.'),
-        toggle('lowHpWarn', 'Aviso de poca vida', 'Con menos del 30 % de vida, los bordes de la pantalla laten en rojo.'),
-        toggle('eco', 'Ahorro de energía', 'Dibuja a resolución normal (1×): un poco menos nítido, pero se calienta menos y gasta menos batería.'),
+      + section('Rendimiento')
+      + list(
         // (Rendimiento, 13-11-2026) Tope de FPS (game.js loop).
         choice('fpsCap', [[30, '30'], [60, '60'], [120, '120'], [0, 'Sin límite']], 'Límite de FPS',
           'Cuántos fotogramas por segundo dibuja como mucho. Con 60 basta; en pantallas de 120 Hz o más, «Sin límite» va más suave pero calienta y gasta mucho más. 30, para ahorrar batería.'),
+        toggle('eco', 'Ahorro de energía', 'Dibuja a resolución normal (1×): un poco menos nítido, pero se calienta menos y gasta menos batería.'),
         // (fps-tecnologia, 14-11-2026) Motor de dibujo WebGL2 (core/gl2d.js). (fps-60, 21-11-2026) De serie en PC; en táctil, apagado.
         typeof WebGL2RenderingContext !== 'undefined' ? toggle('glDraw', 'Motor WebGL2', 'Dibuja la partida con WebGL2: mucho menos trabajo para la gráfica, para ir a 60 FPS estables. De serie, encendido en el ordenador. Si algo se ve raro, apágalo y vuelve al dibujo de siempre. Se aplica al recargar la página.') : '',
-        // (13-11-2026) El zoom de la cámara: en PC, también con la rueda del ratón en la partida.
-        choice('zoom', [[0.93, 'Lejos'], [1, 'Normal'], [1.12, 'Cerca'], [1.25, 'Muy cerca']], 'Zoom de la cámara',
-          G.Settings.touch ? 'Cuánto se acerca la cámara en la partida.' : 'Cuánto se acerca la cámara en la partida. También con la rueda del ratón mientras juegas.'),
-        choice('hudScale', [[1, 'Normal'], [1.25, 'Grande'], [1.5, 'Muy grande']], 'Tamaño del HUD',
-          'Vida, nivel, reloj y ataques de la partida. En pantallas grandes ya sale algo más grande.'),
-        // (1.5, bloque H) Menús, pausa y ventanas: crecen con la pantalla (core/uiscale.js).
-        choice('uiScale', [['auto', 'Automático'], ['normal', 'Normal'], ['big', 'Grande']], 'Tamaño de la interfaz',
-          'Menús, pausa, Pokédex, Mejoras y ventanas. Automático: crece con la pantalla (en 1080p, una vez y media). Normal: como en una pantalla de portátil. En el móvil no cambia.'),
+        toggle('fps', 'Mostrar FPS', 'Fotogramas por segundo, en la esquina de abajo.'),
         canFull() ? `<button type="button" class="list-row set-row set-switch" role="switch" aria-checked="${isFull()}" id="set-full">`
             + label('Pantalla completa', 'Sin barras del navegador.') + '<span class="sw" aria-hidden="true"></span></button>'
           : iosTip() ? `<div class="list-row set-row">${label('Pantalla completa', esc(IOS_TIP))}</div>` : '');
   }
 
-  function a11yTab() {
-    // En el móvil no hay apuntado a mano (siempre apunta solo).
-    return (G.Settings.touch ? '' : section('Apuntado')
-      + list(toggle('aimManual', 'Apuntar a mano', 'Tus ataques van hacia el ratón (o hacia donde empujes el stick derecho del mando) en vez de al enemigo más cercano. Si sueltas el stick y no mueves el ratón, vuelve a apuntar solo. La cadena y los meteoros siguen buscando a los enemigos solos.')))
-      + section('Ver mejor el combate')
-      + list(choice('ownFx', [[1, 'Normal'], [0.6, 'Suaves'], [0.35, 'Muy suaves']], 'Transparencia de tus ataques',
-          'Tus ataques se ven más transparentes para que veas mejor los disparos y avisos de los enemigos.'),
-        toggle('hazardHi', 'Avisos de alto contraste', 'Los avisos de ataques enemigos en el suelo salen en blanco y negro con rayas en vez del color del tipo, y los disparos enemigos llevan un aro amarillo. Para daltónicos.'))
+  // (v15-t, 08-12-2026) Juego: idioma y lo que pasa en la partida.
+  function gameTab() {
+    return section('Idioma', 'El juego se recarga al cambiarlo.')
+      + `<div class="list-row set-row set-col"><div class="chips" translate="no">${G.I18n.choices.map(([v, l]) =>
+           `<button type="button" class="chip ${G.I18n.lang === v ? 'on' : ''}" data-lang="${v}" aria-pressed="${G.I18n.lang === v}">${l}</button>`).join('')}</div></div>`
       // (1-11-2026) Con todos los ataques y pasivas al máximo, cada nivel da a elegir curarte un poco o monedas.
       + section('En la partida')
       + list(choice('maxPick', [['ask', 'Preguntar'], ['heal', 'Siempre curar'], ['coin', 'Siempre monedas']], 'Al subir con todo al máximo',
           'Con todos tus ataques y pasivas al máximo, cada nivel te deja elegir entre curarte un poco o monedas. Si eliges una para siempre, se aplica sola y la partida no se para.'),
         toggle('resumeCount', 'Cuenta atrás al continuar', 'Al salir de la pausa, 3, 2, 1 antes de que siga la partida, para que no te pillen nada más volver. En cooperativo no hay.'),
         toggle('placeArrow', 'Flecha al lugar más cercano', 'En el borde de la pantalla, una flecha y los metros hasta el lugar descubierto más cercano que aún no has usado: templos, santuarios, tiendas, cofres, manantiales...'),
-        G.Settings.touch ? '' : toggle('blurPause', 'Pausar al cambiar de ventana', 'Si pasas a otro programa (Alt+Tab o un clic fuera del juego), la partida se pausa sola. En cooperativo no se para.'));
+        G.Settings.touch ? '' : toggle('blurPause', 'Pausar al cambiar de ventana', 'Si pasas a otro programa (Alt+Tab o un clic fuera del juego), la partida se pausa sola. En cooperativo no se para.'))
+      + section('Lo que ves al jugar')
+      + list(toggle('dmgNumbers', 'Números de daño', 'Los números que salen al golpear y al recibir daño.'),
+        toggle('hpUnder', 'Vida bajo tu Pokémon', 'Una barra pequeña bajo tu Pokémon (y bajo tus compañeros) con la vida que le queda.'),
+        toggle('lowHpWarn', 'Aviso de poca vida', 'Con menos del 30 % de vida, los bordes de la pantalla laten en rojo.'));
+  }
+
+  // (v15-t, 08-12-2026) Interfaz: animaciones de los menús y tamaños.
+  function uiTab() {
+    return section('Animaciones')
+      + list(toggle('uiAnim', 'Animaciones de la interfaz', 'Las pantallas y ventanas entran con movimiento, las listas aparecen en cascada y lo que eliges con el mando se ilumina. Apagado: todo cambia al instante.'))
+      + section('Tamaños')
+      + list(
+        // (1.5, bloque H) Menús, pausa y ventanas: crecen con la pantalla (core/uiscale.js).
+        choice('uiScale', [['auto', 'Automático'], ['normal', 'Normal'], ['big', 'Grande']], 'Tamaño de la interfaz',
+          'Menús, pausa, Pokédex, Mejoras y ventanas. Automático: crece con la pantalla (en 1080p, una vez y media). Normal: como en una pantalla de portátil. En el móvil no cambia.'),
+        choice('hudScale', [[1, 'Normal'], [1.25, 'Grande'], [1.5, 'Muy grande']], 'Tamaño del HUD',
+          'Vida, nivel, reloj y ataques de la partida. En pantallas grandes ya sale algo más grande.'),
+        // (13-11-2026) El zoom de la cámara: en PC, también con la rueda del ratón en la partida.
+        choice('zoom', [[0.93, 'Lejos'], [1, 'Normal'], [1.12, 'Cerca'], [1.25, 'Muy cerca']], 'Zoom de la cámara',
+          G.Settings.touch ? 'Cuánto se acerca la cámara en la partida.' : 'Cuánto se acerca la cámara en la partida. También con la rueda del ratón mientras juegas.'));
+  }
+
+  function a11yTab() {
+    // En el móvil no hay apuntado a mano (siempre apunta solo).
+    return (G.Settings.touch ? '' : section('Apuntado')
+      + list(toggle('aimManual', 'Apuntar a mano', 'Tus ataques van hacia el ratón (o hacia donde empujes el stick derecho del mando) en vez de al enemigo más cercano. Si sueltas el stick y no mueves el ratón, vuelve a apuntar solo. La cadena y los meteoros siguen buscando a los enemigos solos.')))
+      + section('Colores', 'Para daltónicos: las rarezas con colores que se distinguen bien y con estrellas o rombos además del color.')
+      + list(toggle('cb', 'Modo daltónico', 'Las rarezas de los Pokémon y de los ataques y objetos pasan a gris, azul cielo, azul, naranja y amarillo, cada una con distinto brillo, y llevan estrellas o rombos que dicen cuál es sin mirar el color. Sirve para cualquier tipo de daltonismo.'))
+      + section('Ver mejor el combate')
+      + list(choice('ownFx', [[1, 'Normal'], [0.6, 'Suaves'], [0.35, 'Muy suaves']], 'Transparencia de tus ataques',
+          'Tus ataques se ven más transparentes para que veas mejor los disparos y avisos de los enemigos.'),
+        toggle('hazardHi', 'Avisos de alto contraste', 'Los avisos de ataques enemigos en el suelo salen en blanco y negro con rayas en vez del color del tipo, y los disparos enemigos llevan un aro amarillo. Para daltónicos.'),
+        toggle('calm', 'Menos sacudidas y destellos', 'La cámara tiembla menos y los fogonazos son suaves.'));
   }
 
   function aboutTab() {
@@ -335,11 +408,22 @@ G.SettingsUI = (() => {
         try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* nada */ }
       }
     });
+    // (v15-t) Cabecera del apartado: su icono, su nombre y de qué va.
+    const tb = document.querySelector('#set-nav .set-tab[data-t="' + tab + '"]');
+    if (tb && $('set-ph-t')) {
+      $('set-ph-t').textContent = tb.querySelector('.set-tab-t').textContent;
+      $('set-ph-s').textContent = tb.querySelector('.set-tab-s').textContent;
+      $('set-ph-i').innerHTML = G.Icons.html(tb.dataset.tico, 40);
+    }
     const box = $('set-body');
     box.setAttribute('aria-labelledby', 'set-tab-' + tab);
+    // (v15-t) Al cambiar de apartado, las filas entran en cascada (si las animaciones de la interfaz están puestas).
+    box.classList.remove('set-swap'); void box.offsetWidth; box.classList.add('set-swap');
     box.scrollTop = 0;
-    if (tab === 'sound') box.innerHTML = soundTab();
+    if (tab === 'game') box.innerHTML = gameTab();
+    else if (tab === 'sound') box.innerHTML = soundTab();
     else if (tab === 'gfx') box.innerHTML = gfxTab();
+    else if (tab === 'ui') box.innerHTML = uiTab();
     else if (tab === 'ctl') box.innerHTML = ctlTab();
     else if (tab === 'a11y') box.innerHTML = a11yTab();
     else if (tab === 'acc') renderAccount(box);

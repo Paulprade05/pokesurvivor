@@ -35,18 +35,19 @@ G.Explore = (() => {
   // (960 × 540, media diagonal 550), unas 3 veces más superficie por paso. Sigue siendo sólo al cambiar de celda.
   const R = 720;
   let N = 0, LIM = 0, seen = null, count = 0;
+  let KT = 0, fine = null;         // (bloque V) lo visto casilla a casilla (KT × KT): 0 sin ver, 1 suelo, 2 pared, 3 líquido, 4 hierba
   const last = new Map();          // jugador -> índice de su última celda
   const spots = new Map();         // (bloque L) torres, manantiales y cofres de lo descubierto: "tx,ty" -> { type, tx, ty, x, y }
-  // Colores del dibujo (sin ver: transparente, se pinta la niebla debajo).
-  const COL = [null, [104, 150, 86], [96, 102, 118], [62, 118, 196]];
   let img = null, imgCtx = null, imgData = null, dirty = true;
 
   function reset() {
     LIM = G.World.LIM;
     N = Math.round(2 * LIM / CELL);
     seen = new Uint8Array(N * N);
+    KT = N * Math.round(CELL / G.World.TS);
+    fine = new Uint8Array(KT * KT);
     count = 0; last.clear(); spots.clear(); dirty = true;
-    if (img) { img.width = N; img.height = N; imgCtx = img.getContext('2d'); imgData = imgCtx && imgCtx.createImageData(N, N); }
+    if (img) { img.width = KT; img.height = KT; imgCtx = img.getContext('2d'); imgData = imgCtx && imgCtx.createImageData(KT, KT); }
   }
 
   /** La celda de un punto del mapa ([i, j]) o null fuera. */
@@ -56,13 +57,15 @@ G.Explore = (() => {
     return i < 0 || j < 0 || i >= N || j >= N ? null : [i, j];
   }
 
-  /** Lo que hay en una celda: mira sus cuatro casillas (2 × 2): pared o agua si son al menos dos, si no suelo. */
+  /** Lo que hay en una celda: mira sus cuatro casillas (2 × 2): pared o agua si son al menos dos, si no suelo.
+   *  (Bloque V) Y apunta cada casilla en `fine` (el mapa detallado). */
   function kindOf(i, j) {
-    const TS = G.World.TS, t0x = Math.floor((i * CELL - LIM) / TS), t0y = Math.floor((j * CELL - LIM) / TS), k = CELL / TS;
+    const W = G.World, TS = W.TS, t0x = Math.floor((i * CELL - LIM) / TS), t0y = Math.floor((j * CELL - LIM) / TS), k = CELL / TS;
     let wall = 0, liq = 0;
     for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) {
-      const t = G.World.terrainAt(t0x + a, t0y + b);
+      const tx = t0x + a, ty = t0y + b, t = W.terrainAt(tx, ty);
       if (t === 1) wall++; else if (t === 2) liq++;
+      fine[(j * k + b) * KT + i * k + a] = t === 1 ? 2 : t === 2 ? 3 : W.grassField && W.grassField(tx, ty) ? 4 : 1;
     }
     const h = (k * k) / 2;
     return wall >= h ? 2 : liq >= h ? 3 : 1;
@@ -109,20 +112,39 @@ G.Explore = (() => {
   /** Parte descubierta del mapa (0-1). */
   const share = () => (N ? count / (N * N) : 0);
 
-  /** La imagen del terreno descubierto (N × N píxeles, uno por celda), al día. */
+  /*
+   * (1.5, bloque V, 08-12-2026, el dueño: «mejora el mapa, quiero poder hacer zoom y moverme [...] que sea más detallado»)
+   * La imagen del terreno ya no va por celdas (2 × 2 casillas) sino por casillas (fine: 0 sin ver, 1 suelo, 2 pared,
+   * 3 agua o lava, 4 hierba), con los colores del bioma de la partida (tiles.js BIOMES): el borde de abajo de las paredes
+   * más oscuro (se ve el relieve), el agua honda más oscura y la hierba aparte. Un píxel por casilla (KT × KT).
+   */
+  const hex = h => { const n = parseInt(String(h).slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  function palette() {
+    const B = (G.Tiles && G.Tiles.BIOMES && G.Tiles.BIOMES[G.World.biome]) || null;
+    if (!B) return { floor: [[104, 150, 86]], grass: [80, 130, 70], top: [[96, 102, 118]], face: [70, 74, 88], liq: [62, 118, 196], deep: [50, 100, 176] };
+    return { floor: B.floor.map(hex), grass: hex(B.grass[1]), top: B.wallTop.map(hex), face: hex(B.wallFace[0]),
+             liq: hex(B.liq), deep: hex(B.liqDeep || B.liq) };
+  }
   function terrainImage() {
     if (!img) {
       img = document.createElement('canvas');
-      img.width = N; img.height = N;
+      img.width = KT; img.height = KT;
       imgCtx = img.getContext('2d');
-      imgData = imgCtx && imgCtx.createImageData(N, N);
+      imgData = imgCtx && imgCtx.createImageData(KT, KT);
       dirty = true;
     }
     if (dirty && imgData) {
-      const d = imgData.data;
-      for (let o = 0; o < N * N; o++) {
-        const c = COL[seen[o]], p = o * 4;
-        if (c) { d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255; } else d[p + 3] = 0;
+      const d = imgData.data, P = palette(), at = (x, y) => (x < 0 || y < 0 || x >= KT || y >= KT ? 0 : fine[y * KT + x]);
+      for (let y = 0; y < KT; y++) for (let x = 0; x < KT; x++) {
+        const o = y * KT + x, v = fine[o], p = o * 4;
+        if (!v) { d[p + 3] = 0; continue; }
+        const h = (x * 7 + y * 13 + ((x * y) >> 2)) % 3;
+        let c;
+        if (v === 2) c = at(x, y + 1) && at(x, y + 1) !== 2 ? P.face : P.top[h % P.top.length];
+        else if (v === 3) c = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].every(t => t === 3 || !t) ? P.deep : P.liq;
+        else if (v === 4) c = P.grass;
+        else { const a = P.floor[0], b = P.floor[h % P.floor.length]; c = [a[0] + (b[0] - a[0]) * 0.35, a[1] + (b[1] - a[1]) * 0.35, a[2] + (b[2] - a[2]) * 0.35]; }
+        d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
       }
       imgCtx.putImageData(imgData, 0, 0);
       dirty = false;
@@ -131,8 +153,8 @@ G.Explore = (() => {
   }
 
   /**
-   * Dibuja el mapa en un lienzo (la página «Mapa» de la pausa). El lienzo se ajusta a su tamaño en pantalla (nítido).
-   * me: tu jugador; others: los demás jugadores.
+   * Dibuja el mapa en un lienzo (la página «Mapa» de la pausa): entero y centrado. El lienzo se ajusta a su tamaño en
+   * pantalla (nítido). me: tu jugador; others: los demás jugadores.
    */
   function drawMap(cv, me, others = []) {
     if (!seen || !cv) return;
@@ -142,34 +164,74 @@ G.Explore = (() => {
     if (cv.width !== CW || cv.height !== CH) { cv.width = CW; cv.height = CH; }
     const ctx = cv.getContext('2d');
     if (!ctx) return;
-    // El mapa es cuadrado: W de lado, centrado en el lienzo (por si la caja no sale cuadrada del todo).
-    const W = Math.min(CW, CH), ox = Math.round((CW - W) / 2), oy = Math.round((CH - W) / 2);
-    const k = W / N;                                     // píxeles por celda
-    const toX = x => ox + (x + LIM) / CELL * k, toY = y => oy + (y + LIM) / CELL * k;
-    // Niebla: lo no visto, oscuro con una trama suave.
-    ctx.fillStyle = '#141824';
+    const W = Math.min(CW, CH);
+    drawView(ctx, CW, CH, { cx: 0, cy: 0, s: W / (2 * LIM) }, me, others, { dpr, icon: Math.max(14, Math.round(W / 26)) });
+  }
+
+  /**
+   * (1.5, bloque V) Dibuja el mapa con una vista cualquiera (ui/bigmap.js: el mapa grande con zoom y desplazamiento).
+   * v: { cx, cy, s } centro en el mundo y píxeles por unidad. o: { dpr, icon (lado del icono), labels (nombres debajo),
+   * sel (lugar resaltado) }. Devuelve [{ p, x, y, r }]: dónde ha quedado cada lugar en el lienzo (para tocarlo).
+   */
+  function drawView(ctx, CW, CH, v, me, others = [], o = {}) {
+    const dpr = o.dpr || 1, s = v.s;
+    const toX = x => CW / 2 + (x - v.cx) * s, toY = y => CH / 2 + (y - v.cy) * s;
+    // Fuera del mapa, casi negro; dentro, la niebla (lo no visto) oscura con una trama suave.
+    ctx.fillStyle = '#0a0c13';
     ctx.fillRect(0, 0, CW, CH);
+    const mx0 = Math.max(0, toX(-LIM)), my0 = Math.max(0, toY(-LIM)), mx1 = Math.min(CW, toX(LIM)), my1 = Math.min(CH, toY(LIM));
+    if (mx1 <= mx0 || my1 <= my0) return [];
+    ctx.fillStyle = '#141824';
+    ctx.fillRect(mx0, my0, mx1 - mx0, my1 - my0);
     ctx.fillStyle = 'rgba(255,255,255,0.035)';
-    const step = Math.max(6, Math.round(k * 4));
-    for (let y = 0; y < CH; y += step) for (let x = (y / step) % 2 ? step / 2 : 0; x < CW; x += step) ctx.fillRect(x, y, 1.5 * dpr, 1.5 * dpr);
+    const step = Math.max(6, Math.round(Math.min(48, CELL * s * 2)));
+    for (let y = my0; y < my1; y += step) for (let x = mx0 + ((y / step) % 2 ? step / 2 : 0); x < mx1; x += step) ctx.fillRect(x, y, 1.5 * dpr, 1.5 * dpr);
+    // El terreno: sólo el trozo de imagen que se ve (con mucho zoom, la imagen entera sería enorme).
+    const TS = 2 * LIM / KT, px = TS * s;
+    const i0 = Math.max(0, Math.floor((v.cx - CW / 2 / s + LIM) / TS)), j0 = Math.max(0, Math.floor((v.cy - CH / 2 / s + LIM) / TS));
+    const i1 = Math.min(KT, Math.ceil((v.cx + CW / 2 / s + LIM) / TS)), j1 = Math.min(KT, Math.ceil((v.cy + CH / 2 / s + LIM) / TS));
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(terrainImage(), ox, oy, W, W);
+    if (i1 > i0 && j1 > j0) ctx.drawImage(terrainImage(), i0, j0, i1 - i0, j1 - j0, toX(i0 * TS - LIM), toY(j0 * TS - LIM), (i1 - i0) * px, (j1 - j0) * px);
+    // Con mucho zoom, la rejilla de las casillas, muy suave.
+    if (px >= 14 * dpr) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = i0; i <= i1; i++) { const x = Math.round(toX(i * TS - LIM)) + 0.5; ctx.moveTo(x, my0); ctx.lineTo(x, my1); }
+      for (let j = j0; j <= j1; j++) { const y = Math.round(toY(j * TS - LIM)) + 0.5; ctx.moveTo(mx0, y); ctx.lineTo(mx1, y); }
+      ctx.stroke();
+    }
     // (Bloque L) Lugares: un disco de su color con su icono (usados o abiertos: apagados, con el aro gris). Los muchos y
     //  pequeños (torres, manantiales, cofres) debajo y algo menores; encima, encuentros y sucesos.
-    const s = Math.max(14, Math.round(W / 26)), list = places();
+    const z0 = o.icon || 18, list = o.list || places(), hits = [];
     for (const pass of [1, 0]) for (const p of list) {
       const P = PLACE[p.kind];
       if (!P || !!P.small !== !!pass) continue;
-      const z = P.small ? s * 0.78 : s, x = toX(p.x), y = toY(p.y);
+      const z = P.small ? z0 * 0.78 : z0, x = toX(p.x), y = toY(p.y);
+      if (x < -z || y < -z || x > CW + z || y > CH + z) continue;
+      const on = o.sel && o.sel.kind === p.kind && o.sel.x === p.x && o.sel.y === p.y;
       ctx.globalAlpha = p.off ? 0.42 : 1;
+      if (on) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(x, y, z * 0.82, 0, 6.2832); ctx.fill(); }
       ctx.fillStyle = 'rgba(10,12,20,0.78)';
       ctx.beginPath(); ctx.arc(x, y, z * 0.62, 0, 6.2832); ctx.fill();
       ctx.lineWidth = Math.max(2, z * 0.12); ctx.strokeStyle = p.off ? '#8a8f9c' : colorOf(p.kind);
       ctx.beginPath(); ctx.arc(x, y, z * 0.58, 0, 6.2832); ctx.stroke();
       if (G.Icons && G.Icons.draw) G.Icons.draw(ctx, P.ico, x - z * 0.36, y - z * 0.36, z * 0.72);
       ctx.globalAlpha = 1;
+      hits.push({ p, x, y, r: z * 0.7 });
     }
-    // Jugadores: los demás en azul; tú, en dorado con tu dirección y un halo.
+    // (Bloque V) Con zoom, el nombre debajo de cada lugar (los pequeños, sólo con mucho zoom).
+    if (o.labels) {
+      ctx.font = `700 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+      for (const h of hits) {
+        const P = PLACE[h.p.kind];
+        if (P.small && o.labels < 2) continue;
+        const t = G.T(P.name), y = h.y + h.r + 2 * dpr;
+        ctx.lineWidth = 3 * dpr; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(t, h.x, y);
+        ctx.fillStyle = h.p.off ? '#a8adb8' : '#fff'; ctx.fillText(t, h.x, y);
+      }
+    }
+    // Jugadores: los demás en azul; tú, en dorado con tu dirección y un halo (hasta dónde descubres).
     const dot = (p, col, r) => {
       const x = toX(p.x), y = toY(p.y);
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -178,12 +240,12 @@ G.Explore = (() => {
       ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
       ctx.lineWidth = 1.5 * dpr; ctx.strokeStyle = '#fff'; ctx.stroke();
     };
-    const pr = Math.max(4 * dpr, W / 80);
+    const pr = o.player || Math.max(4 * dpr, Math.min(CW, CH) / 80);
     for (const p of others) if (p && p !== me && G.World.inMap(p.x, p.y)) dot(p, p.dead ? '#8a8f9c' : '#5fb4ff', pr * 0.85);
     if (me && G.World.inMap(me.x, me.y)) {
       const x = toX(me.x), y = toY(me.y), a = me.moveAngle || 0;
       ctx.strokeStyle = 'rgba(255,210,63,0.45)'; ctx.lineWidth = 2 * dpr;
-      ctx.beginPath(); ctx.arc(x, y, R / CELL * k, 0, 6.2832); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, R * s, 0, 6.2832); ctx.stroke();
       ctx.fillStyle = '#ffd23f';
       ctx.beginPath();
       ctx.moveTo(x + Math.cos(a) * pr * 2.2, y + Math.sin(a) * pr * 2.2);
@@ -192,6 +254,7 @@ G.Explore = (() => {
       ctx.closePath(); ctx.fill();
       dot(me, '#ffd23f', pr);
     }
+    return hits;
   }
   /*
    * (1.5, bloque L) Qué es cada lugar del mapa: color del aro, icono (G.Icons) y nombre de la leyenda, en el orden de la
@@ -264,6 +327,6 @@ G.Explore = (() => {
   /** El color de un lugar (los encuentros, el de su marca). */
   const colorOf = kind => (G.Encounters && G.Encounters.TYPES && G.Encounters.TYPES[kind] ? encCol(kind) : PLACE[kind] ? PLACE[kind].col : '#ffffff');
 
-  return { CELL, R, reset, update, explored, share, drawMap, cellOf, PLACE, places, nearest, colorOf,
-           get n() { return N; }, get count() { return count; }, get seen() { return seen; } };
+  return { CELL, R, reset, update, explored, share, drawMap, drawView, cellOf, PLACE, places, nearest, colorOf,
+           get n() { return N; }, get count() { return count; }, get seen() { return seen; }, get lim() { return LIM; } };
 })();

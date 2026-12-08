@@ -25,7 +25,12 @@ G.MenuUI = (() => {
       b.dataset.sfx = b.dataset.go === 'play' ? 'confirm' : 'click';
       b.onclick = () => {
         const go = b.dataset.go;
-        if (go === 'play') { if (G.Social.room) G.LobbyUI.open(); else G.Flow.play(); }
+        if (go === 'play') {
+          // (1.5, bloque W) Antes, el modo (normal, sin fin o desafío del día); si ya se eligió (el portal de la aldea), a jugar.
+          if (G.Social.room) G.LobbyUI.open();
+          else if (G.ModeUI.take()) G.Flow.play();
+          else G.ModeUI.open(() => G.Flow.play());
+        }
         else if (go === 'dex') openDex();
         else if (go === 'upgrades') openUpgrades();
         else if (go === 'shop') G.ShopUI.open();
@@ -1136,13 +1141,30 @@ G.MenuUI = (() => {
   }
   { const sc = upgScroller(); if (sc) sc.addEventListener('scroll', upgSpy, { passive: true }); }
 
-  /** (1.0, bloque J) Con mando: qué hace la mejora de la tarjeta `card` (nombre, efecto por nivel y explicación). */
+  /** (1.0, bloque J) Con mando: qué hace la mejora de la tarjeta `card` (nombre, efecto por nivel y explicación).
+   *  (v15-t, 08-12-2026) Ficha completa, para no tener que abrir nada: icono, nivel con sus segmentos, lo que da ahora y con
+   *  el siguiente, lo que cuesta el siguiente nivel y llegar al máximo, y cuántos niveles puedes pagar con tus monedas. */
   function upgDetail(card) {
     const d = $('upg-detail');
     if (!d) return;
     if (!card) { d.innerHTML = ''; return; }
-    const u = G.Upgrades.BY[card.dataset.id], name = card.querySelector('.upg-top b'), unit = card.querySelector('.upg-info > small');
-    d.innerHTML = `<b>${name ? name.textContent : ''}</b>${unit ? `<span>${unit.textContent}</span>` : ''}${u && u.desc ? `<p>${u.desc}</p>` : ''}`;
+    const u = G.Upgrades.BY[card.dataset.id];
+    if (!u) { d.innerHTML = ''; return; }
+    const levels = G.DB.upgradesOf(upgDex), lvl = levels[u.id] || 0, n = G.Upgrades.bought(levels), nf = v => v.toLocaleString(G.I18n.locale);
+    let toMax = 0;
+    for (let k = 0; lvl + k < u.max; k++) toMax += G.Upgrades.cost(u.id, lvl + k, n + k);
+    const next = lvl < u.max ? G.Upgrades.cost(u.id, lvl, n) : 0;
+    const [can] = lvl < u.max ? maxBuy(u, levels, G.DB.save.coins) : [0];
+    const coin = G.Icons.html('coin', 18);
+    const row = (k, v) => `<div class="ud-kv"><small>${G.T(k)}</small><b>${v}</b></div>`;
+    d.innerHTML = `<div class="ud-head"><span class="ico-tile${lvl >= u.max ? ' t-gold' : lvl ? ' t-green' : ''}">${G.Icons.html(u.icon, 36)}</span>`
+      + `<div><b>${u.name}</b><span>${u.unit}</span></div></div>`
+      + `<div class="ud-lvl"><small>${G.T('Nivel')}</small><b>${lvl} / ${u.max}</b>${upgPips(lvl, u.max)}</div>`
+      + upgClassic(u, levels)
+      + (lvl < u.max
+        ? row('Siguiente nivel', coin + nf(next)) + row('Hasta el máximo', coin + nf(toMax)) + row('Puedes comprar ya', can ? '+' + can : '—')
+        : `<div class="ud-max">${G.UI.svg('check', 16)}<span>${G.T('Al máximo')}</span></div>`)
+      + (u.desc ? `<p>${u.desc}</p>` : '');
   }
   /** LT / RT en Mejoras: el Pokémon de al lado (en el orden del selector). */
   function upgStep(d) {

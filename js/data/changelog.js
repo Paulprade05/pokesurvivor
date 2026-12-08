@@ -6,6 +6,62 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-08', title: ["Modo daltónico", "Colour-blind mode"], new: [
+    ["Modo daltónico en Ajustes › Accesibilidad: las rarezas de los Pokémon y de los ataques y objetos pasan a gris, azul cielo, azul, naranja y amarillo (cada una con distinto brillo) y llevan estrellas o rombos que dicen cuál es sin mirar el color, también en la colección del Gacha y al elegir compañero.",
+     "Colour-blind mode in Settings › Accessibility: Pokémon, move and item rarities switch to grey, sky blue, blue, orange and yellow (each with a different brightness) and carry stars or diamonds that tell them apart without the colour, also in the Gacha collection and when picking a partner."]] },
+  { d: '2026-12-08', title: ["Ajustes nuevos y menús animados", "New settings and animated menus"], new: [
+    ["Ajustes renovados, por apartados: Juego, Sonido, Gráficos, Interfaz, Controles, Accesibilidad, Cuenta y Acerca de. Cada apartado dice de qué va y, en pantallas grandes, sus opciones van en dos columnas para verlas todas sin desplazarte.",
+     "Revamped Settings, by section: Game, Sound, Graphics, Interface, Controls, Accessibility, Account and About. Each section says what it's for and, on big screens, its options sit in two columns so you see them all without scrolling."],
+    ["Menús con más vida: las pantallas entran con movimiento, las listas aparecen en cascada, los botones se hunden al pulsarlos y la selección del mando se engancha al llegar. Se apaga en Ajustes › Interfaz › Animaciones de la interfaz.",
+     "Livelier menus: screens slide in, lists cascade in, buttons press down when you tap them and the controller selection snaps onto each button. Turn it off in Settings › Interface › Interface animations."],
+    ["Gacha: debajo del cartel, todos los Pokémon de la región por número: los que tienes con su sprite y los que faltan en silueta, con el color de su rareza.",
+     "Gacha: under the banner, every Pokémon in the region by number: the ones you have with their sprite and the missing ones as silhouettes, in their rarity colour."],
+    ["Mejoras con mando: la ficha de la mejora elegida dice tu nivel, lo que da el siguiente, lo que cuesta el siguiente nivel y llegar al máximo, y cuántos niveles puedes comprar ya.",
+     "Upgrades with a controller: the selected upgrade's panel shows your level, what the next one gives, the cost of the next level and of maxing it, and how many levels you can buy right now."],
+    ["Con mando, las filas de pestañas (Pokédex, Mejoras, Gacha, Compendio, Tienda, Misiones) enseñan a cada lado el botón que las cambia.",
+     "With a controller, tab rows (Pokédex, Upgrades, Gacha, Compendium, Shop, Missions) show the button that switches them on each side."]],
+  chg: [
+    ["El idioma y las opciones de la partida (cuenta atrás, flecha al lugar más cercano, pausar al cambiar de ventana, números de daño...) pasan al apartado Juego; los tamaños y el zoom, a Interfaz; «Menos sacudidas y destellos», a Accesibilidad.",
+     "Language and run options (countdown, arrow to the nearest place, pause when switching windows, damage numbers...) move to the Game section; sizes and zoom to Interface; «Less shaking and flashing» to Accessibility."],
+    ["Pokédex en el ordenador: casillas algo más pequeñas, caben más Pokémon a la vista. Compendio: «Cómo sube» enseña los niveles y la tabla lado a lado.",
+     "Pokédex on PC: slightly smaller cells, more Pokémon on screen. Compendium: «How it levels up» shows the levels and the table side by side."],
+    ["Los avisos de logro, con un menú, la pausa o el resumen abiertos, salen abajo en el centro, en el hueco de la barra de botones: antes tapaban las pestañas.",
+     "Achievement pop-ups, with a menu, the pause or the run summary open, show up at the bottom centre, in the gap of the button bar: they used to cover the tabs."],
+    ["Resumen de la partida en pantallas grandes: los movimientos se ven también bajo las cifras. Novedades: hoja más ancha, en dos columnas. Planificador de build: LB / RB junto a sus pestañas.",
+     "Run summary on big screens: your moves also show under the figures. News: wider sheet, in two columns. Build planner: LB / RB next to its tabs."]] },
+  { d: '2026-12-08', title: ["Mapa grande", "Big map"], new: [
+    ["Mapa grande a pantalla completa: pulsa M en la partida (con mando, Y) o «Pantalla grande» en el mapa de la pausa. Se acerca y aleja con la rueda, + / −, pellizcando o con LT / RT, y se mueve arrastrando, con WASD o con el stick. C (o A) te centra.",
+     "Full-screen big map: press M in a run (Y on a controller) or «Full screen» on the pause map. Zoom with the wheel, + / −, pinching or LT / RT, and move around by dragging, with WASD or the stick. C (or A) centers on you."],
+    ["El mapa es más detallado: cada casilla con los colores del escenario (hierba, agua honda, el relieve de las paredes) y, de cerca, el nombre de cada lugar.",
+     "The map is more detailed: every tile with the stage's colors (grass, deep water, the relief of walls) and, up close, the name of each place."],
+    ["En el mapa grande, un panel con cuántos lugares de cada tipo has descubierto y cuántos quedan sin usar; señala o toca uno para ver qué es y a cuántos metros está.",
+     "On the big map, a panel with how many places of each kind you've found and how many are still unused; point at or tap one to see what it is and how far away it is."]] },
+  { d: '2026-12-08', title: ["Vitaminas con más tope", "Vitamins with a higher cap"], chg: [
+    ["Vitaminas: el tope se duplica. Proteína, Calcio, Hierro, Zinc y Carburante pasan del 15 % al 30 %, y Más PS del 25 % al 50 %. Lo que da cada toma no cambia.",
+     "Vitamins: their cap doubles. Protein, Calcium, Iron, Zinc and Carbos go from 15 % to 30 %, and HP Up from 25 % to 50 %. What each dose gives doesn't change."],
+    ["Más PP: sigue con un máximo de +2 proyectiles, pero ahora sólo va a tus ataques que lanzan varios (uno al azar entre ellos) y ya no sale si no tienes ninguno. Antes podía caer en un ataque al que no le servía y no hacer nada.",
+     "PP Up: still at most +2 projectiles, but now it only goes to your multi-shot attacks (one of them at random) and no longer shows up if you have none. Before, it could land on an attack it didn't help and do nothing."]] },
+  { d: '2026-12-08', title: ["Repaso de la partida", "Run review"], new: [
+    ["Resumen de la partida: nueva página «Repaso» con el daño de cada minuto en barras (separado por tus 5 ataques que más pegaron), tu nivel y tu vida a lo largo de la partida y los momentos clave (ataques aprendidos, evoluciones, fusiones, jefes, caídas, grietas y Sentencia). Toca una barra para ver su minuto.",
+     "Run summary: new «Review» page with the damage of each minute in bars (split by your 5 top moves), your level and HP over the run and the key moments (moves learned, evolutions, fusions, bosses, faints, rifts and Judgment). Tap a bar to see that minute."],
+    ["Historial de partidas: al abrir una partida sale el mismo repaso. En las de antes, sólo el daño total por minuto.",
+     "Run history: opening a run shows the same review. Older runs only show total damage per minute."]] },
+  { d: '2026-12-08', title: ["Modo sin fin y desafío del día", "Endless mode and daily challenge"], new: [
+    ["Al pulsar Jugar eliges el modo: Normal (como siempre), Sin fin o Desafío del día. También con mando.",
+     "When you press Play you choose the mode: Normal (as always), Endless or Daily challenge. Also with a controller."],
+    ["Sin fin: no llega la Sentencia de Arceus. Pasado el minuto 30 la dificultad sube cada vez más deprisa y siguen saliendo jefes, cada uno más fuerte. Guarda tu récord aparte.",
+     "Endless: Arceus's Judgment never comes. After minute 30 the difficulty rises faster and faster and bosses keep coming, each one stronger. Your record is kept separately."],
+    ["Desafío del día: la misma partida para todos ese día: mismo mapa, mismo Pokémon inicial, misma suerte y un giro (por ejemplo, +30 % de daño y −30 % de PS). Sin Mejoras. La primera vez que aguantas 10 minutos cada día, +300 monedas.",
+     "Daily challenge: the same run for everyone that day: same map, same starter Pokémon, same luck and a twist (for example, +30% damage and −30% HP). No Upgrades. The first time you last 10 minutes each day, +300 coins."],
+    ["Las partidas sin fin y del desafío no cuentan para el ranking ni para tu mejor tiempo normal. «Jugar otra vez» repite el mismo modo.",
+     "Endless and daily challenge runs don't count for the ranking or your normal best time. «Play again» repeats the same mode."]] },
+  { d: '2026-12-08', title: ["Elige la dificultad", "Choose the difficulty"], new: [
+    ["Antes de cada partida eliges la dificultad: Fácil, Normal o Difícil. Normal es el juego de siempre. Fácil: enemigos con menos vida y daño y salen menos, pero ×0,6 monedas y no cuenta para el ranking. Difícil: enemigos con más vida y daño y salen más, con ×1,6 monedas y +10 % de experiencia.",
+     "Before each run you choose the difficulty: Easy, Normal or Hard. Normal is the usual game. Easy: enemies have less HP and damage and fewer show up, but ×0.6 coins and it doesn't count for the leaderboard. Hard: enemies have more HP and damage and more show up, with ×1.6 coins and +10% experience."],
+    ["Se recuerda la última que elegiste, «Jugar otra vez» repite la misma y en cooperativo la elige el anfitrión al empezar.",
+     "Your last choice is remembered, «Play again» keeps the same one and in co-op the host picks it when starting."],
+    ["Se elige arriba, en la misma ventana que el modo de juego (también con mando). El desafío del día va siempre en Normal, igual para todos.",
+     "You pick it at the top of the same window as the game mode (controller too). The daily challenge is always on Normal, the same for everyone."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],

@@ -410,6 +410,14 @@ G.I18n.add({
   '¡Nueva mejor marca {x} en el ranking!': 'New best record {x} on the leaderboard!', 'de la semana': 'of the week', 'del mes': 'of the month', 'del año': 'of the year', 'histórico': 'all-time',
 
   // ---------------- ajustes ----------------
+  // (v15-t, 08-12-2026) Ajustes por apartados y animaciones de la interfaz.
+  'Juego': 'Game', 'Idioma y la partida': 'Language and runs', 'Música y efectos': 'Music and effects', 'Calidad y rendimiento': 'Quality and performance',
+  'Interfaz': 'Interface', 'Animaciones y tamaños': 'Animations and sizes', 'Mando, teclado y táctil': 'Controller, keyboard and touch',
+  'Ver y jugar mejor': 'See and play better', 'Tu partida guardada': 'Your saved game', 'Versión y créditos': 'Version and credits',
+  'Siguiente nivel': 'Next level', 'Hasta el máximo': 'To max', 'Puedes comprar ya': 'You can buy now', 'Pokémon de la región': 'Pokémon in this region',
+  'Volumen': 'Volume', 'Mundo': 'World', 'Rendimiento': 'Performance', 'Lo que ves al jugar': 'What you see while playing', 'Tamaños': 'Sizes',
+  'Animaciones del mundo': 'World animations', 'Animaciones de la interfaz': 'Interface animations',
+  'Las pantallas y ventanas entran con movimiento, las listas aparecen en cascada y lo que eliges con el mando se ilumina. Apagado: todo cambia al instante.': 'Screens and windows slide in, lists cascade in and whatever you select with the controller lights up. Off: everything changes instantly.',
   'Sonido': 'Sound', 'Gráficos': 'Graphics', 'Controles': 'Controls', 'Cuenta': 'Account', 'Acerca de': 'About', 'Música': 'Music', 'Efectos': 'Effects',
   'Silenciar todo': 'Mute all', 'Activar sonido': 'Unmute', 'Calidad': 'Quality', 'Auto': 'Auto', 'Alta': 'High', 'Media': 'Medium', 'Baja': 'Low',
   'Cuántos efectos y partículas se dibujan.': 'How many effects and particles are drawn.', 'la baja sola si el juego va a tirones (ahora:': 'lowers it automatically if the game stutters (now:',
@@ -2487,6 +2495,15 @@ G.I18n.add({
   "Ver más": "Show more",
   "Te derrotó": "Defeated by",
   "Ataque que más pegó": "Top attack",
+  // (Repaso de la partida, 08-12-2026: ui/review-ui.js)
+  "Repaso": "Review", "Repaso de la partida": "Run review", "Aprendes {x}": "You learn {x}", "{x} evoluciona": "{x} evolves",
+  "Fusión: {x}": "Fusion: {x}", "Evolucionas a {x}": "You evolve into {x}", "Entras en una grieta": "You enter a rift",
+  "Empieza la Sentencia": "The Judgment begins", "Tu objeto evoluciona": "Your item evolves", "Aparece {x}": "{x} appears",
+  "Vences a {x}": "You beat {x}", "Caes": "You faint", "Minuto {x}": "Minute {x}", "Mejor minuto": "Best minute",
+  "Daño medio por minuto": "Average damage per minute", "Daño por minuto": "Damage per minute", "Nivel y vida": "Level and HP",
+  "Momentos clave": "Key moments", "Pasa por una barra para ver su minuto.": "Hover a bar to see that minute.",
+  "Toca una barra para ver su minuto.": "Tap a bar to see that minute.", "No hay datos de esta partida.": "No data for this run.",
+  "Partida de antes del repaso: sólo el daño total, sin separar por ataque.": "Run from before the review: total damage only, not split by move.",
   "Evo": "Evo",
   "A jefes": "To bosses",
   "A la horda": "To the horde",
@@ -3310,7 +3327,7 @@ G.I18n.add({
   'Reto superado, pero estabas fuera del círculo': 'Challenge cleared, but you were outside the circle', 'Reto fallido': 'Challenge failed',
   'Has salido del templo: vuelve a empezar': 'You left the temple: it starts over',
   // (1.5, bloque C) Encuentros: reto con premio para elegir, Ofrenda, vínculo de Kecleon, Smeargle con fusionados y Más PP al azar.
-  '+1 de cantidad a uno de tus ataques al azar (si lanza varios)': '+1 amount to one of your attacks at random (if it fires several)',
+  '+1 proyectil a uno de tus ataques que lanzan varios, al azar': '+1 projectile to one of your multi-shot attacks, at random',
   'Más PP: +1 de cantidad a {x}': 'PP Up: +1 amount to {x}', 'Más PP: {x} no lanza varios, no hace nada': 'PP Up: {x} doesn\'t fire several, no effect',
   'Más PP: no hace nada': 'PP Up: no effect',
   '¡Ofrenda! Aguanta {x} s encerrado': 'Offering! Hold out {x} s locked in', 'Ofrenda fallida': 'Offering failed',
@@ -3394,6 +3411,10 @@ G.I18n.add({
   'Mapa': 'Map', 'mapa': 'map', 'pausa ·': 'pause ·', 'explorado': 'explored', 'Mapa de lo explorado': 'Map of what you have explored',
   'Tu compañero': 'Your partner', 'Tienda': 'Shop', 'Huevo': 'Egg', 'Pintor': 'Painter', 'Mejora': 'Upgrade',
   'Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.': 'The dark parts are still unexplored. The map ends at cliffs and water.',
+  // (1.5, bloque V) El mapa grande (ui/bigmap.js).
+  'Pantalla grande': 'Full screen', 'Mapa grande': 'Big map', 'Mapa grande (en la partida)': 'Big map (in a run)',
+  'Sin usar': 'Not used yet', 'a {x} m': '{x} m away', 'Toca o señala un lugar para ver qué es.': 'Tap or point at a place to see what it is.',
+  'Rueda': 'Wheel', 'Arrastra': 'Drag', 'zoom': 'zoom', 'stick': 'stick', 'centrar': 'center', 'leyenda': 'legend', 'cerrar': 'close',
   // (1.5, bloque L) Lugares en el mapa de la pausa
   'Kecleon (tienda)': 'Kecleon (shop)', 'Chansey (huevo)': 'Chansey (egg)', 'Smeargle (olvidar)': 'Smeargle (forget)',
   'Porygon (mejora)': 'Porygon (upgrade)', 'Grieta (legendarios)': 'Rift (legendaries)', 'Pokémon perdido': 'Lost Pokémon',
@@ -3402,5 +3423,45 @@ G.I18n.add({
   'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).',
   '¡Tienes varios movimientos Z!': 'You have several Z-Moves!', 'Elige qué tipo de movimiento Z quieres usar': 'Choose which type of Z-Move you want to use',
   'El que llevas ahora': 'The one you have now',
-  'Se activa con el Cristal Z de un tipo y 2 ataques de ese tipo en tus huecos. Si cumplen varios, la partida te pregunta cuál quieres.': 'It turns on with a type’s Z-Crystal and 2 moves of that type in your slots. If several qualify, the run asks you which one you want.'
+  'Se activa con el Cristal Z de un tipo y 2 ataques de ese tipo en tus huecos. Si cumplen varios, la partida te pregunta cuál quieres.': 'It turns on with a type’s Z-Crystal and 2 moves of that type in your slots. If several qualify, the run asks you which one you want.',
+  'Colores': 'Colours',
+  'Para daltónicos: las rarezas con colores que se distinguen bien y con estrellas o rombos además del color.': 'For colour-blind players: rarities in colours that are easy to tell apart, with stars or diamonds as well as the colour.',
+  'Modo daltónico': 'Colour-blind mode',
+  'Las rarezas de los Pokémon y de los ataques y objetos pasan a gris, azul cielo, azul, naranja y amarillo, cada una con distinto brillo, y llevan estrellas o rombos que dicen cuál es sin mirar el color. Sirve para cualquier tipo de daltonismo.': 'Pokémon, move and item rarities switch to grey, sky blue, blue, orange and yellow, each with a different brightness, and carry stars or diamonds that tell them apart without the colour. Works for any type of colour blindness.',
+});
+
+// (1.5, bloque W, 08-12-2026) Modos: sin fin y desafío del día (systems/modes.js, ui/mode-ui.js).
+G.I18n.add({
+  '¿Qué partida quieres jugar?': 'What kind of run do you want to play?',
+  'Sin fin': 'Endless', 'Desafío del día': 'Daily challenge',
+  'Tu compañero y tus Mejoras. A los 30 min llega Arceus.': 'Your partner and your Upgrades. At 30 min Arceus arrives.',
+  'Sin Sentencia: la dificultad no deja de subir. ¿Cuánto aguantas?': 'No Judgment: the difficulty never stops rising. How long can you last?',
+  'Tu récord: {x}': 'Your record: {x}', 'Aún sin récord': 'No record yet',
+  'Hoy, para todos: {x}': 'Today, for everyone: {x}',
+  'Mismo mapa y misma suerte. Sin Mejoras.': 'Same map and same luck. No Upgrades.',
+  'Mismo mapa y misma suerte. Sin Mejoras, siempre en Normal.': 'Same map and same luck. No Upgrades, always on Normal.',
+  'Tu mejor marca de hoy: {x}': 'Your best today: {x}',
+  'Premio de hoy conseguido': "Today's prize claimed",
+  'Premio: +{x} monedas si aguantas 10 min': 'Prize: +{x} coins if you last 10 min',
+  'Modo sin fin: no hay Sentencia, la dificultad no para de subir': 'Endless mode: no Judgment, the difficulty keeps rising',
+  'Desafío del día: {x}': 'Daily challenge: {x}',
+  'Premio del desafío': 'Challenge prize',
+  'Desafío del día · tu mejor marca: {x}': 'Daily challenge · your best: {x}',
+  'Modo sin fin · tu récord: {x}': 'Endless mode · your record: {x}',
+  'Cañón de cristal': 'Glass cannon', '+30 % de daño y −30 % de PS': '+30% damage and −30% HP',
+  '+40 % de PS y −15 % de daño': '+40% HP and −15% damage',
+  'Viento en cola': 'Tailwind', '+20 % de velocidad': '+20% speed',
+  'Estudioso': 'Studious', '+30 % de experiencia': '+30% experience',
+  '+50 % de monedas': '+50% coins'
+});
+
+// (v15, bloque Z) Dificultad antes de la partida (systems/difficulty.js).
+G.I18n.add({
+  'Elige la dificultad': 'Choose the difficulty', 'Fácil': 'Easy', 'Difícil': 'Hard', 'Dificultad: {x}': 'Difficulty: {x}',
+  'Enemigos con menos vida y daño, y salen menos.': 'Enemies have less HP and damage, and fewer show up.',
+  'El juego de siempre.': 'The usual game.',
+  'Enemigos con más vida y daño, y salen más.': 'Enemies have more HP and damage, and more show up.',
+  '×0,6 monedas · No cuenta para el ranking': '×0.6 coins · Does not count for the leaderboard',
+  'Monedas normales · Cuenta para el ranking': 'Normal coins · Counts for the leaderboard',
+  '×1,6 monedas · +10 % de experiencia · Cuenta para el ranking': '×1.6 coins · +10% experience · Counts for the leaderboard'
 });

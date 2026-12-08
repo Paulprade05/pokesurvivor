@@ -117,7 +117,8 @@ test('en la partida se usa el mapeo: los botones nuevos hacen la acción y los v
   assert.deepEqual(b.tap(3), ['act:zmove']);
   assert.deepEqual(b.tap(10), ['act:m1']);
   assert.deepEqual(b.tap(11), ['act:prev']);
-  assert.deepEqual(b.tap(2), [], 'X ya no es el movimiento Z');
+  // (1.5, bloque V) X ya no es el movimiento Z: se intercambia con el de Y, el mapa grande (M).
+  assert.deepEqual(b.tap(2), ['key:keym'], 'X ya no es el movimiento Z');
   assert.deepEqual(b.tap(4), [], 'LB ya no es el ataque anterior');
   // Abrir cofres: pulsado (Espacio para saltar la animación y la acción) y mantenido.
   const t = b.tap(0);

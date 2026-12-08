@@ -86,6 +86,27 @@ test('Más PP: +1 de cantidad por toma, por encima del tope de Réplica (EXTRA_M
   assert.equal(full.count, noPP + 2 * n, 'Más PP no cuenta para EXTRA_MAX');
 });
 
+test('Más PP (bloque U): sólo a un ataque que lance varios, al azar entre ellos; sin ninguno no sale', () => {
+  const useful = G.Moves.ALL.filter(d => { const m = G.Moves.instance(d.id, 1); return m && !G.Moves.nonAttacking(m.kind) && V.ppUseful(m); }).map(d => d.id);
+  const useless = G.Moves.ALL.find(d => { const m = G.Moves.instance(d.id, 1); return m && !G.Moves.nonAttacking(m.kind) && !V.ppUseful(m); }).id;
+  const a = atk(useful[0]), b = atk(useful.find(id => G.Moves.instance(id, 1).kind !== a.kind) || useful[1]), c = atk(useless);
+  // Con uno que no sirve y dos que sí: nunca va al que no sirve y va a los dos.
+  const p = player({ slots: [[c], [a], [b]], moves: [c, a, b] });
+  const hit = new Set();
+  const rnd = seeded(5);
+  for (let i = 0; i < 40; i++) { const m = V.ppTarget(p, rnd); assert.notEqual(m, c); hit.add(m); }
+  assert.equal(hit.size, 2, 'aleatorio entre los que lanzan varios');
+  // Si se le pasa el que no sirve, va a otro que sí.
+  V.apply(p, 'ppup', 0, c);
+  assert.equal(c.pp | 0, 0); assert.equal((a.pp | 0) + (b.pp | 0), 1);
+  // Sin ninguno que lance varios: no suma ni se ofrece.
+  const q = player({ slots: [[atk(useless)]], moves: [atk(useless)] });
+  assert.equal(V.gain(q, 'ppup', 3), 0);
+  assert.equal(V.apply(q, 'ppup', 3), 0);
+  for (let i = 0; i < 10; i++) assert.ok(!V.offer(q, 7, seeded(i)).some(o => o.id === 'ppup'));
+  assert.equal(V.VIT.ppup.cap, 2, 'máximo +2 proyectiles');
+});
+
 test('cuántos (1.5, bloque N: todos fijos desde el minuto 0, sin plan por minutos ni reto al azar)', () => {
   // (Bloque L: mapa de 250 × 250, el dueño eligió ×1,5: templos y Kecleon 5, malditos 10. Bloque N: retos 3, Smeargle y
   //  Porygon 1, y 3 sitios del Pokémon perdido y 3 de los Pokémon con monedas.)

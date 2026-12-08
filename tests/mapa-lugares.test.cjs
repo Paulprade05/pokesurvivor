@@ -145,7 +145,8 @@ test('bloque L: the pause legend comes from G.Explore.places; places() is only c
   // Nadie más llama a places(): ni game.js ni el bucle.
   for (const f of ['js/game.js', 'js/ui/hud.js', 'js/systems/encounters.js']) assert.doesNotMatch(source(f), /Explore\.places/);
   const ex = source('js/world/explore.js');
-  assert.match(ex, /const s = Math\.max\(14, Math\.round\(W \/ 26\)\), list = places\(\);/);
+  // (Bloque V) drawView: la lista que le dé el mapa grande (cada 330 ms) o places() al dibujar.
+  assert.match(ex, /const z0 = o\.icon \|\| 18, list = o\.list \|\| places\(\), hits = \[\];/);
   assert.doesNotMatch(ex.slice(ex.indexOf('function update('), ex.indexOf('function explored(')), /places\(\)/);
   assert.match(source('js/systems/events.js'), /get lostAt\(\) \{ return lost && \{ dex: lost\.dex, x: lost\.x, y: lost\.y, tx: lost\.tx, ty: lost\.ty/);
   assert.match(source('css/style.css'), /\.pzm-key li\.off \{ color: var\(--muted\); \}/);
