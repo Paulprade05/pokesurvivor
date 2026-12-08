@@ -410,6 +410,13 @@ G.I18n.add({
   '¡Nueva mejor marca {x} en el ranking!': 'New best record {x} on the leaderboard!', 'de la semana': 'of the week', 'del mes': 'of the month', 'del año': 'of the year', 'histórico': 'all-time',
 
   // ---------------- ajustes ----------------
+  // (v15-t, 08-12-2026) Ajustes por apartados y animaciones de la interfaz.
+  'Juego': 'Game', 'Idioma y la partida': 'Language and runs', 'Música y efectos': 'Music and effects', 'Calidad y rendimiento': 'Quality and performance',
+  'Interfaz': 'Interface', 'Animaciones y tamaños': 'Animations and sizes', 'Mando, teclado y táctil': 'Controller, keyboard and touch',
+  'Ver y jugar mejor': 'See and play better', 'Tu partida guardada': 'Your saved game', 'Versión y créditos': 'Version and credits',
+  'Volumen': 'Volume', 'Mundo': 'World', 'Rendimiento': 'Performance', 'Lo que ves al jugar': 'What you see while playing', 'Tamaños': 'Sizes',
+  'Animaciones del mundo': 'World animations', 'Animaciones de la interfaz': 'Interface animations',
+  'Las pantallas y ventanas entran con movimiento, las listas aparecen en cascada y lo que eliges con el mando se ilumina. Apagado: todo cambia al instante.': 'Screens and windows slide in, lists cascade in and whatever you select with the controller lights up. Off: everything changes instantly.',
   'Sonido': 'Sound', 'Gráficos': 'Graphics', 'Controles': 'Controls', 'Cuenta': 'Account', 'Acerca de': 'About', 'Música': 'Music', 'Efectos': 'Effects',
   'Silenciar todo': 'Mute all', 'Activar sonido': 'Unmute', 'Calidad': 'Quality', 'Auto': 'Auto', 'Alta': 'High', 'Media': 'Medium', 'Baja': 'Low',
   'Cuántos efectos y partículas se dibujan.': 'How many effects and particles are drawn.', 'la baja sola si el juego va a tirones (ahora:': 'lowers it automatically if the game stutters (now:',

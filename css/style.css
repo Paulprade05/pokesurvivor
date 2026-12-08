@@ -6965,3 +6965,70 @@ body.touch :is(.bld-opt, .bld-slot) { min-height: var(--tap); }
 #scr-bag .box .bag-hint::before { content: 'i'; position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; margin-top: -9px;
   display: grid; place-items: center; border-radius: 50%; background: var(--leaf-bg); color: var(--c-on-yellow); font: 700 12px/1 var(--font-display); }
 @media (max-height: 520px) { #scr-bag .box .bag-hint { padding: 6px 10px 6px 34px; } #scr-bag .box .bag-hint::before { left: 9px; } }
+
+/* ======================= Ajustes por apartados (v15-t, 08-12-2026) =======================
+ * Pedido del dueño: «mejora el apartado de ajustes del juego, es muy anticuado: dale una visión más fresca y por
+ * apartados». Ocho apartados a la izquierda (cada uno con su nombre y de qué va), la cabecera del apartado elegido
+ * encima y, en pantallas anchas, las filas en dos columnas: se ve todo el apartado sin desplazarse. */
+#scr-settings .set-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+#scr-settings .set-pane > .set-body { flex: 1 1 auto; }
+#scr-settings .set-tab-x { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+#scr-settings .set-tab-s { font: 500 var(--fs-xs)/1.2 var(--font); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: none; }
+#scr-settings .set-tab.on .set-tab-s { color: var(--ink); opacity: .85; }
+#scr-settings .set-ph { display: flex; align-items: center; gap: 14px; padding: 16px 22px 12px; border-bottom: 1px solid var(--line-1); }
+#scr-settings .set-ph h3 { margin: 0; font: 700 var(--fs-xl)/1.1 var(--font-display); color: var(--c-yellow); text-shadow: 0 0 12px rgba(var(--hl-rgb), .35); }
+#scr-settings .set-ph small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-s); }
+#scr-settings .set-ph .ico-tile { --tile: 48px; }
+@media (min-width: 600px) and (min-height: 521px) {
+  .box.set-sheet { width: min(1240px, 100%); height: min(820px, 100%); }
+  #scr-settings .set-main { grid-template-columns: 264px minmax(0, 1fr); }
+  #scr-settings .set-tab { min-height: 58px; }
+}
+@media (min-width: 1000px) and (min-height: 521px) {
+  #scr-settings .set-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+  #scr-settings .set-list > .set-col:has(.set-seg > button:nth-child(5)), #scr-settings .set-list > .set-pix { grid-column: 1 / -1; }
+  #scr-settings .set-list > .set-row { height: 100%; }
+}
+/* Móvil: sin la frase de cada apartado ni la cabecera grande (no cabe). */
+@media (max-width: 599px), (max-height: 520px) {
+  #scr-settings .set-tab-s, #scr-settings .set-ph { display: none; }
+}
+
+/* ======================= Animaciones de la interfaz (v15-t, 08-12-2026) =======================
+ * Ajustes › Interfaz › «Animaciones de la interfaz» (uiAnim). settings-ui.js pone .ui-enter un momento en la pantalla que
+ * se abre (lo de dentro entra en cascada) y .set-swap al cambiar de apartado. Apagado: body.no-uianim quita todas las
+ * animaciones y transiciones de menús y ventanas (la partida no se toca). El «movimiento reducido» del sistema ya las quita. */
+@keyframes ui-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes ui-slide { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+@keyframes pad-lock { from { outline-offset: 12px; outline-color: rgba(var(--hl-rgb), 0); } }
+.scr.ui-enter [data-nav] > *, .scr.ui-enter [data-nav-row] > *, #scr-settings .set-swap > *, .scr.ui-enter .set-nav > .set-tab {
+  animation: ui-rise .34s var(--ease) both;
+}
+.scr.ui-enter .set-nav > .set-tab { animation-name: ui-slide; }
+:is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(2) { animation-delay: .03s; }
+:is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(3) { animation-delay: .06s; }
+:is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(4) { animation-delay: .09s; }
+:is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(5) { animation-delay: .12s; }
+:is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(6) { animation-delay: .15s; }
+:is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(7) { animation-delay: .18s; }
+:is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(8) { animation-delay: .21s; }
+:is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(n+9) { animation-delay: .24s; }
+/* La selección del mando «se engancha» al llegar (el recuadro se cierra sobre el botón) y luego late. */
+body:not(.no-uianim) .pad-focus { animation: pad-lock .2s var(--ease), pad-pulse 1.4s ease-in-out .2s infinite; }
+/* Botones y filas: se hunden un poco al pulsarlos. */
+body:not(.no-uianim) .scr :is(.btn, .list-row, .menu-item, .chip, .set-tab):not(:disabled) { transition: transform .12s var(--ease), filter .15s, background-color var(--t-fast), box-shadow var(--t-fast); }
+body:not(.no-uianim) .scr :is(.btn, .list-row, .menu-item, .chip, .set-tab):not(:disabled):active { transform: scale(.97); }
+/* Apagadas: nada se mueve en los menús. */
+body.no-uianim :is(.scr, #topbar, #pad-bar, .toast, .ach-pop), body.no-uianim :is(.scr, #topbar, #pad-bar, .toast, .ach-pop) * {
+  animation: none !important; transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scr.ui-enter [data-nav] > *, .scr.ui-enter [data-nav-row] > *, #scr-settings .set-swap > * { animation: none; }
+}
+#scr-settings .set-qinfo { min-height: 0; flex-direction: column; align-items: stretch; gap: 4px; background: transparent; box-shadow: none; padding: 2px 6px; }
+@media (min-width: 1000px) and (min-height: 521px) { #scr-settings .set-list > .set-qinfo { grid-column: 1 / -1; } }
+/* Controles: las listas de botones y teclas, en dos columnas en pantallas anchas. */
+@media (min-width: 1000px) and (min-height: 521px) {
+  #scr-settings .set-card.keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  #scr-settings .set-card.keys > .key-row:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+}

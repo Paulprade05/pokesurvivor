@@ -6,6 +6,14 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-08', title: ["Ajustes nuevos y menús animados", "New settings and animated menus"], new: [
+    ["Ajustes renovados, por apartados: Juego, Sonido, Gráficos, Interfaz, Controles, Accesibilidad, Cuenta y Acerca de. Cada apartado dice de qué va y, en pantallas grandes, sus opciones van en dos columnas para verlas todas sin desplazarte.",
+     "Revamped Settings, by section: Game, Sound, Graphics, Interface, Controls, Accessibility, Account and About. Each section says what it's for and, on big screens, its options sit in two columns so you see them all without scrolling."],
+    ["Menús con más vida: las pantallas entran con movimiento, las listas aparecen en cascada, los botones se hunden al pulsarlos y la selección del mando se engancha al llegar. Se apaga en Ajustes › Interfaz › Animaciones de la interfaz.",
+     "Livelier menus: screens slide in, lists cascade in, buttons press down when you tap them and the controller selection snaps onto each button. Turn it off in Settings › Interface › Interface animations."]],
+  chg: [
+    ["El idioma y las opciones de la partida (cuenta atrás, flecha al lugar más cercano, pausar al cambiar de ventana, números de daño...) pasan al apartado Juego; los tamaños y el zoom, a Interfaz; «Menos sacudidas y destellos», a Accesibilidad.",
+     "Language and run options (countdown, arrow to the nearest place, pause when switching windows, damage numbers...) move to the Game section; sizes and zoom to Interface; «Less shaking and flashing» to Accessibility."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],

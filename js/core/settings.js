@@ -40,6 +40,7 @@
  *   anim        true/false                        animaciones decorativas del mundo (world/anim.js): árboles, hierba, bichos,
  *                                                 agua, recogidas... Apagado, quieto y sin coste; los ataques se siguen viendo
  *
+ *   uiAnim      true/false                        animaciones de la interfaz: menús, ventanas, listas en cascada (settings-ui.js; v15-t, 08-12-2026)
  *   blurPause   true/false                        en PC, pausar la partida al cambiar de ventana (game.js; calidad de vida, 08-12-2026)
  *   resumeCount true/false                        cuenta atrás 3, 2, 1 al salir de la pausa (game.js; 08-12-2026)
  *   placeArrow  true/false                        flecha al lugar descubierto más cercano sin usar (hud.js; 08-12-2026)
@@ -65,7 +66,7 @@ G.Settings = (() => {
   const DESK = typeof window !== 'undefined' && !!window.pokeEscritorio && window.pokeEscritorio.esEscritorio !== false;
   const DEF = { quality: 'auto', dmgNumbers: true, calm: false, fps: false, stick: 1, stickMode: 'fixed', stickV: 2, pad: null, gamepad: true, padRumble: true, aimManual: false,
     hpUnder: true, hudScale: 1, uiScale: 'auto', lowHpWarn: true, eco: false, ownFx: 1, hazardHi: false, keys: null, padMap: null,
-    padP: null, tipVert: false, pmdTiles: true, ultra3d: true, maxPick: 'ask', blurPause: true, resumeCount: true, placeArrow: true, shareStats: true, anim: true, pixSmooth: null, zoom: 1, fpsCap: 60, glDraw: null };
+    padP: null, tipVert: false, pmdTiles: true, ultra3d: true, maxPick: 'ask', blurPause: true, resumeCount: true, placeArrow: true, shareStats: true, anim: true, uiAnim: true, pixSmooth: null, zoom: 1, fpsCap: 60, glDraw: null };
   let s = Object.assign({}, DEF);
   try {
     const old = JSON.parse(localStorage.getItem(KEY) || '{}');
