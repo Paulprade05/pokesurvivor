@@ -6,6 +6,15 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-08', title: ["Modo sin fin y desafío del día", "Endless mode and daily challenge"], new: [
+    ["Al pulsar Jugar eliges el modo: Normal (como siempre), Sin fin o Desafío del día. También con mando.",
+     "When you press Play you choose the mode: Normal (as always), Endless or Daily challenge. Also with a controller."],
+    ["Sin fin: no llega la Sentencia de Arceus. Pasado el minuto 30 la dificultad sube cada vez más deprisa y siguen saliendo jefes, cada uno más fuerte. Guarda tu récord aparte.",
+     "Endless: Arceus's Judgment never comes. After minute 30 the difficulty rises faster and faster and bosses keep coming, each one stronger. Your record is kept separately."],
+    ["Desafío del día: la misma partida para todos ese día: mismo mapa, mismo Pokémon inicial, misma suerte y un giro (por ejemplo, +30 % de daño y −30 % de PS). Sin Mejoras. La primera vez que aguantas 10 minutos cada día, +300 monedas.",
+     "Daily challenge: the same run for everyone that day: same map, same starter Pokémon, same luck and a twist (for example, +30% damage and −30% HP). No Upgrades. The first time you last 10 minutes each day, +300 coins."],
+    ["Las partidas sin fin y del desafío no cuentan para el ranking ni para tu mejor tiempo normal. «Jugar otra vez» repite el mismo modo.",
+     "Endless and daily challenge runs don't count for the ranking or your normal best time. «Play again» repeats the same mode."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],

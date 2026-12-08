@@ -389,12 +389,16 @@ G.Game = (() => {
     irisLight = !!(G.Village && G.Village.takeFlash && G.Village.takeFlash());
     if (G.Village) G.Village.sleep();       // (la aldea del menú suelta su WebGL: se rehace al volver)
     const save = G.DB.save;
+    // (1.5, bloque W) Modo de la partida (systems/modes.js): normal, sin fin o el desafío del día. El desafío pone ya
+    //  Math.random con su semilla (antes de sortear jefes y elenco) y trae su Pokémon, su mapa y su giro.
+    const M = G.Mode.begin(coop), day = M.day;
     // Se empieza con la primera fase de su línea (24-10-2026: evoluciona en la
     // partida, ver G.Evo en systems/mons.js), con la naturaleza del que elegiste.
     // mon.dex sigue siendo el elegido: sus mejoras, MT, atajos y récords.
-    const chosen = save.partner;
+    const chosen = day ? day.dex : save.partner;
     const mon = G.Mons.formFor(chosen, G.Evo.base(chosen));
-    const perks = G.Upgrades.perks(G.DB.upgradesOf(chosen));
+    // (En el desafío, sin Mejoras: todos con lo mismo.)
+    const perks = G.Upgrades.perks(day ? {} : G.DB.upgradesOf(chosen));
 
     G.UI.hideAll();
     G.UI.chrome(false);
@@ -415,7 +419,7 @@ G.Game = (() => {
     G.Weather.reset();
     G.Path.clear();
     G.Hazards.clear();
-    G.World.reset(coop ? coop.seed : Math.floor(Math.random() * 1e6));
+    G.World.reset(coop ? coop.seed : day ? day.world : Math.floor(Math.random() * 1e6));
     G.Explore.reset();                      // (1.5, bloque K) el mapa de la pausa, sin nada descubierto
     G.Ambient.reset();
     G.Atmos.reset();
@@ -424,7 +428,7 @@ G.Game = (() => {
     time = 0; pendingLevels = 0;
     runReal = performance.now(); tampered = false; ticketT = 0;
 
-    pl = new G.Player(mon, perks, !!save.partnerShiny && G.DB.ownsShiny(chosen));
+    pl = new G.Player(mon, perks, !day && !!save.partnerShiny && G.DB.ownsShiny(chosen));
     G.Evo.start(pl, chosen);
     pl.buildDex = chosen;                     // (la build que planeaste con él: systems/build.js; se mira en vivo)
     G.EvoUI.clear();
@@ -434,7 +438,7 @@ G.Game = (() => {
     // Atajos: movimientos con hueco fijo (save.pbind[dex] = [id del 1, id del 2, ...]),
     // antes de aprender nada: addMove ya los coloca.
     (save.pbind && save.pbind[mon.dex] || []).forEach((id, i) => { if (id) pl.bind[id] = i; });
-    pl.addMove(G.startMoveOf(mon.dex));
+    pl.addMove(day ? G.baseStartOf(mon.dex) : G.startMoveOf(mon.dex));
     // Mejora "Veto": movimientos que no quieres que te salgan.
     pl.banned = new Set((save.pban && save.pban[mon.dex] || []).slice(0, perks.bans));
     // Mejora "Repertorio": un segundo movimiento de ataque, el elegido con
@@ -446,6 +450,8 @@ G.Game = (() => {
       else if (pool.length) pl.addMove(G.U.pick(pool));
       pl.setActive(0);
     }
+    // (1.5, bloque W) El giro del desafío de hoy (antes de las clásicas: así se ve en «al empezar»).
+    if (day) day.twist.apply(pl);
     // (1.5, bloque E) Sus estadísticas clásicas al empezar, ya con las Mejoras (la pausa y el resumen: «al empezar → ahora»).
     pl.cl0 = G.Classic.of(pl);
 
@@ -459,7 +465,8 @@ G.Game = (() => {
     evoT = 0;
     G.Audio.music(G.BIOME_MUSIC[0]);
     // Para el ranking: el servidor apunta cuándo empieza la partida (anti-trampas).
-    if (!coop || G.Coop.isHost) G.Ranking.runStarted(coop ? 'g' : 's');
+    // (Sin fin y el desafío no suben al ranking: no hace falta.)
+    if (!coop || G.Coop.isHost) { if (M.mode === 'normal') G.Ranking.runStarted(coop ? 'g' : 's'); }
     deathT = 0;
     G.Camera.setZoom(G.Settings.get('zoom'));          // (el zoom guardado; en el menú, ×1)
     G.Camera.stepZoom(0, true);
@@ -472,13 +479,15 @@ G.Game = (() => {
     }
     // «Empiezas como Charmander…» (los avisos van en cola: si hay consejo, sale después).
     G.EvoUI.startHint(pl);
+    if (M.mode === 'endless') G.Spawner.say(G.T('Modo sin fin: no hay Sentencia, la dificultad no para de subir'), 4, true);
+    else if (day) G.Spawner.say(G.I18n.f('Desafío del día: {x}', G.T(day.twist.name) + ' (' + G.T(day.twist.desc) + ')'), 5, true);
     // Registro de la partida (core/registro.js): lo que pasa en ella, para estudiarla luego.
-    try { G.Reg.start(pl, { chosen, coop, upg: G.DB.upgradesOf(chosen), seed: G.World.seed }); }
+    try { G.Reg.start(pl, { chosen, coop, upg: day ? {} : G.DB.upgradesOf(chosen), seed: G.World.seed, mode: M.mode }); }
     catch (e) { console.error('[Game] no se pudo empezar el registro:', e); }
     // (1.5, bloque P) Mejora «Suerte y maldición»: la suerte, tuya; la maldición, del grupo.
     if (perks.fortune) G.Fortune.add(pl, perks.fortune);
     // En cooperativo, la del anfitrión, que viaja en el arranque (cfg.curse, social-ui.js): cada uno la pone y se da sus premios.
-    const curse0 = coop ? (coop.curse | 0) : perks.curse;
+    const curse0 = coop ? (coop.curse | 0) : (perks.curse | 0);
     if (curse0 && G.Curse) G.Curse.setLevel(curse0, true);
     bwNext = performance.now() + 4000; bwHits = 0; bwStep = 0; goodX = pl ? pl.x : 0; goodY = pl ? pl.y : 0;
   }
@@ -815,20 +824,27 @@ G.Game = (() => {
     // (1.0, bloque E) Menos lo gastado en Kecleon y en la máquina (de cada jugador: G.Encounters.purse).
     const spent = Math.round(pl.spent || 0);
     const coins = Math.max(0, Math.round((parts.tiempo + parts.derrotados + parts.jefes + parts.recogidas) * mul) - spent);
-    const PART_NAME = { tiempo: 'Tiempo', derrotados: 'Derrotados', jefes: 'Jefes', recogidas: 'Recogidas' };
-    const record = !!guard('DB', () => time > save.stats.bestTime);
+    const PART_NAME = { tiempo: 'Tiempo', derrotados: 'Derrotados', jefes: 'Jefes', recogidas: 'Recogidas', desafio: 'Premio del desafío' };
+    // (1.5, bloque W) Sin fin / desafío: su récord aparte y, en el desafío, el premio del día. Vuelve Math.random.
+    const md = guard('Mode', () => G.Mode.finish(time, pl.level)) || null;
+    G.Mode.restore();
+    const normal = !md;
+    if (md && md.bonus) parts.desafio = md.bonus;
+    const coinsAll = coins + (md ? md.bonus : 0);
+    const record = md ? md.record : !!guard('DB', () => time > save.stats.bestTime);
 
     guard('DB', () => {
-      save.coins += coins;
+      save.coins += coinsAll;
       bankTickets(false);
       save.stats.runs++;
       save.pused = save.pused || {};
-      save.pused[pl.dex] = (+save.pused[pl.dex] || 0) + 1;     // para "más usados" en la colección
+      if (!md || md.mode !== 'daily') save.pused[pl.dex] = (+save.pused[pl.dex] || 0) + 1;     // para "más usados" en la colección
       save.stats.totalKills += pl.kills;
-      save.stats.bestTime = Math.max(save.stats.bestTime, Math.floor(time));
+      // (El mejor tiempo de siempre, sólo de las normales: el sin fin no tiene techo.)
+      if (normal) save.stats.bestTime = Math.max(save.stats.bestTime, Math.floor(time));
       if (coop) save.stats.bestGroupTime = Math.max(save.stats.bestGroupTime || 0, Math.floor(time));
       save.stats.bestLevel = Math.max(save.stats.bestLevel, pl.level);
-      save.stats.coinsEarned += coins;
+      save.stats.coinsEarned += coinsAll;
     });
     const judge = guard('Judgment', () => G.Judgment.summary()) || null;
     if (judge) guard('Progress', () => G.Progress.event('judgeEnd', judge));
@@ -837,7 +853,7 @@ G.Game = (() => {
     // Pokémon de tipo X»: eligiendo Charizard, Volador cuenta aunque acabes como Charmander).
     guard('Progress', () => {
       const types = [...new Set(((G.DEX_BY[pl.dex] || {}).types || []).concat(pl.mon.types || []))];
-      G.Progress.event('runEnd', { time, level: pl.level, coins: pl.coins, types, group: coop });
+      G.Progress.event('runEnd', { time, level: pl.level, coins: pl.coins, types, group: coop, mode: md ? md.mode : 'normal' });
     });
     guard('Progress', () => G.Progress.checkAch());
     // A la nube al acabar la partida (como mucho cada hora); si la marca entra
@@ -849,16 +865,16 @@ G.Game = (() => {
     guard('Ranking', () => {
       const mark = { t: Math.floor(time), lv: pl.level, kills: pl.kills };
       // Si la partida se ha tocado (ver clean()), no sube al ranking (sin avisar); lo demás, sí.
-      const ok = clean();
+      const ok = normal && clean();
       // (El Pokémon que elegiste, no la fase a la que ha llegado: shinyWant es su shiny.)
       const sent = ok && !coop ? G.Ranking.submitSolo(Object.assign(mark, { dex: pl.dex, shiny: !!pl.shinyWant }))
                  : ok && wasHost ? G.Ranking.submitGroup(Object.assign(mark, { members: team })) : null;
       if (sent) sent.then(b => { if (b && b.some(p => p !== 'a')) G.DB.commit(true); }).catch(() => {});
     });
 
-    guard('Reg', () => G.Reg.end(dead, { coins, parts, judge, record }));
+    guard('Reg', () => G.Reg.end(dead, { coins: coinsAll, parts, judge, record }));
     overArgs = [{
-      dead, time, level: pl.level, kills: pl.kills, bosses: pl.bosses, coins, record, t1: pl.t1, t10: pl.t10, judge,
+      dead, time, level: pl.level, kills: pl.kills, bosses: pl.bosses, coins: coinsAll, record, mode: md, t1: pl.t1, t10: pl.t10, judge,
       moves: pl.moves, caught, dealt: pl.dmgDealt, taken: pl.dmgTaken, healed: pl.healed, megas: pl.mg ? pl.mg.uses : 0,
       // (1.5, bloque E) Sus estadísticas clásicas al empezar y al acabar, y la fase a la que llegó.
       cl: pl.cl0 ? { a: pl.cl0, b: G.Classic.of(pl), name: pl.mon.name, dex: pl.form || pl.dex, shiny: !!pl.shiny } : null,

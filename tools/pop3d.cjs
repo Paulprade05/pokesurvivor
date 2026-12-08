@@ -43,7 +43,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const v = [...document.querySelectorAll('#scr-result button')].find(b => b.offsetParent); if (v) { v.click(); await sleep(1200); }
     for (let i = 0; i < 80 && !(G.Village && G.Village.mode !== 'loading'); i++) await sleep(250);
     G.Settings.set('quality', Q);
-    document.querySelector('#scr-menu [data-go="play"]').click(); await sleep(3500);
+    document.querySelector('#scr-menu [data-go="play"]').click(); { const nm = document.querySelector('#scr-mode:not(.hidden) [data-mode="normal"]'); if (nm) nm.click(); }   // (bloque W: el modo, normal) await sleep(3500);
     G.World.reset(4242); await sleep(800);
     const P = G.Game.player; let best = null, bs = -1;
     for (let r = 300; r < 5000; r += 150) for (let a = 0; a < 6.28; a += 0.2) {

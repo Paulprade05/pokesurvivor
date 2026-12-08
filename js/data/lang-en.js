@@ -3404,3 +3404,27 @@ G.I18n.add({
   'El que llevas ahora': 'The one you have now',
   'Se activa con el Cristal Z de un tipo y 2 ataques de ese tipo en tus huecos. Si cumplen varios, la partida te pregunta cuál quieres.': 'It turns on with a type’s Z-Crystal and 2 moves of that type in your slots. If several qualify, the run asks you which one you want.'
 });
+
+// (1.5, bloque W, 08-12-2026) Modos: sin fin y desafío del día (systems/modes.js, ui/mode-ui.js).
+G.I18n.add({
+  '¿Qué partida quieres jugar?': 'What kind of run do you want to play?',
+  'Sin fin': 'Endless', 'Desafío del día': 'Daily challenge',
+  'Tu compañero y tus Mejoras. A los 30 min llega Arceus.': 'Your partner and your Upgrades. At 30 min Arceus arrives.',
+  'Sin Sentencia: la dificultad no deja de subir. ¿Cuánto aguantas?': 'No Judgment: the difficulty never stops rising. How long can you last?',
+  'Tu récord: {x}': 'Your record: {x}', 'Aún sin récord': 'No record yet',
+  'Hoy, para todos: {x}': 'Today, for everyone: {x}',
+  'Mismo mapa y misma suerte. Sin Mejoras.': 'Same map and same luck. No Upgrades.',
+  'Tu mejor marca de hoy: {x}': 'Your best today: {x}',
+  'Premio de hoy conseguido': "Today's prize claimed",
+  'Premio: +{x} monedas si aguantas 10 min': 'Prize: +{x} coins if you last 10 min',
+  'Modo sin fin: no hay Sentencia, la dificultad no para de subir': 'Endless mode: no Judgment, the difficulty keeps rising',
+  'Desafío del día: {x}': 'Daily challenge: {x}',
+  'Premio del desafío': 'Challenge prize',
+  'Desafío del día · tu mejor marca: {x}': 'Daily challenge · your best: {x}',
+  'Modo sin fin · tu récord: {x}': 'Endless mode · your record: {x}',
+  'Cañón de cristal': 'Glass cannon', '+30 % de daño y −30 % de PS': '+30% damage and −30% HP',
+  '+40 % de PS y −15 % de daño': '+40% HP and −15% damage',
+  'Viento en cola': 'Tailwind', '+20 % de velocidad': '+20% speed',
+  'Estudioso': 'Studious', '+30 % de experiencia': '+30% experience',
+  '+50 % de monedas': '+50% coins'
+});

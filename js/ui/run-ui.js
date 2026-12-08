@@ -500,6 +500,10 @@ G.RunUI = (() => {
     $('scr-over').classList.toggle('is-dead', !!r.dead);
     $('over-ico').innerHTML = G.Icons.html(r.dead ? 'revive' : 'star', 60);
     $('over-record').classList.toggle('hidden', !r.record);
+    // (1.5, bloque W) Sin fin y desafío del día: su nombre y tu mejor marca en ese modo, encima del título.
+    const md = r.mode, eyebrow = $('over-title').parentNode.querySelector('.eyebrow');
+    if (eyebrow) eyebrow.textContent = !md ? 'Resumen de la partida'
+      : G.I18n.f(md.mode === 'daily' ? 'Desafío del día · tu mejor marca: {x}' : 'Modo sin fin · tu récord: {x}', G.U.mmss(md.best));
     const n = v => Math.round(v || 0).toLocaleString(G.I18n.locale);
     // Daño de millones: abreviado («1,2 M») para que quepa en su baldosa (la cifra entera, al pasar el ratón).
     const big = v => {
