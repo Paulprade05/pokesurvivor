@@ -49,6 +49,9 @@ G.Game = (() => {
     G.Touch.init(cv);
     // En móvil: al cambiar de app o al girarlo, la partida se pausa (ver checkOrientation).
     document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); else gfxCheckT = 0; });
+    // (Calidad de vida, 08-12-2026) En PC, también al cambiar de ventana (Alt+Tab, clic en otro programa o en la otra
+    //  pantalla): la pestaña sigue a la vista y antes la partida seguía sin ti. Se apaga en Ajustes > Accesibilidad.
+    addEventListener('blur', () => { if (!G.Settings.touch && G.Settings.get('blurPause')) autoPause(); });
     bindCanvas();
     // Continuar: en grupo la pausa no para nada, sólo se cierra (sin saltarse
     // la espera si otro está eligiendo o el anfitrión no responde).
@@ -821,7 +824,7 @@ G.Game = (() => {
       // (Con los nombres traducidos, 29-10-2026: antes salían las claves, «recogidas» también en inglés o chino.)
       breakdown: Object.entries(parts).filter(([, v]) => v).map(([k, v]) => `${G.T(PART_NAME[k])} ${v}`).join(' · ') +
                  (mul > 1 ? ` · ×${mul.toFixed(2)} ${G.T('Fortuna')}` : '') + (spent ? ` · ${G.T('Gastado en la partida')} −${spent}` : '')
-    }, () => { pl = null; G.Flow.afterRun(); }];
+    }, () => { pl = null; G.Flow.afterRun(); }, () => { pl = null; G.Flow.replay(); }];
     showResults();
   }
 
@@ -2078,6 +2081,14 @@ G.Flow = {
     }
   },
   play() { G.Game.startRun(); },
+  /** (Calidad de vida, 08-12-2026) «Jugar otra vez» del resumen: otra partida directa. Si entretanto has entrado en una sala
+   *  o hay una versión nueva esperando, como «Volver al menú». */
+  replay() {
+    if (G.Social.room || (G.Updater && G.Updater.pending)) { this.afterRun(); return; }
+    if (G.Net.open_) G.Net.close();
+    G.Audio.sfx('confirm');
+    this.play();
+  },
   /**
    * Empieza la partida en grupo (el anfitrión la manda a todos; `from`: quién la
    * manda, si llega por la red). También desde el resumen de la partida

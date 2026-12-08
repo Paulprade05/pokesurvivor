@@ -482,7 +482,7 @@ G.RunUI = (() => {
     return `<div class="ov-cl"><span class="ov-lbl">${G.T('Tu Pokémon')} · <span translate="no">${name}</span> <small>(${G.T('al empezar → al acabar')})</small></span>
       <div class="ov-cl-grid">${C.KEYS.map(k => C.change(C.NAME[k], cl.a[k], cl.b[k])).join('')}</div></div>`;
   }
-  function showOver(r, onBack) {
+  function showOver(r, onBack, onReplay) {
     $('over-title').textContent = r.dead ? 'Has caído…' : 'Run terminada';
     $('scr-over').classList.toggle('is-dead', !!r.dead);
     $('over-ico').innerHTML = G.Icons.html(r.dead ? 'revive' : 'star', 60);
@@ -520,6 +520,11 @@ G.RunUI = (() => {
         <div class="caught-row" id="over-caught"></div></section>` : ''}`;
     $('over-pg-caught').classList.toggle('hidden', !(r.caught && r.caught.length));
     $('btn-again').onclick = onBack;
+    // (Calidad de vida, 08-12-2026) «Jugar otra vez»: otra partida con el mismo Pokémon sin pasar por el menú. En una sala
+    //  de cooperativo no sale (manda el anfitrión), ni con una versión nueva esperando (al menú, para recargar).
+    const again = !!onReplay && !G.Social.room && !(G.Updater && G.Updater.pending);
+    $('btn-replay').classList.toggle('hidden', !again);
+    $('btn-replay').onclick = again ? onReplay : null;
     if (r.caught && r.caught.length) {
       const row = $('over-caught');
       for (const c of r.caught) {

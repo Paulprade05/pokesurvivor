@@ -286,7 +286,8 @@ G.SettingsUI = (() => {
       // (1-11-2026) Con todos los ataques y pasivas al máximo, cada nivel da a elegir curarte un poco o monedas.
       + section('En la partida')
       + list(choice('maxPick', [['ask', 'Preguntar'], ['heal', 'Siempre curar'], ['coin', 'Siempre monedas']], 'Al subir con todo al máximo',
-          'Con todos tus ataques y pasivas al máximo, cada nivel te deja elegir entre curarte un poco o monedas. Si eliges una para siempre, se aplica sola y la partida no se para.'));
+          'Con todos tus ataques y pasivas al máximo, cada nivel te deja elegir entre curarte un poco o monedas. Si eliges una para siempre, se aplica sola y la partida no se para.'),
+        G.Settings.touch ? '' : toggle('blurPause', 'Pausar al cambiar de ventana', 'Si pasas a otro programa (Alt+Tab o un clic fuera del juego), la partida se pausa sola. En cooperativo no se para.'));
   }
 
   function aboutTab() {
