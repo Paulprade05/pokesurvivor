@@ -414,7 +414,7 @@ G.I18n.add({
   'Juego': 'Game', 'Idioma y la partida': 'Language and runs', 'Música y efectos': 'Music and effects', 'Calidad y rendimiento': 'Quality and performance',
   'Interfaz': 'Interface', 'Animaciones y tamaños': 'Animations and sizes', 'Mando, teclado y táctil': 'Controller, keyboard and touch',
   'Ver y jugar mejor': 'See and play better', 'Tu partida guardada': 'Your saved game', 'Versión y créditos': 'Version and credits',
-  'Siguiente nivel': 'Next level', 'Hasta el máximo': 'To max', 'Puedes comprar ya': 'You can buy now', 'Pokémon de la región': 'Pokémon in this region',
+  'Siguiente nivel': 'Next level', 'Hasta el máximo': 'To max', 'Puedes comprar ya': 'You can buy now', 'Pokémon de la región': 'Pokémon in this region', 'Ver todos': 'See all', 'Pokémon de {x}': '{x} Pokémon',
   'Volumen': 'Volume', 'Mundo': 'World', 'Rendimiento': 'Performance', 'Lo que ves al jugar': 'What you see while playing', 'Tamaños': 'Sizes',
   'Animaciones del mundo': 'World animations', 'Animaciones de la interfaz': 'Interface animations',
   'Las pantallas y ventanas entran con movimiento, las listas aparecen en cascada y lo que eliges con el mando se ilumina. Apagado: todo cambia al instante.': 'Screens and windows slide in, lists cascade in and whatever you select with the controller lights up. Off: everything changes instantly.',
@@ -3463,5 +3463,7 @@ G.I18n.add({
   'Enemigos con más vida y daño, y salen más.': 'Enemies have more HP and damage, and more show up.',
   '×0,6 monedas · No cuenta para el ranking': '×0.6 coins · Does not count for the leaderboard',
   'Monedas normales · Cuenta para el ranking': 'Normal coins · Counts for the leaderboard',
-  '×1,6 monedas · +10 % de experiencia · Cuenta para el ranking': '×1.6 coins · +10% experience · Counts for the leaderboard'
+  '×1,6 monedas · +10 % de experiencia · Cuenta para el ranking': '×1.6 coins · +10% experience · Counts for the leaderboard',
+  // (v15-pulir-mando) Tienda Kecleon en PC: la Mochila debajo del puesto.
+  'Tu Mochila': 'Your Bag', 'Úsalo desde la ficha de cada Pokémon en la Pokédex.': "Use it from each Pokémon's page in the Pokédex."
 });

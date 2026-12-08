@@ -112,7 +112,7 @@ test('cartas: la de subir un ataque lleva su rareza, la aplica y la cuenta (m.rc
 test('se ve: caja «antes → después» con cuadritos en la carta, pausa, CSS, bot e inglés', () => {
   const ui = source('js/ui/run-ui.js');
   // (al juntar con el bloque G) Los potenciadores enseñan sus pilas (buffBox); el resto, upRows.
-  assert.match(ui, /cl: m && m\.kind === 'buff' \? buffBox\(m\) : m \? G\.Classic\.box\(upRows\(m, r\)\) : ''/);
+  assert.match(ui, /cl = m && m\.kind === 'buff' \? buffBox\(m\) : m \? G\.Classic\.box\(upRows\(m, r\)\) : ''/);
   assert.match(ui, /function qBoxes\(a, b, MAXB = 10\)/);
   assert.match(ui, /'Proyectiles' : 'Cantidad'/);
   assert.match(source('css/style.css'), /\.qb\.part \{/);

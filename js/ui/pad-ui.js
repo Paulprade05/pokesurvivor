@@ -54,9 +54,12 @@ G.PadUI = (() => {
       x: { sel: '#cmp-more', label: 'Filtros' },
       y: { sel: '#cmp-sort', label: 'Orden' }
     },
+    // (v15-pulir-mando) Ventana de Jugar: se empieza en el modo marcado (A juega); la dificultad, arriba.
+    'scr-mode': { first: '#mode-list .mode-opt.on; #mode-list .mode-opt' },
     'scr-gacha': {
       first: '#pull-1; #pull-10; #pull-10b',
-      x: { sel: '#pull-10', label: 'Tirar ×10' }
+      x: { sel: '#pull-10', label: 'Tirar ×10' },
+      y: { sel: '#gacha-all-btn', label: 'Ver todos' }
     },
     'scr-shop': { first: '.shop-pane .shop-buy:not([disabled]); .shop-pane' },
     'scr-bag': { first: '#bag-foot [data-go-dex]', x: { sel: '#scr-bag .sheet-head [data-go-shop]', label: 'Tienda Kecleon' } },

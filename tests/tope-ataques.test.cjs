@@ -98,7 +98,7 @@ test('HUD, pausa y cartas: los huecos libres son los que aÃºn pueden llenarse; Â
   const ui = source('js/ui/run-ui.js');
   assert.match(ui, /const freeAtk = pl => Math\.max\(0, pl\.maxMoves - pl\.moves\.length\)/);
   assert.match(ui, /group\('Ataques', pl\.moves\.length, pl\.maxMoves/);
-  assert.match(ui, /slotNote\('atk', pl\.moves\.length, pl\.maxMoves\)/);
+  assert.match(ui, /lastSlot\('atk', pl\.moves\.length, pl\.maxMoves\)/);
   assert.match(ui, /<small>\$\{pl\.moves\.length\}\/\$\{pl\.maxMoves\}<\/small>/);
   assert.ok(!/Queda un hueco libre/.test(ui), 'fusionar ya no deja un hueco libre');
   const en = source('js/data/lang-en.js'), dev = source('dev.html');

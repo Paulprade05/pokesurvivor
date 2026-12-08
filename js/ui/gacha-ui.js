@@ -31,6 +31,7 @@ G.GachaUI = (() => {
     $('pull-again').onclick = again;
     $('slot').addEventListener('click', () => { if (busy) { G.Slots.setFast(true); fastChip(); } });
     $('gacha-pity-ico').innerHTML = ico('ball4');
+    $('gacha-all-btn').onclick = showAll;
     wireNav();
 
     const tabs = $('gacha-gens');
@@ -49,7 +50,7 @@ G.GachaUI = (() => {
     let q = 0;
     addEventListener('resize', () => {
       if (q) return;
-      q = requestAnimationFrame(() => { q = 0; if (G.UI.isOpen('scr-gacha')) fitFeat(); fitSlot(); });
+      q = requestAnimationFrame(() => { q = 0; if (G.UI.isOpen('scr-gacha')) { fitFeat(); fitCol(); } fitSlot(); });
     });
     // Esc en la tirada: la salta y, si ya ha acabado, la cierra (sin volver además al menú).
     addEventListener('keydown', e => {
@@ -262,8 +263,14 @@ G.GachaUI = (() => {
     if (!box || !grid) return;
     const s = G.DB.save, owned = all.filter(p => s.owned[p.dex]).length;
     $('gacha-col-n').textContent = owned + ' / ' + all.length;
-    if (!box.getClientRects().length || (colGen === gen && colOwned === owned)) return;
+    if (!box.getClientRects().length || (colGen === gen && colOwned === owned)) { fitCol(); return; }
     colGen = gen; colOwned = owned;
+    fillCells(grid, all);
+    fitCol();
+  }
+  /** Las casillas de la colección (por número): con sprite los que tienes, en silueta los que faltan. */
+  function fillCells(grid, all) {
+    const s = G.DB.save;
     grid.innerHTML = '';
     for (const p of all.slice().sort((a, b) => a.dex - b.dex)) {
       const own = !!s.owned[p.dex], c = document.createElement('span');
@@ -272,6 +279,51 @@ G.GachaUI = (() => {
       c.appendChild(G.UI.spriteCanvas(p.dex, 40, 40, { scale: 1, silhouette: !own, shiny: !!(s.shiny && s.shiny[p.dex]) }));
       grid.appendChild(c);
     }
+  }
+  /** (v15-pulir-mando) «Ver todos»: la colección entera de la región en una ventana (en el móvil no cabe junto al cartel). */
+  function showAll() {
+    if (busy || document.getElementById('scr-gcol')) return;
+    const all = G.Gacha.all(gen), s = G.DB.save, banner = G.Gacha.BANNERS[gen - 1];
+    const el = document.createElement('section');
+    el.id = 'scr-gcol';
+    el.className = 'scr dim modal';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-labelledby', 'gcol-title');
+    el.innerHTML = `<div class="box gcol-box" data-nav data-nav-cols="1">
+        <div class="gc-head"><b id="gcol-title"></b><small>${all.filter(p => s.owned[p.dex]).length} / ${all.length}</small></div>
+        <div class="gc-grid" id="gcol-grid"></div>
+        <button class="btn ghost block" type="button" data-back>Cerrar</button>
+        <footer class="fs-bar" data-auto aria-hidden="true"></footer></div>`;
+    el.querySelector('#gcol-title').textContent = G.I18n.f('Pokémon de {x}', banner.name);
+    fillCells(el.querySelector('#gcol-grid'), all);
+    document.body.appendChild(el);
+    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); end(); } };
+    const end = () => { removeEventListener('keydown', onKey, true); el.remove(); if (G.Pad && G.Pad.refocus) G.Pad.refocus(); };
+    addEventListener('keydown', onKey, true);
+    el.querySelector('[data-back]').onclick = end;
+    el.addEventListener('click', e => { if (e.target === el) end(); });
+    G.Audio.sfx('select');
+  }
+  /**
+   * (v15-pulir-mando, 08-12-2026) «No puedo ver todos los Pokémon de cada región»: la rejilla se cortaba (y con el mando no
+   * se podía bajar). Ahora las casillas miden lo que haga falta para que quepan todas en su hueco, sin desplazar.
+   */
+  function fitCol() {
+    const grid = $('gacha-col-grid'), n = grid ? grid.children.length : 0;
+    if (!n) return;
+    grid.style.gridTemplateColumns = ''; grid.style.removeProperty('--gc');
+    const W = grid.clientWidth, H = grid.clientHeight, gap = 4;
+    if (!W || !H) return;
+    let best = 18;
+    for (let c = 1; c <= n; c++) {
+      const sz = Math.floor((W - (c - 1) * gap) / c), rows = Math.ceil(n / c);
+      if (sz < 18) break;
+      const fit = Math.min(sz, Math.floor((H - (rows - 1) * gap) / rows));
+      if (fit > best) best = fit;
+    }
+    best = Math.min(best, 60);
+    grid.style.gridTemplateColumns = `repeat(auto-fill, ${best}px)`;
+    grid.style.setProperty('--gc', best + 'px');
   }
 
   /**
