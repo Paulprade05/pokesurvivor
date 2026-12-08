@@ -58,7 +58,9 @@ window.home = async () => {
     await sleep(350);
   }
 };
-window.go = async k => { await home(); const m = document.querySelector('#scr-menu [data-go="' + k + '"]'); if (!m) throw Error('no menu ' + k); m.click(); await sleep(900); };
+window.go = async k => { await home(); const m = document.querySelector('#scr-menu [data-go="' + k + '"]'); if (!m) throw Error('no menu ' + k); m.click(); await sleep(900);
+  // (Bloque W) Jugar abre antes la ventana del modo: la normal (para otro modo: G.Mode.next = 'endless' y pulsa tú).
+  if (k === 'play') { const n = document.querySelector('#scr-mode:not(.hidden) [data-mode="' + (window.MODE || 'normal') + '"]'); if (n) { n.click(); await sleep(900); } } };
 window.levelUp = async () => { await go('play'); await sleep(1500); G.Game.debugLevelUp(); await sleep(1500); };
 window.pause = async () => { await go('play'); await sleep(1500); G.Game.togglePause(); await sleep(800); };
 window.over = async () => { await go('play'); await sleep(1500); G.Game.quit(); await sleep(2500); };

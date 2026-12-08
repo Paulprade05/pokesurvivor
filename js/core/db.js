@@ -103,6 +103,7 @@ G.DB = (() => {
       hset: {},               // lo que lleva puesta tu choza { shape, roof, ..., pet, at } (al fusionar, el `at` más reciente)
       pzDone: true,           // ya se regaló la Pulsera Z a quien tenía cristales de antes (migrate)
       prec: {},               // dex -> [mejor tiempo, mejor nivel, más derrotados, más jefes] con él (data/families.js)
+      modes: {},              // (1.5, bloque W) récords de Sin fin { t, lv } y del desafío del día { d, t, lv, n, paid } (systems/modes.js)
       tickets: { t1: 0, t10: 0 },   // tickets del gacha (x1 y x10)
       pity: {},               // generación del banner -> tiradas sin ★5
       legends: {},            // dex -> fecha: legendarios vencidos en grietas
@@ -555,6 +556,8 @@ G.DB = (() => {
     for (const d in older.dfav || {}) if (Math.abs(+older.dfav[d] || 0) > Math.abs(+r.dfav[d] || 0)) r.dfav[d] = older.dfav[d];
     r.pused = r.pused || {};
     for (const d in older.pused || {}) r.pused[d] = Math.max(+r.pused[d] || 0, +older.pused[d] || 0);
+    // (1.5, bloque W) Sin fin y desafío del día: el mejor de cada uno; del desafío, el del día más reciente.
+    if (G.Mode) G.Mode.merge(r, older);
     // Récords con cada Pokémon: el mayor de cada uno.
     r.prec = isObj(r.prec) ? r.prec : {};
     for (const d in isObj(older.prec) ? older.prec : {}) {

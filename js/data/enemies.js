@@ -80,6 +80,19 @@ G.Enemies = (() => {
     { at: 1500, hp: 21670, dmg: 74, xp: 2140, bst: [560, 720], n: 2 },
     { at: 1650, hp: 25800, dmg: 79, xp: 2480, bst: [560, 720], n: 2 }
   ];
+  /**
+   * (1.5, bloque W) Modo sin fin: después del 30, un jefe cada 2,5 min (dúos cada 5) hasta el minuto 120, cada uno
+   * un 20 % más duro que el anterior (lo que tumba de verdad lo decide además el director, como siempre).
+   */
+  function endlessSlots() {
+    const last = BOSS_SLOTS[BOSS_SLOTS.length - 1], out = [];
+    for (let at = 1800, k = 1; at <= 7200; at += 150, k++) {
+      const m = Math.pow(1.2, k);
+      out.push({ at, hp: Math.round(last.hp * m), dmg: Math.round(last.dmg * Math.pow(1.08, k)), xp: Math.round(last.xp * (1 + k * 0.15)),
+                 bst: [580, 780], n: k % 2 ? 1 : 2 });
+    }
+    return out;
+  }
   // Voladores pequeños para los enjambres (los que tengan sprite y floten).
   const SWARM = [41, 415, 165, 193, 12, 15, 527, 278, 333, 425, 267, 742, 92, 81];
 
@@ -190,7 +203,7 @@ G.Enemies = (() => {
     const used = new Set();
     bosses = [];
     // (07-11-2026) Un momento al azar por franja (los dos de un dúo, el mismo: salen juntos). Sólo cuenta el del anfitrión.
-    for (const slot of BOSS_SLOTS) {
+    for (const slot of BOSS_SLOTS.concat(G.Mode && G.Mode.endless() ? endlessSlots() : [])) {
       const at = Math.round((slot.at + G.U.rand(-BOSS_JIT, BOSS_JIT)) * 10) / 10;
       for (let k = 0; k < (slot.n || 1); k++) bosses.push(Object.assign(bossDef(slot, used), { at, mark: slot.at, duo: (slot.n || 1) > 1 }));
     }
@@ -205,6 +218,7 @@ G.Enemies = (() => {
     let pool = G.DEX.filter(p => ok(p) && p.bst >= slot.bst[0] && p.bst <= slot.bst[1]);
     if (!pool.length) pool = G.DEX.filter(p => ok(p) && p.bst >= 580);
     if (!pool.length) pool = G.DEX.filter(p => ok(p) && p.bst >= 500);
+    if (!pool.length) pool = G.DEX.filter(p => !p.leg && G.SPRITE_META[p.dex] && p.bst >= 500);   // (sin fin: ya salieron todos; se repiten)
     const p = G.U.pick(pool);
     used.add(p.dex);
     return {
@@ -258,6 +272,7 @@ G.Enemies = (() => {
    * hasta el 12: Garchomp 16,1-26,9 en 6 partidas y Charizard 11,1, 12,4, 16,4 y 19,5). Nivel en el minuto 10: 43-69.
    * Sin mejoras: Garchomp 5,1 y 12,2; Charizard 5,6 y 8,7 (muro en el 12-20).
    */
+  const ENDLESS_RAMP = 300;
   const EFF = [[0, 0], [120, 80], [300, 150], [600, 245], [900, 335], [1200, 525], [1500, 760], [1800, 1080]];
   function eff(t) {
     if (!(t > 0)) return 0;
@@ -266,6 +281,9 @@ G.Enemies = (() => {
       if (t <= t1) { const [t0, e0] = EFF[i - 1]; return e0 + (e1 - e0) * (t - t0) / (t1 - t0); }
     }
     const [tl, el] = EFF[EFF.length - 1];
+    // (1.5, bloque W) Modo sin fin: sin Sentencia, pasado el 30 sube cada vez más deprisa (×2 de ritmo a los 5 min,
+    //  ×3 a los 10...): vida de los normales ×1,9 en el 35, ×2,8 en el 40 y ×5 en el 50 respecto al 30. Acaba contigo.
+    if (G.Mode && G.Mode.endless()) { const x = t - tl; return el + x * (1 + x / ENDLESS_RAMP); }
     return el + (t - tl);     // (pasado el 30, en la Sentencia: al ritmo normal)
   }
 
@@ -454,7 +472,7 @@ G.Enemies = (() => {
   }
 
   return {
-    TIERS, BOSS_SLOTS, BOSS_EVERY, BOSS_JIT, rollRun, scale, eff, effDmg, DMG_KNEE, xpLag, xpAt, XP_AT, hpBase, HP_BASE, bossHp, bossCap, bossTtk, LEG_TTK, BOSS_TTK, earlyK, earlyHp, youngK, bossScale, bagAt, upcomingDex, candidates, hordeTypes, hordeDefs, swarmDef,
+    TIERS, BOSS_SLOTS, endlessSlots, BOSS_EVERY, BOSS_JIT, rollRun, scale, eff, effDmg, DMG_KNEE, xpLag, xpAt, XP_AT, hpBase, HP_BASE, bossHp, bossCap, bossTtk, LEG_TTK, BOSS_TTK, earlyK, earlyHp, youngK, bossScale, bagAt, upcomingDex, candidates, hordeTypes, hordeDefs, swarmDef,
     get BOSSES() { if (!bosses) rollRun(); return bosses; },
     get cast() { if (!cast) rollRun(); return cast; }
   };

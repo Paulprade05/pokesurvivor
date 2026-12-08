@@ -75,7 +75,7 @@ const HELPERS = () => {
     if (document.querySelector('#scr-levelup:not(.hidden)')) { const c = document.querySelector('#scr-levelup .pick-card, #scr-levelup [data-i], #scr-levelup .card'); if (c) c.click(); } };
   window.__play = async (seed) => {
     __manual();                                      // (desde aquí, el reloj lo lleva la herramienta: la partida empieza igual)
-    document.querySelector('#scr-menu [data-go="play"]').click();
+    document.querySelector('#scr-menu [data-go="play"]').click(); { const nm = document.querySelector('#scr-mode:not(.hidden) [data-mode="normal"]'); if (nm) nm.click(); }   // (bloque W: el modo, normal)
     for (let i = 0; i < 100 && G.Game.state !== 'playing'; i++) await sleep(100);
     await sleep(1500);
     G.World.reset(seed);

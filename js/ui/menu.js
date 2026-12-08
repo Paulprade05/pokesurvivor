@@ -25,7 +25,12 @@ G.MenuUI = (() => {
       b.dataset.sfx = b.dataset.go === 'play' ? 'confirm' : 'click';
       b.onclick = () => {
         const go = b.dataset.go;
-        if (go === 'play') { if (G.Social.room) G.LobbyUI.open(); else G.Flow.play(); }
+        if (go === 'play') {
+          // (1.5, bloque W) Antes, el modo (normal, sin fin o desafío del día); si ya se eligió (el portal de la aldea), a jugar.
+          if (G.Social.room) G.LobbyUI.open();
+          else if (G.ModeUI.take()) G.Flow.play();
+          else G.ModeUI.open(() => G.Flow.play());
+        }
         else if (go === 'dex') openDex();
         else if (go === 'upgrades') openUpgrades();
         else if (go === 'shop') G.ShopUI.open();

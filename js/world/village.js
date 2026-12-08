@@ -871,7 +871,8 @@ G.Village = (() => {
     // Desde dentro de tu choza, a cualquier otro sitio: primero se sale.
     if (G.HomeIn && G.HomeIn.on && what !== 'home') exitHome();
     // Jugar (sin sala): primero la entrada por el portal; al acabar, el botón de siempre.
-    if (what === 'play' && active && pl && !(G.Social && G.Social.room) && !covered()) { if (!intro) startIntro(); return true; }
+    // (1.5, bloque W) Primero se elige el modo (mode-ui.js); al elegir, la entrada.
+    if (what === 'play' && active && pl && !(G.Social && G.Social.room) && !covered()) { if (!intro) G.ModeUI.open(() => { if (!intro) startIntro(); }); return true; }
     if (CLASSIC.includes(what)) {
       const b = document.querySelector('#scr-menu .menu-right [data-go="' + what + '"]');
       if (!b) return false;
