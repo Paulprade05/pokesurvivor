@@ -3402,6 +3402,10 @@ G.I18n.add({
   'Mapa': 'Map', 'mapa': 'map', 'pausa ·': 'pause ·', 'explorado': 'explored', 'Mapa de lo explorado': 'Map of what you have explored',
   'Tu compañero': 'Your partner', 'Tienda': 'Shop', 'Huevo': 'Egg', 'Pintor': 'Painter', 'Mejora': 'Upgrade',
   'Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.': 'The dark parts are still unexplored. The map ends at cliffs and water.',
+  // (1.5, bloque V) El mapa grande (ui/bigmap.js).
+  'Pantalla grande': 'Full screen', 'Mapa grande': 'Big map', 'Mapa grande (en la partida)': 'Big map (in a run)',
+  'Sin usar': 'Not used yet', 'a {x} m': '{x} m away', 'Toca o señala un lugar para ver qué es.': 'Tap or point at a place to see what it is.',
+  'Rueda': 'Wheel', 'Arrastra': 'Drag', 'zoom': 'zoom', 'stick': 'stick', 'centrar': 'center', 'leyenda': 'legend', 'cerrar': 'close',
   // (1.5, bloque L) Lugares en el mapa de la pausa
   'Kecleon (tienda)': 'Kecleon (shop)', 'Chansey (huevo)': 'Chansey (egg)', 'Smeargle (olvidar)': 'Smeargle (forget)',
   'Porygon (mejora)': 'Porygon (upgrade)', 'Grieta (legendarios)': 'Rift (legendaries)', 'Pokémon perdido': 'Lost Pokémon',

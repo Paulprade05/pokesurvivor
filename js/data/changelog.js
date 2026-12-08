@@ -29,6 +29,13 @@ G.CHANGELOG = [
      "Achievement pop-ups, with a menu, the pause or the run summary open, show up at the bottom centre, in the gap of the button bar: they used to cover the tabs."],
     ["Resumen de la partida en pantallas grandes: los movimientos se ven también bajo las cifras. Novedades: hoja más ancha, en dos columnas. Planificador de build: LB / RB junto a sus pestañas.",
      "Run summary on big screens: your moves also show under the figures. News: wider sheet, in two columns. Build planner: LB / RB next to its tabs."]] },
+  { d: '2026-12-08', title: ["Mapa grande", "Big map"], new: [
+    ["Mapa grande a pantalla completa: pulsa M en la partida (con mando, Y) o «Pantalla grande» en el mapa de la pausa. Se acerca y aleja con la rueda, + / −, pellizcando o con LT / RT, y se mueve arrastrando, con WASD o con el stick. C (o A) te centra.",
+     "Full-screen big map: press M in a run (Y on a controller) or «Full screen» on the pause map. Zoom with the wheel, + / −, pinching or LT / RT, and move around by dragging, with WASD or the stick. C (or A) centers on you."],
+    ["El mapa es más detallado: cada casilla con los colores del escenario (hierba, agua honda, el relieve de las paredes) y, de cerca, el nombre de cada lugar.",
+     "The map is more detailed: every tile with the stage's colors (grass, deep water, the relief of walls) and, up close, the name of each place."],
+    ["En el mapa grande, un panel con cuántos lugares de cada tipo has descubierto y cuántos quedan sin usar; señala o toca uno para ver qué es y a cuántos metros está.",
+     "On the big map, a panel with how many places of each kind you've found and how many are still unused; point at or tap one to see what it is and how far away it is."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],

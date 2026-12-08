@@ -977,6 +977,7 @@ G.RunUI = (() => {
     return `<div class="pzm-box"><canvas id="pause-map" aria-label="${G.T('Mapa de lo explorado')}"></canvas></div>
       <section class="ps-card pz-card pzm-key"><h3><span>${G.T('Mapa')}</span></h3>
         <p class="pzm-pct"><b>${pct} %</b> <span>${G.T('explorado')}</span></p>
+        <button class="btn pzm-big" type="button" data-bigmap>${G.Icons.html('search', 18)}<span>${G.T('Pantalla grande')}</span><kbd class="kbd-hint">M</kbd></button>
         <ul>${key('#ffd23f', 'Tú')}${coop ? key('#5fb4ff', 'Compañeros') : ''}${pl.companion && !pl.companion.egg ? key('#7be08a', 'Tu compañero') : ''}${spots.join('')}</ul>
         <p class="pzm-tip">${G.T('Lo oscuro aún no lo has visto. El mapa acaba en acantilados y agua.')}</p></section>`;
   }
@@ -988,20 +989,23 @@ G.RunUI = (() => {
   }
   addEventListener('resize', () => requestAnimationFrame(drawPauseMap));
   /**
-   * (1.5, bloque K) Tecla M (game.js): con la pausa arriba del todo, cambia entre el mapa y la primera página; jugando
-   * (open: la función que abre la pausa), la abre en el mapa. true si ha hecho algo.
+   * (1.5, bloque K) Tecla M (game.js). (Bloque V, 08-12-2026) Abre el mapa grande (ui/bigmap.js): con la pausa arriba del
+   * todo, encima de ella (al cerrarlo, sigue la pausa en su mapa); jugando (open: la función que abre la pausa), para la
+   * partida con la pausa debajo y al cerrarlo se vuelve a jugar. true si ha hecho algo.
    */
   function mapKey(open) {
     const others = [...document.querySelectorAll('.scr:not(.hidden)')].some(s => s.id !== 'scr-pause');
     if (others) return false;
     if (G.UI.isOpen('scr-pause')) {
-      setPage('scr-pause', 'pause-sum', $('pause-sum').dataset.page === 'map' ? 'atk' : 'map');
+      setPage('scr-pause', 'pause-sum', 'map');
+      G.BigMap.show(false);
       return true;
     }
     if (!open) return false;
     open();
     if (!G.UI.isOpen('scr-pause')) return false;
     setPage('scr-pause', 'pause-sum', 'map');
+    G.BigMap.show(true);
     return true;
   }
 
@@ -1094,6 +1098,8 @@ G.RunUI = (() => {
   function renderPauseSum() {
     const pl = G.Game.player, b = $('pause-build'), has = !!pl && pl.buildDex != null;
     $('pause-sum').innerHTML = pauseSummary();
+    const big = $('pause-sum').querySelector('[data-bigmap]');   // (1.5, bloque V) el mapa grande
+    if (big) big.onclick = () => G.BigMap.show(false);
     b.classList.toggle('hidden', !has);
     $('pause-y-hint').classList.toggle('hidden', !has);
     if (!has) return;

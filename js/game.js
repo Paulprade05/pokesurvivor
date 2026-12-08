@@ -794,6 +794,7 @@ G.Game = (() => {
 
   function endRun(dead = true) {
     if (state === 'over' || !pl) return;
+    if (G.BigMap) G.BigMap.hide();            // (1.5, bloque V) el mapa grande, fuera
     G.Camera.setZoom(1); G.Camera.stepZoom(0, true);
     const coop = !!pl.uid;                    // sólo las partidas en grupo le ponen uid
     const wasHost = !!pl.coopHost;
@@ -1165,6 +1166,8 @@ G.Game = (() => {
 
   function handleKeys() {
     if (G.SettingsUI.isOpen) { if (G.Input.tap('escape')) G.SettingsUI.close(); return; }
+    // (1.5, bloque V) El mapa grande, mientras se ve, se lleva las teclas (ui/bigmap.js).
+    if (G.BigMap && G.BigMap.isOpen()) { G.BigMap.keys(); return; }
     // Aviso de otra pestaña: en solitario sólo «Jugar aquí» devuelve el control.
     if (!G.Coop.active && G.UI.tabBlocked()) return;
     // La Sentencia de Arceus: Espacio, Intro o Esc saltan la animación (si se puede).
@@ -1235,7 +1238,7 @@ G.Game = (() => {
     }
     // Teclas de Ajustes > Controles (de serie: P, 1-4, Q y E o Tab). Esc pausa siempre.
     if (G.Input.tap('escape') || G.Input.act('pause')) { togglePause(); return; }
-    // (1.5, bloque K) M: la pausa en la página del mapa (con ella abierta, cambia entre el mapa y los ataques).
+    // (1.5, bloque K) M: el mapa. (Bloque V) Jugando, el mapa grande (para la partida como la pausa); en la pausa, también.
     if (G.Input.tap('keym') && G.RunUI.mapKey(state === 'playing' && pl && !pl.dead ? togglePause : null)) return;
     if (state !== 'playing' || !pl) return;
     for (let i = 0; i < 4; i++) {
