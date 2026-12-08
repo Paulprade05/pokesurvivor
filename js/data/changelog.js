@@ -41,6 +41,11 @@ G.CHANGELOG = [
      "Vitamins: their cap doubles. Protein, Calcium, Iron, Zinc and Carbos go from 15 % to 30 %, and HP Up from 25 % to 50 %. What each dose gives doesn't change."],
     ["Más PP: sigue con un máximo de +2 proyectiles, pero ahora sólo va a tus ataques que lanzan varios (uno al azar entre ellos) y ya no sale si no tienes ninguno. Antes podía caer en un ataque al que no le servía y no hacer nada.",
      "PP Up: still at most +2 projectiles, but now it only goes to your multi-shot attacks (one of them at random) and no longer shows up if you have none. Before, it could land on an attack it didn't help and do nothing."]] },
+  { d: '2026-12-08', title: ["Repaso de la partida", "Run review"], new: [
+    ["Resumen de la partida: nueva página «Repaso» con el daño de cada minuto en barras (separado por tus 5 ataques que más pegaron), tu nivel y tu vida a lo largo de la partida y los momentos clave (ataques aprendidos, evoluciones, fusiones, jefes, caídas, grietas y Sentencia). Toca una barra para ver su minuto.",
+     "Run summary: new «Review» page with the damage of each minute in bars (split by your 5 top moves), your level and HP over the run and the key moments (moves learned, evolutions, fusions, bosses, faints, rifts and Judgment). Tap a bar to see that minute."],
+    ["Historial de partidas: al abrir una partida sale el mismo repaso. En las de antes, sólo el daño total por minuto.",
+     "Run history: opening a run shows the same review. Older runs only show total damage per minute."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],

@@ -4868,6 +4868,60 @@ body.touch #scr-runs .btn.small { padding-top: calc(var(--tap) / 2 - 11px); padd
   #scr-runs .run-card h3 { margin: 2px 0 4px; font-size: var(--fs-m); }
 }
 
+/* ============================ Repaso de la partida (08-12-2026) ============================
+ * ui/review-ui.js: en el resumen final (página «Repaso») y en el Historial. Daño por minuto en barras apiladas por
+ * ataque, nivel y vida en líneas y los momentos clave. */
+.fs-scroll[data-page="review"] > [data-pg="review"] { display: block; }
+.rv { --rv-lv: var(--gold); --rv-hp: #56B4E9; --rv-down: var(--red); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rv h4 { margin: 8px 0 0; font-size: var(--fs-s); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.rv-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.rv-figs > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--rad-m); background: var(--card); border: 1px solid var(--line-1); }
+.rv-figs span { font-size: var(--fs-xs, 12px); color: var(--muted); }
+.rv-figs b { font-size: var(--fs-m); }
+.rv-chart { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 150px auto auto; column-gap: 6px; }
+.rv-lines { grid-template-rows: 110px auto; }
+.rv-y { grid-row: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 11px; color: var(--muted); line-height: 1; margin: -5px 0; }
+.rv-plot { grid-row: 1; grid-column: 2; position: relative; border-left: 1px solid var(--line-1); border-bottom: 1px solid var(--line-1); }
+.rv-grid { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.rv-grid i { border-top: 1px dashed var(--line-1); }
+.rv-cols { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 2px; padding: 0 2px; }
+.rv-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column-reverse; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 0; }
+.rv-col i { display: block; width: 100%; flex: none; }
+.rv-col i:last-child { border-radius: 3px 3px 0 0; }
+.rv-col:hover, .rv-col.on, .rv-col:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
+.rv-col.on { box-shadow: inset 0 0 0 1px var(--gold); }
+.rv-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rv-hp { fill: color-mix(in srgb, var(--rv-hp) 28%, transparent); stroke: var(--rv-hp); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.rv-lv { fill: none; stroke: var(--rv-lv); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.rv-dl { stroke: var(--rv-down); stroke-width: 2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.rv-marks { grid-column: 2; position: relative; height: 10px; }
+.rv-mk { position: absolute; top: 2px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--muted); }
+.rv-x { grid-column: 2; position: relative; height: 14px; font-size: 11px; color: var(--muted); }
+.rv-x span { position: absolute; transform: translateX(-50%); }
+.rv-x span:first-child { transform: none; }
+.rv-pick { margin: 0; min-height: 1.4em; font-size: var(--fs-s); color: var(--muted); }
+.rv-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-s); }
+.rv-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.rv-legend small { color: var(--muted); }
+.rv-sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; flex: none; }
+.rv-note { margin: 0; font-size: var(--fs-s); color: var(--muted); }
+.rv-moments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
+.rv-moments li { display: grid; grid-template-columns: 10px 3.4em 1fr; align-items: center; gap: 8px; padding: 3px 4px; font-size: var(--fs-s); }
+.rv-moments time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.rv-moments li.k-move .rv-dot, .rv-mk.k-move { background: #56B4E9; }
+.rv-moments li.k-evo .rv-dot, .rv-mk.k-evo { background: #009E73; }
+.rv-moments li.k-boss .rv-dot, .rv-mk.k-boss { background: #E69F00; }
+.rv-moments li.k-win .rv-dot, .rv-mk.k-win { background: var(--gold); box-shadow: 0 0 0 2px rgba(242, 195, 90, .35); }
+.rv-moments li.k-down .rv-dot, .rv-mk.k-down { background: var(--red); }
+.rv-moments li.k-zone .rv-dot, .rv-mk.k-zone { background: #CC79A7; }
+.rv-moments li.k-down { color: var(--red); }
+#scr-runs .run-review { grid-column: 1 / -1; }
+@media (max-height: 520px) {
+  .rv-chart { grid-template-rows: 110px auto auto; }
+  .rv-lines { grid-template-rows: 80px auto; }
+}
+
 /* ============================ Aviso legal ============================
  * Un apartado por tarjeta; «Borrar mi cuenta», al final y en rojo. */
 .box.legal-sheet { width: min(760px, 100%); }

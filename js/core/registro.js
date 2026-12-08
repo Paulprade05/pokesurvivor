@@ -37,11 +37,14 @@ G.Reg = (() => {
   const LAST = 'ps.reg.last';
   const FMT = 1;
 
+  let lastRun = null;      // la última que ha acabado (el repaso del resumen)
   let cur = null;          // partida en curso (lo que no cambia y los sucesos)
   let P = null;            // tu Pokémon (los demás no cuentan aquí)
   // Por ataque (clave: id del movimiento; '~' = el mismo, golpes de segunda): golpes, daño a jefes, derrotados, s activo,
   // daño (D: también el de lo que no está en tus huecos, como el movimiento Z) y su nombre (N).
   let H, B, K, A, D, N;
+  // (Repaso, 08-12-2026) Daño de cada ataque en cada minuto (M[id][min]) y el daño total que llevabas al final de cada minuto (TM).
+  let M, TM;
   let taken, healBy, sec = 0, tlAcc = 0, snapAcc = 0, frames = 0, realAcc = 0, realLast = 0, now = 0;
   let last = null;         // para la línea de tiempo: lo de la línea anterior
   let seen = null;         // lo que se mira cada segundo (para ver qué ha cambiado)
@@ -87,7 +90,7 @@ G.Reg = (() => {
    */
   function start(pl, o = {}) {
     if (cur) finish('salida', null);           // (no debería: la anterior no acabó)
-    P = pl; H = {}; B = {}; K = {}; A = {}; D = {}; N = {}; taken = {}; healBy = {};
+    P = pl; H = {}; B = {}; K = {}; A = {}; D = {}; N = {}; M = {}; TM = []; taken = {}; healBy = {}; lastRun = null;
     sec = tlAcc = snapAcc = frames = realAcc = 0; realLast = 0; now = 0; offer = null; lastHit = null;
     const coop = o.coop || null, chosen = o.chosen != null ? o.chosen : pl.dex;
     let nat = null, abil = null;
@@ -171,6 +174,8 @@ G.Reg = (() => {
     D[id] = (D[id] || 0) + d;
     if (!N[id]) N[id] = m.name || id;
     if (e && e.boss) B[id] = (B[id] || 0) + d;
+    const mi = now / 60 | 0, a = M[id] || (M[id] = []);
+    a[mi] = (a[mi] || 0) + d;
     if (e && e.dead && !e._rkd) { e._rkd = 1; K[id] = (K[id] || 0) + 1; }
   }
 
@@ -255,6 +260,7 @@ G.Reg = (() => {
   /** Una vez por segundo: lo que ha cambiado. */
   function second() {
     const pl = P, t = t1();
+    TM[now / 60 | 0] = pl.dmgDealt || 0;
     for (const m of pl.activeGroup ? pl.activeGroup() : []) A[m.id] = (A[m.id] || 0) + 1;
     for (const s of pl.slots || []) for (const m of s) {
       const r = moveSeen(m);
@@ -356,11 +362,33 @@ G.Reg = (() => {
     out.bosses = cur.bosses.map(b => Object.assign({}, b));
     out.ev = cur.ev.slice(); out.pass = cur.pass.slice(); out.items = cur.items.slice(); out.lv = cur.lv.slice();
     out.downs = cur.downs.slice(); out.tl = cur.tl.slice(); out.kinds = Object.assign({}, cur.kinds);
+    out.dpm = dpm();
     out.killer = out.downs.length ? out.downs[out.downs.length - 1].by : null;
     const w = cur.v1 || V1();
     out.v1 = Object.assign({}, w, { buy: w.buy.slice(), vit: Object.assign({}, w.vit), vitT: w.vitT.slice(), curse: w.curse.slice(), enc: w.enc.slice(),
       comp: w.comp ? Object.assign({}, w.comp, { evo: w.comp.evo.slice(), dealt: r1(w.comp.dealt) }) : null });
     return out;
+  }
+
+  /**
+   * (Repaso, 08-12-2026) Daño por minuto: tot[i] todo el daño del minuto i (de 0) y mv[id][i] el de cada ataque
+   * (sus golpes de segunda, «~», juntos con él). Lo dibuja ui/review-ui.js.
+   */
+  function dpm() {
+    const n = Math.max(1, Math.ceil(now / 60)), tot = [];
+    let prev = 0, acc = 0;
+    for (let i = 0; i < n; i++) {
+      if (TM[i] != null) acc = TM[i];
+      if (i === n - 1) acc = Math.max(acc, P.dmgDealt || 0);
+      tot.push(r1(acc - prev)); prev = acc;
+    }
+    const mv = {};
+    for (const id in M) {
+      const b = base(id), o = mv[b] || (mv[b] = []);
+      M[id].forEach((v, i) => { if (i < n) o[i] = (o[i] || 0) + v; });
+    }
+    for (const id in mv) { const o = mv[id]; for (let i = 0; i < n; i++) o[i] = r1(o[i]); }
+    return { tot, mv };
   }
 
   /** Lo corto de una partida (la lista del historial no carga las enteras). */
@@ -380,7 +408,8 @@ G.Reg = (() => {
     const r = build();
     r.state = state;
     if (x) { if (x.coins != null) r.coins = x.coins; if (x.parts) r.coinParts = x.parts; if (x.judge) r.judge = x.judge; if (x.record) r.record = 1; }
-    cur = null; P = null; H = B = K = A = D = N = null; seen = null; offer = null;
+    lastRun = r;
+    cur = null; P = null; H = B = K = A = D = N = M = TM = null; seen = null; offer = null;
     save(r).catch(e => console.warn('[Registro] no se pudo guardar la partida:', e));
     try { localStorage.removeItem(LAST); } catch (e) { /* sin almacenamiento */ }
     // Y su resumen anónimo a la nube, si se puede y se quiere (net/stats.js).
@@ -508,6 +537,7 @@ G.Reg = (() => {
     actor: null,           // el enemigo que se está moviendo ahora (EnemyMgr.update): sus firmas saben de quién son
     hsrc: null,            // de dónde viene la curación sin fuente (las cartas: Game)
     get on() { return !!cur; },
+    get lastRun() { return lastRun; },
     get current() { return cur; }
   };
 })();
