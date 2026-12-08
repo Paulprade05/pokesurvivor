@@ -70,7 +70,9 @@ G.RunsUI = (() => {
     const box = $('runs-body');
     $('runs-export').disabled = !list.length;
     if (!list.length) {
-      box.innerHTML = `<p class="runs-empty">${esc(G.T('Aún no hay partidas guardadas. Juega una y saldrá aquí.'))}</p>`;
+      // (Bloque S) Como el resto de listas vacías: icono grande y centrado (antes, una línea suelta arriba).
+      box.innerHTML = `<div class="empty-state runs-empty"><span class="ico-tile l round">${G.Icons.html('clock', 60)}</span>`
+        + '<b>Aún no hay partidas guardadas.</b><span>Juega una y saldrá aquí.</span></div>';
       return;
     }
     const done = list.filter(s => s.dur > 0), n = done.length || 1;

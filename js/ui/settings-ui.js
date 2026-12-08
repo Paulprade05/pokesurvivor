@@ -357,7 +357,13 @@ G.SettingsUI = (() => {
       box.innerHTML = section('Cuenta')
         + `<div class="acc-hero"><span class="ico-tile l round">${G.Icons.html('user', 34)}</span>`
         + '<div class="grow"><p>Estás jugando como <b>invitado</b>: tu progreso no se guarda al salir.</p></div></div>'
-        + '<div class="set-acts"><button type="button" class="btn gold" id="set-login">Crear cuenta o entrar</button></div>';
+        + '<div class="set-acts"><button type="button" class="btn gold" id="set-login">Crear cuenta o entrar</button></div>'
+        // (Bloque S, 08-12-2026) Qué ganas con una cuenta: antes, el resto de la pestaña se quedaba vacío.
+        + section('Con una cuenta (gratis)')
+        + list(...[['save', 'Tu progreso, a salvo', 'Pokémon, monedas, mejoras y logros se guardan en la nube y los tienes en cualquier aparato.'],
+          ['friends', 'Amigos y cooperativo', 'Añade amigos por su apodo y jugad juntos hasta 4.'],
+          ['medal1', 'Ranking', 'Tus mejores tiempos salen en la clasificación, en solitario y en grupo.']]
+          .map(([ic, n, d]) => `<div class="list-row set-row acc-perk"><span class="ico-tile s">${G.Icons.html(ic, 30)}</span>${label(n, esc(d))}</div>`));
       return;
     }
     const nick = G.Social.me ? G.Social.me.name : (G.DB.user || '');

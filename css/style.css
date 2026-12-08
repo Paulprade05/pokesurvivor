@@ -4038,6 +4038,8 @@ button.fav-slot:focus-visible { outline: var(--focus); outline-offset: 2px; }
   font: 600 var(--fs-xl)/1.15 var(--font-display); overflow-wrap: anywhere;
   -webkit-user-select: text; user-select: text;
 }
+/* (Bloque S) Apodos largos (hasta 16): un poco más pequeños, para que no se partan a media palabra. */
+.fr-me-name.long { font-size: var(--fs-l); }
 .fr-me .btn { grid-area: copy; margin-top: 10px; }
 .fr-me small { grid-area: hint; margin-top: 10px; font: 600 var(--fs-s)/1.35 var(--font); color: var(--muted); }
 .fr-add label { margin: 0 0 6px; }
@@ -4427,6 +4429,7 @@ button.fr-who:focus-visible { outline: var(--focus); outline-offset: 2px; }
   .fr-me-av { width: 44px; height: 44px; }
   .fr-me-av canvas { margin: -10px; }
   .fr-me-name { font-size: var(--fs-l); }
+  .fr-me-name.long { font-size: var(--fs-m); }
   .fr-me .btn, .fr-me small { margin-top: 6px; }
   .fr-me small { font-size: 11px; }
   .fr-add label { margin-bottom: 4px; }
@@ -4664,6 +4667,8 @@ body.touch #scr-settings .set-vol input[type=range] {
   background: linear-gradient(135deg, rgba(80, 160, 90, .3), rgba(var(--hl-rgb), .08));
 }
 #scr-settings .acc-hero > .grow { min-width: 0; }
+#scr-settings .acc-perk { gap: 12px; }
+#scr-settings .acc-perk > .ico-tile { flex: none; }
 #scr-settings .acc-hero .eyebrow { margin: 0; }
 #scr-settings .acc-nick { display: block; font: 600 var(--fs-xl)/1.2 var(--font-display); color: var(--c-yellow); overflow-wrap: anywhere; }
 #scr-settings .acc-hero small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-s); line-height: 1.4; }
@@ -4811,7 +4816,8 @@ body.touch #scr-settings .set-tab, body.touch #scr-settings .set-seg > button { 
 .box.runs-sheet { width: min(880px, 100%); }
 #scr-runs .sheet-head > .ico-tile { color: var(--ink); }
 #scr-runs .runs-body { display: flex; flex-direction: column; gap: 12px; }
-#scr-runs .runs-empty, #scr-runs .runs-note { margin: 0; color: var(--muted); font-size: var(--fs-s); }
+#scr-runs .runs-note { margin: 0; color: var(--muted); font-size: var(--fs-s); }
+#scr-runs .runs-empty { flex: 1 1 auto; justify-content: center; }
 #scr-runs .runs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 #scr-runs .runs-stat { padding: 10px 12px; border-radius: var(--rad-m); background: var(--card); border: 1px solid var(--line-1); }
 #scr-runs .runs-stat b { display: block; font: 600 var(--fs-l)/1.2 var(--font-display); color: var(--c-yellow); }
@@ -5684,6 +5690,8 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
 .ov-figs { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .ov-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .ov-tiles.ov-dmg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* (Bloque S) Con Megas son 5: en una fila (antes la 5.ª se quedaba sola debajo). */
+.ov-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .ov-tile {
   display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 10px 4px 9px; text-align: center;
   border-radius: var(--rad-l); background: var(--card-bg); border: 0; box-shadow: var(--bark-edge);
@@ -5700,6 +5708,29 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
 .ov-cl-grid .cl-ch { justify-content: flex-start; gap: 5px; }
 .ov-cl-grid .cl-a, .ov-cl-grid .cl-b { font-size: 16px; }
 @media (max-height: 520px) { .ov-cl { padding: 4px 8px; } .ov-cl-grid .cl-a, .ov-cl-grid .cl-b { font-size: 14px; } }
+/* (Bloque S, 08-12-2026) En la columna de la izquierda, bajo «Volver al menú»: su sprite, su nombre y 2 columnas. */
+.over-mon:empty { display: none; }
+.over-mon .ov-cl { padding: 12px 14px; border-radius: var(--rad-l); background: var(--card-bg); box-shadow: var(--bark-edge); }
+.ov-cl-head { display: flex; align-items: center; gap: 12px; }
+.ov-cl-av { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, rgba(var(--hl-rgb), .3), rgba(1, 6, 3, .5) 72%); box-shadow: 0 0 0 2px var(--bark), 0 0 0 3.5px var(--bark-ink); }
+.ov-cl-av:empty { display: none; }
+.ov-cl-head .ov-lbl b { display: block; font: 600 20px/1.2 var(--font-display); color: var(--title-ink); }
+.ov-cl-head .ov-lbl small { display: block; }
+.over-mon .ov-cl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-top: 10px; }
+.over-mon .cl-ch { display: flex; flex-wrap: nowrap; min-width: 0; }
+.over-mon .cl-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 599px), (max-height: 520px) {
+  .over-mon .ov-cl { padding: 6px 10px; border-radius: 10px; }
+  .ov-cl-head { gap: 8px; }
+  .ov-cl-av { width: 40px; height: 40px; }
+  .ov-cl-av > canvas { width: 40px; height: 40px; }
+  .ov-cl-head .ov-lbl b { font-size: 15px; }
+  .over-mon .ov-cl-grid { gap: 2px 8px; margin-top: 4px; }
+  .over-mon .cl-ch { gap: 3px; }
+  .over-mon .cl-l { font-size: 12px; }
+  .over-mon .ov-cl-grid .cl-a, .over-mon .ov-cl-grid .cl-b { font-size: 13px; }
+}
 .ov-judge {
   display: flex; align-items: center; gap: 12px; padding: 10px 14px;
   border-radius: var(--rad-l); background: rgba(var(--hl-rgb), .1); border: 1px solid rgba(var(--hl-rgb), .45);
@@ -5988,6 +6019,7 @@ body.pad .scr.fs-scr > .box.fs.t-pick { padding-bottom: 86px; }
   .fs-pill { height: 30px; padding: 0 10px 0 6px; font-size: var(--fs-s); }
   .fs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
   .fs-col { gap: 8px; overflow: visible; }
+  .over-mon .ov-cl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fs-menu { gap: 8px; }
   .fs-mbtn { min-height: 44px; font-size: var(--fs-l); }
   .fs-who { padding: 8px 12px; }
