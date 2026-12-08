@@ -7070,7 +7070,8 @@ body.touch :is(.bld-opt, .bld-slot) { min-height: var(--tap); }
   display: grid; place-items: center; border-radius: 50%; background: var(--leaf-bg); color: var(--c-on-yellow); font: 700 12px/1 var(--font-display); }
 @media (max-height: 520px) { #scr-bag .box .bag-hint { padding: 6px 10px 6px 34px; } #scr-bag .box .bag-hint::before { left: 9px; } }
 
-/* ======================= Ajustes por apartados (v15-t, 08-12-2026) ================ * Pedido del dueño: «mejora el apartado de ajustes del juego, es muy anticuado: dale una visión más fresca y por
+/* ======================= Ajustes por apartados (v15-t, 08-12-2026) =======================
+ * Pedido del dueño: «mejora el apartado de ajustes del juego, es muy anticuado: dale una visión más fresca y por
  * apartados». Ocho apartados a la izquierda (cada uno con su nombre y de qué va), la cabecera del apartado elegido
  * encima y, en pantallas anchas, las filas en dos columnas: se ve todo el apartado sin desplazarse. */
 #scr-settings .set-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -7097,7 +7098,8 @@ body.touch :is(.bld-opt, .bld-slot) { min-height: var(--tap); }
   #scr-settings .set-tab-s, #scr-settings .set-ph { display: none; }
 }
 
-/* ======================= Animaciones de la interfaz (v15-t, 08-12-2026) ================ * Ajustes › Interfaz › «Animaciones de la interfaz» (uiAnim). settings-ui.js pone .ui-enter un momento en la pantalla que
+/* ======================= Animaciones de la interfaz (v15-t, 08-12-2026) =======================
+ * Ajustes › Interfaz › «Animaciones de la interfaz» (uiAnim). settings-ui.js pone .ui-enter un momento en la pantalla que
  * se abre (lo de dentro entra en cascada) y .set-swap al cambiar de apartado. Apagado: body.no-uianim quita todas las
  * animaciones y transiciones de menús y ventanas (la partida no se toca). El «movimiento reducido» del sistema ya las quita. */
 @keyframes ui-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
