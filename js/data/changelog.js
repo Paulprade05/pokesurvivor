@@ -6,6 +6,9 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-08', title: ["Modo daltónico", "Colour-blind mode"], new: [
+    ["Modo daltónico en Ajustes › Accesibilidad: las rarezas de los Pokémon y de los ataques y objetos pasan a gris, azul cielo, azul, naranja y amarillo (cada una con distinto brillo) y llevan estrellas o rombos que dicen cuál es sin mirar el color, también en la colección del Gacha y al elegir compañero.",
+     "Colour-blind mode in Settings › Accessibility: Pokémon, move and item rarities switch to grey, sky blue, blue, orange and yellow (each with a different brightness) and carry stars or diamonds that tell them apart without the colour, also in the Gacha collection and when picking a partner."]] },
   { d: '2026-12-08', title: ["Ajustes nuevos y menús animados", "New settings and animated menus"], new: [
     ["Ajustes renovados, por apartados: Juego, Sonido, Gráficos, Interfaz, Controles, Accesibilidad, Cuenta y Acerca de. Cada apartado dice de qué va y, en pantallas grandes, sus opciones van en dos columnas para verlas todas sin desplazarte.",
      "Revamped Settings, by section: Game, Sound, Graphics, Interface, Controls, Accessibility, Account and About. Each section says what it's for and, on big screens, its options sit in two columns so you see them all without scrolling."],

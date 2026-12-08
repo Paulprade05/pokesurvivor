@@ -25,6 +25,7 @@
  *   eco         true/false                        ahorro de energía: resolución 1× y fondo del menú más lento
  *   ownFx       1 | 0.6 | 0.35                    opacidad de tus propios ataques
  *   hazardHi    true/false                        avisos enemigos en blanco y negro con rayas (daltónicos)
+ *   cb          true/false                        modo daltónico: rarezas con otra paleta y con estrellas (settings-ui.js)
  *   keys        null | { acción: código }         teclas cambiadas en Ajustes > Controles (input.js)
  *   padMap      null | { acción: botón | null }   botones del mando cambiados en Ajustes > Controles (gamepad.js, 21-11-2026)
  *   padP        { bar, pause, stick } | null      como pad, pero en vertical (cada orientación guarda la suya)
@@ -65,7 +66,7 @@ G.Settings = (() => {
   // La app de Windows (desktop-rust/, src/puente.js) se presenta con window.pokeEscritorio.
   const DESK = typeof window !== 'undefined' && !!window.pokeEscritorio && window.pokeEscritorio.esEscritorio !== false;
   const DEF = { quality: 'auto', dmgNumbers: true, calm: false, fps: false, stick: 1, stickMode: 'fixed', stickV: 2, pad: null, gamepad: true, padRumble: true, aimManual: false,
-    hpUnder: true, hudScale: 1, uiScale: 'auto', lowHpWarn: true, eco: false, ownFx: 1, hazardHi: false, keys: null, padMap: null,
+    hpUnder: true, hudScale: 1, uiScale: 'auto', lowHpWarn: true, eco: false, ownFx: 1, hazardHi: false, cb: false, keys: null, padMap: null,
     padP: null, tipVert: false, pmdTiles: true, ultra3d: true, maxPick: 'ask', blurPause: true, resumeCount: true, placeArrow: true, shareStats: true, anim: true, uiAnim: true, pixSmooth: null, zoom: 1, fpsCap: 60, glDraw: null };
   let s = Object.assign({}, DEF);
   try {

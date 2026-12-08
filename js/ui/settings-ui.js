@@ -36,9 +36,30 @@ G.SettingsUI = (() => {
     for (const el of document.querySelectorAll('.scr')) mo.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
   }
 
+  // (v15-y, 08-12-2026) Modo daltónico (Ajustes › Accesibilidad): las rarezas (de los Pokémon y de los ataques y objetos)
+  // pasan a una paleta que se distingue con cualquier tipo de daltonismo (de Okabe e Ito: gris, azul cielo, azul, naranja
+  // y amarillo, cada una con distinto brillo), y body.cb les pone además estrellas donde sólo había color (style.css,
+  // «Modo daltónico»). Se cambian los colores en su sitio (G.Rarity.TIERS, G.Gacha.RARITY_COLOR y las variables --r1..--r5),
+  // así todo lo que los lee (cartas, HUD, brillos del suelo, Gacha, Pokédex) los coge sin tocarlo.
+  const CB_ITEM = ['#c9d1d9', '#56b4e9', '#ff8a2a', '#f0e442'];
+  const CB_MON = { 1: '#a7aeb6', 2: '#56b4e9', 3: '#3c7dff', 4: '#ff8a2a', 5: '#f0e442', 6: '#ff9ee6' };
+  let baseItem = null, baseMon = null;
+  function cbMode() {
+    const on = !!G.Settings.get('cb');
+    document.body.classList.toggle('cb', on);
+    if (G.Rarity) {
+      if (!baseItem) baseItem = G.Rarity.TIERS.map(t => t.col);
+      G.Rarity.TIERS.forEach((t, i) => { t.col = on ? CB_ITEM[i] : baseItem[i]; });
+    }
+    if (G.Gacha && G.Gacha.RARITY_COLOR) {
+      if (!baseMon) baseMon = Object.assign({}, G.Gacha.RARITY_COLOR);
+      Object.assign(G.Gacha.RARITY_COLOR, on ? CB_MON : baseMon);
+    }
+  }
+
   function init() {
-    uiAnim();
-    G.Settings.on(k => { if (k === 'uiAnim') uiAnim(); });
+    uiAnim(); cbMode();
+    G.Settings.on(k => { if (k === 'uiAnim') uiAnim(); if (k === 'cb') cbMode(); });
     watchScreens();
     document.querySelectorAll('#set-nav .set-tab').forEach(b => {
       b.id = 'set-tab-' + b.dataset.t;
@@ -335,6 +356,8 @@ G.SettingsUI = (() => {
     // En el móvil no hay apuntado a mano (siempre apunta solo).
     return (G.Settings.touch ? '' : section('Apuntado')
       + list(toggle('aimManual', 'Apuntar a mano', 'Tus ataques van hacia el ratón (o hacia donde empujes el stick derecho del mando) en vez de al enemigo más cercano. Si sueltas el stick y no mueves el ratón, vuelve a apuntar solo. La cadena y los meteoros siguen buscando a los enemigos solos.')))
+      + section('Colores', 'Para daltónicos: las rarezas con colores que se distinguen bien y con estrellas o rombos además del color.')
+      + list(toggle('cb', 'Modo daltónico', 'Las rarezas de los Pokémon y de los ataques y objetos pasan a gris, azul cielo, azul, naranja y amarillo, cada una con distinto brillo, y llevan estrellas o rombos que dicen cuál es sin mirar el color. Sirve para cualquier tipo de daltonismo.'))
       + section('Ver mejor el combate')
       + list(choice('ownFx', [[1, 'Normal'], [0.6, 'Suaves'], [0.35, 'Muy suaves']], 'Transparencia de tus ataques',
           'Tus ataques se ven más transparentes para que veas mejor los disparos y avisos de los enemigos.'),

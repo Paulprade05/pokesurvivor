@@ -3410,5 +3410,9 @@ G.I18n.add({
   'Como en los juegos, con su naturaleza y tus Mejoras (al lado, lo que suben del oficial).': 'As in the games, with its nature and your Upgrades (next to it, how much they add to the official stat).',
   '¡Tienes varios movimientos Z!': 'You have several Z-Moves!', 'Elige qué tipo de movimiento Z quieres usar': 'Choose which type of Z-Move you want to use',
   'El que llevas ahora': 'The one you have now',
-  'Se activa con el Cristal Z de un tipo y 2 ataques de ese tipo en tus huecos. Si cumplen varios, la partida te pregunta cuál quieres.': 'It turns on with a type’s Z-Crystal and 2 moves of that type in your slots. If several qualify, the run asks you which one you want.'
+  'Se activa con el Cristal Z de un tipo y 2 ataques de ese tipo en tus huecos. Si cumplen varios, la partida te pregunta cuál quieres.': 'It turns on with a type’s Z-Crystal and 2 moves of that type in your slots. If several qualify, the run asks you which one you want.',
+  'Colores': 'Colours',
+  'Para daltónicos: las rarezas con colores que se distinguen bien y con estrellas o rombos además del color.': 'For colour-blind players: rarities in colours that are easy to tell apart, with stars or diamonds as well as the colour.',
+  'Modo daltónico': 'Colour-blind mode',
+  'Las rarezas de los Pokémon y de los ataques y objetos pasan a gris, azul cielo, azul, naranja y amarillo, cada una con distinto brillo, y llevan estrellas o rombos que dicen cuál es sin mirar el color. Sirve para cualquier tipo de daltonismo.': 'Pokémon, move and item rarities switch to grey, sky blue, blue, orange and yellow, each with a different brightness, and carry stars or diamonds that tell them apart without the colour. Works for any type of colour blindness.',
 });

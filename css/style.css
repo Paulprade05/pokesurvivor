@@ -7104,3 +7104,23 @@ body.pad .upg-detail:not(:empty) { gap: 10px; padding: 14px; align-content: star
   #scr-news .news-part ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
   #scr-news .news-part li { max-width: none; }
 }
+
+/* ---- (v15-y, 08-12-2026) Modo daltónico (Ajustes › Accesibilidad, settings-ui.js cbMode) ----
+   Las rarezas de los Pokémon con una paleta de Okabe e Ito (se distingue con cualquier daltonismo y cada una con distinto
+   brillo) y, donde sólo había color (colección del Gacha, elegir compañero), estrellas en la esquina: 1 común … 5 legendaria.
+   Las de los ataques y objetos ya llevan rombos; su paleta la cambia G.Rarity. */
+body.cb { --r1: #a7aeb6; --r2: #56b4e9; --r3: #3c7dff; --r4: #ff8a2a; --r5: #f0e442; }
+body.cb .gc-cell { position: relative; }
+body.cb .gc-cell.r1 { --rc: var(--r1); } body.cb .gc-cell.r2 { --rc: var(--r2); } body.cb .gc-cell.r3 { --rc: var(--r3); }
+body.cb .gc-cell.r4 { --rc: var(--r4); } body.cb .gc-cell.r5 { --rc: var(--r5); }
+body.cb .gc-cell::after, body.cb .mpk-cell::after {
+  position: absolute; right: 2px; bottom: 1px; z-index: 1; pointer-events: none;
+  font: 900 9px/1 var(--font); letter-spacing: -.5px; color: var(--rc); text-shadow: 0 0 2px #000, 0 1px 0 #000;
+}
+body.cb .mpk-cell::after { top: 4px; bottom: auto; right: 5px; font-size: 11px; }
+body.cb .gc-cell.r1::after, body.cb .mpk-cell.r1::after { content: '★'; }
+body.cb .gc-cell.r2::after, body.cb .mpk-cell.r2::after { content: '★★'; }
+body.cb .gc-cell.r3::after, body.cb .mpk-cell.r3::after { content: '★★★'; }
+body.cb .gc-cell.r4::after, body.cb .mpk-cell.r4::after { content: '★★★★'; }
+body.cb .gc-cell.r5::after, body.cb .mpk-cell.r5::after { content: '★★★★★'; }
+body.cb .gc-cell.miss::after { opacity: .7; }
