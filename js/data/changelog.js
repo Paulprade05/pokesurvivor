@@ -22,8 +22,10 @@ G.CHANGELOG = [
      "Language and run options (countdown, arrow to the nearest place, pause when switching windows, damage numbers...) move to the Game section; sizes and zoom to Interface; «Less shaking and flashing» to Accessibility."],
     ["Pokédex en el ordenador: casillas algo más pequeñas, caben más Pokémon a la vista. Compendio: «Cómo sube» enseña los niveles y la tabla lado a lado.",
      "Pokédex on PC: slightly smaller cells, more Pokémon on screen. Compendium: «How it levels up» shows the levels and the table side by side."],
-    ["Los avisos de logro, con un menú abierto, salen arriba a la derecha: antes tapaban las pestañas.",
-     "Achievement pop-ups, with a menu open, show up at the top right: they used to cover the tabs."]] },
+    ["Los avisos de logro, con un menú, la pausa o el resumen abiertos, salen abajo en el centro, en el hueco de la barra de botones: antes tapaban las pestañas.",
+     "Achievement pop-ups, with a menu, the pause or the run summary open, show up at the bottom centre, in the gap of the button bar: they used to cover the tabs."],
+    ["Resumen de la partida en pantallas grandes: los movimientos se ven también bajo las cifras. Novedades: hoja más ancha, en dos columnas. Planificador de build: LB / RB junto a sus pestañas.",
+     "Run summary on big screens: your moves also show under the figures. News: wider sheet, in two columns. Build planner: LB / RB next to its tabs."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],

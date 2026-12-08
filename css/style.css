@@ -7042,11 +7042,6 @@ body.no-uianim :is(.scr, #topbar, #pad-bar, .toast, .ach-pop), body.no-uianim :i
 .tab-row > [role="tablist"] { flex: 0 1 auto; min-width: 0; }
 body.pad .tab-row > .tab-g { flex: none; }
 body.pad .tab-row > .tab-g .pbtn { min-width: 34px; }
-@media (min-width: 600px) and (min-height: 521px) {
-body:not(:has(> #topbar.hidden)):has(> .fs-scr:not(.hidden)) .ach-pop {
-    top: calc(var(--bar-h) + var(--sa-t) + 12px); bottom: auto; left: auto; right: max(24px, var(--sa-r)); transform: none; animation: pop .22s var(--ease-pop);
-  }
-}
 /* Pokédex: casillas algo más pequeñas en el ordenador (caben 6 por fila a 1280 y 8 a 1920: más Pokémon a la vista). */
 @media (min-width: 1000px) and (min-height: 600px) {
   .dx-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
@@ -7087,4 +7082,25 @@ body.pad .upg-detail:not(:empty) { gap: 10px; padding: 14px; align-content: star
   .cmp-up { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
   .cmp-up > :only-child { grid-column: 1 / -1; }
   .cmp-up .cmp-stats { margin-top: 0; }
+}
+.tab-row.bld-tab-row > .bld-tabs { flex: 1 1 auto; }
+/* Avisos de logro con una pantalla a pantalla completa abierta (ordenador y tableta): abajo en el centro, sobre el hueco
+   de la barra del mando. Arriba tapaban pestañas, el orden o los contadores; abajo a un lado, botones. Las cartas de nivel
+   siguen con el suyo abajo a la derecha. */
+@media (min-width: 600px) and (min-height: 521px) {
+  body:has(> .fs-scr:not(.hidden)):not(:has(> #scr-levelup:not(.hidden))) .ach-pop {
+    top: auto; bottom: calc(14px + var(--sa-b)); left: 58%; right: auto; transform: translateX(-50%); animation: pop-x .22s var(--ease-pop);
+    width: max-content; max-width: 340px; padding: 6px 14px;
+  }
+}
+/* Resumen de la partida en pantallas grandes: los movimientos también se ven bajo las cifras (antes, otra página
+   y medio panel vacío). */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .over-stats[data-page="sum"] > [data-pg="moves"] { display: block; margin-top: 16px; }
+}
+/* Novedades en pantallas anchas: la hoja más ancha y cada apartado en dos columnas (antes media hoja vacía). */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .box.news-sheet { width: min(1240px, 100%); }
+  #scr-news .news-part ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  #scr-news .news-part li { max-width: none; }
 }
