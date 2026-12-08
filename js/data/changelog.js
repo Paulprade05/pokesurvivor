@@ -36,6 +36,11 @@ G.CHANGELOG = [
      "The map is more detailed: every tile with the stage's colors (grass, deep water, the relief of walls) and, up close, the name of each place."],
     ["En el mapa grande, un panel con cuántos lugares de cada tipo has descubierto y cuántos quedan sin usar; señala o toca uno para ver qué es y a cuántos metros está.",
      "On the big map, a panel with how many places of each kind you've found and how many are still unused; point at or tap one to see what it is and how far away it is."]] },
+  { d: '2026-12-08', title: ["Vitaminas con más tope", "Vitamins with a higher cap"], chg: [
+    ["Vitaminas: el tope se duplica. Proteína, Calcio, Hierro, Zinc y Carburante pasan del 15 % al 30 %, y Más PS del 25 % al 50 %. Lo que da cada toma no cambia.",
+     "Vitamins: their cap doubles. Protein, Calcium, Iron, Zinc and Carbos go from 15 % to 30 %, and HP Up from 25 % to 50 %. What each dose gives doesn't change."],
+    ["Más PP: sigue con un máximo de +2 proyectiles, pero ahora sólo va a tus ataques que lanzan varios (uno al azar entre ellos) y ya no sale si no tienes ninguno. Antes podía caer en un ataque al que no le servía y no hacer nada.",
+     "PP Up: still at most +2 projectiles, but now it only goes to your multi-shot attacks (one of them at random) and no longer shows up if you have none. Before, it could land on an attack it didn't help and do nothing."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],

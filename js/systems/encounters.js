@@ -83,7 +83,8 @@
  * Registro: G.Reg.v1.encounter (al verlo), .buy, .vitamin; la suerte, G.Fortune.add.
  */
 G.Vitamins = (() => {
-  // (1.5, bloque C) Las tomas de la 1.5: +4 puntos (6/7/8/10 %, Más PS 7/9/11/14 %), mismos topes.
+  // (1.5, bloque C) Las tomas de la 1.5: +4 puntos (6/7/8/10 %, Más PS 7/9/11/14 %). Topes al doble desde el bloque U
+  // (Más PS 50 %, el resto 30 %, Más PP 2).
   const B = G.PowerBudget.V15.VIT;
   /** Lo que suma cada toma según su rareza y el tope de cada vitamina (del presupuesto de poder). */
   const VIT = {};
@@ -94,26 +95,30 @@ G.Vitamins = (() => {
   const taken = (pl, id) => (pl && pl.vit && pl.vit[id]) || 0;
   const left = (pl, id) => Math.max(0, r3(VIT[id].cap - taken(pl, id)));
   /** Lo que sumaría una toma de rareza r (ya con el tope). */
-  const gain = (pl, id, r) => Math.min(left(pl, id), VIT[id].step[Math.max(0, Math.min(3, r | 0))]);
+  // (Bloque U) Más PP no suma nada si no tienes ningún ataque que lance varios.
+  const gain = (pl, id, r) => id === 'ppup' && !ppMoves(pl).length ? 0 : Math.min(left(pl, id), VIT[id].step[Math.max(0, Math.min(3, r | 0))]);
   const full = pl => IDS.every(id => left(pl, id) <= 1e-9);
 
-  /**
-   * Más PP (1.5, bloque C; el dueño: «que salga sin efecto y el ataque al que afecta aleatorio, mismas probabilidades para cada
-   * ataque»): uno de tus ataques al azar, cada uno con la misma probabilidad. Si no lanza varios, la toma no hace nada.
-   */
-  const ppTarget = (pl, rnd = Math.random) => {
-    const a = pl && pl.moves ? pl.moves.filter(m => !G.Moves.nonAttacking(m.kind)) : [];
-    return a.length ? a[Math.floor(rnd() * a.length) % a.length] : null;
-  };
   /** ¿Le sirve Más PP a ese ataque (lanza varios)? */
   const ppUseful = m => !!m && typeof m.count === 'number' && G.Moves.passiveKeys(m.kind, 'amt').includes('count');
+  /** Tus ataques a los que les sirve Más PP. */
+  const ppMoves = pl => pl && pl.moves ? pl.moves.filter(m => !G.Moves.nonAttacking(m.kind) && ppUseful(m)) : [];
+  /**
+   * Más PP (bloque U, 08-12-2026; el dueño: «que solo se pueda aplicar a ataques que le afecten los proyectiles pero que sea
+   * aleatorio entre esos»): uno al azar, con la misma probabilidad, entre tus ataques que lanzan varios. Sin ninguno, null
+   * (y no se ofrece). Antes (bloque C) iba a cualquiera y podía no hacer nada.
+   */
+  const ppTarget = (pl, rnd = Math.random) => {
+    const a = ppMoves(pl);
+    return a.length ? a[Math.floor(rnd() * a.length) % a.length] : null;
+  };
 
   const fmt = (t, ...x) => G.I18n.f(t, ...x);
   const pc = v => Math.round(v * 100);
   /** Qué hace (con lo que sumaría de verdad). */
   function desc(pl, id, r, m) {
     const g = gain(pl, id, r);
-    if (id === 'ppup') return m ? fmt('+1 de cantidad a {x}', G.T(m.name)) : G.T('+1 de cantidad a uno de tus ataques al azar (si lanza varios)');
+    if (id === 'ppup') return m ? fmt('+1 de cantidad a {x}', G.T(m.name)) : G.T('+1 proyectil a uno de tus ataques que lanzan varios, al azar');
     if (g <= 0) return G.T('Ya la tienes al tope');
     switch (id) {
       case 'hpup': return fmt('+{x} % de vida máxima', pc(g));
@@ -140,8 +145,8 @@ G.Vitamins = (() => {
       const add = Math.round(pl.maxHp * ((1 + pl.vit.hpup) / (1 + before) - 1));
       if (add > 0) pl.addMaxHp(add);
     } else if (id === 'ppup') {
-      // (1.5) La toma cuenta aunque no haga nada (ocupa su sitio de vitamina).
-      m = m || ppTarget(pl);
+      // (Bloque U) Sólo a un ataque que lance varios; si el elegido ya no sirve (lo olvidaste), otro al azar de los que sí.
+      if (!ppUseful(m) || !(pl.moves || []).includes(m)) m = ppTarget(pl);
       const live = G.Game && pl === G.Game.player && G.Spawner;
       if (ppUseful(m)) {
         m.pp = (m.pp | 0) + 1;
@@ -161,8 +166,8 @@ G.Vitamins = (() => {
     const atks = (pl.moves || []).filter(m => !G.Moves.nonAttacking(m.kind));
     const phys = atks.length ? atks.filter(m => m.cat === 'physical').length / atks.length : 0.5;
     const W = { hpup: 1.5, protein: 0.4 + 2 * phys, calcium: 0.4 + 2 * (1 - phys), iron: 1, zinc: 1, carbos: 0.8, ppup: 1.4 };
-    // (1.5) Más PP sale aunque no sirva; a qué ataque va se sortea al tomarla (apply).
-    const pool = IDS.filter(id => left(pl, id) > 1e-9);
+    // (Bloque U) Más PP sólo si tienes algún ataque que lance varios; a cuál va se sortea al tomarla (apply).
+    const pool = IDS.filter(id => left(pl, id) > 1e-9 && (id !== 'ppup' || ppMoves(pl).length > 0));
     const out = [];
     while (out.length < n && pool.length) {
       const tot = pool.reduce((a, id) => a + W[id], 0);
@@ -181,7 +186,7 @@ G.Vitamins = (() => {
   const inK = (pl, cat) => { const v = pl && pl.vit; return v ? 1 - ((cat === 'physical' ? v.iron : cat === 'special' ? v.zinc : 0) || 0) : 1; };
   const spdK = pl => 1 + ((pl && pl.vit && pl.vit.carbos) || 0);
 
-  return { VIT, NAME, IDS, taken, left, gain, full, ppTarget, ppUseful, desc, progress, apply, offer, atkK, inK, spdK };
+  return { VIT, NAME, IDS, taken, left, gain, full, ppTarget, ppUseful, ppMoves, desc, progress, apply, offer, atkK, inK, spdK };
 })();
 
 G.Encounters = (() => {
