@@ -42,6 +42,7 @@
  *   Cada partida tiene un estilo (atk / def / mix) y un apetito de riesgo, del azar de la partida (con CURVE_SEED, el
  *   mismo para la misma partida); --estilo atk|def|mix lo fija. Hoy ya elige con criterio: objetos (quedarse o cambiar,
  *   según rareza, progreso de evolución y tiempo que queda), qué ataque fusionar y la rareza de las cartas (si la tienen).
+ *   --dificultad easy|normal|hard  la dificultad elegida (systems/difficulty.js; de serie, la guardada: normal).
  *   --maldicion si|no|auto  --companero si|no|auto  fuerzan esas decisiones para medir con y sin.
  *   «pw=» en cada minuto: multiplicador de ataque / reducción de daño / vida máxima (presupuesto: js/data/power-budget.js);
  *   en RESULT, «bot=» (lo que ha decidido) y «v1=» (suerte, maldición, vitaminas, compañero y lo gastado en la tienda).
@@ -719,6 +720,8 @@ async function one(dex, upg, tag, speed, cap, want, pref, v1) {
       BOT.on = true;
       // (2.0, bloque 5) --speed marca la partida como acelerada y el reloj de tickets no contaría: con ?dev se le dice que sí.
       if (G.Tickets) G.Tickets.debugIgnoreTamper = true;
+      // (v15, bloque Z) --dificultad easy|normal|hard: la que usa G.Flow.play (sin su ventana).
+      if (v1.diff && G.Settings) G.Settings.set('diff', v1.diff);
       G.Flow.play();
       await sleep(1500);
       BOT.log.push('estilo ' + BOT.style.name + ' riesgo ' + BOT.style.risk);
@@ -871,11 +874,11 @@ async function main() {
   if (flag('one')) {
     const [dex, upg, tag] = args;
     const want = opt('quiere', ''), pref = opt('pref', '');
-    const v1 = { style: opt('estilo', ''), curse: opt('maldicion', ''), egg: opt('companero', ''), v15: opt('v15', '') };
+    const v1 = { style: opt('estilo', ''), curse: opt('maldicion', ''), egg: opt('companero', ''), v15: opt('v15', ''), diff: opt('dificultad', '') };
     return one(+dex, upg, tag, +opt('speed', 2), +opt('cap', 1860), want ? want.split(',') : null, pref ? pref.split(',') : null, v1);
   }
   const par = +opt('par', 6), speed = opt('speed', '2'), cap = opt('cap', '1860'), chrome = opt('chrome', ''), want = opt('quiere', ''), pref = opt('pref', '');
-  const estilo = opt('estilo', ''), maldicion = opt('maldicion', ''), companero = opt('companero', ''), v15 = opt('v15', '');
+  const estilo = opt('estilo', ''), maldicion = opt('maldicion', ''), companero = opt('companero', ''), v15 = opt('v15', ''), dificultad = opt('dificultad', '');
   if (v15) require('./bot-decide.js').v15(v15);      // (un interruptor mal escrito para aquí, no en cada partida)
   const pp0 = opt('pp', process.env.PUPPETEER_CORE || ''), pp = pp0 && path.resolve(pp0);
   const out = path.resolve(opt('out', path.join(os.tmpdir(), 'ps-curve-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-'))));
@@ -900,6 +903,7 @@ async function main() {
       if (pref) a.push('--pref', pref);
       if (estilo) a.push('--estilo', estilo);
       if (maldicion) a.push('--maldicion', maldicion);
+      if (dificultad) a.push('--dificultad', dificultad);
       if (companero) a.push('--companero', companero);
       if (v15) a.push('--v15', v15);
       spawn(process.execPath, a, { stdio: ['ignore', f, f] }).on('exit', () => { running--; console.log('hecha', j.tag); next(); });

@@ -3404,3 +3404,14 @@ G.I18n.add({
   'El que llevas ahora': 'The one you have now',
   'Se activa con el Cristal Z de un tipo y 2 ataques de ese tipo en tus huecos. Si cumplen varios, la partida te pregunta cuál quieres.': 'It turns on with a type’s Z-Crystal and 2 moves of that type in your slots. If several qualify, the run asks you which one you want.'
 });
+
+// (v15, bloque Z) Dificultad antes de la partida (systems/difficulty.js).
+G.I18n.add({
+  'Elige la dificultad': 'Choose the difficulty', 'Fácil': 'Easy', 'Difícil': 'Hard', 'Dificultad: {x}': 'Difficulty: {x}',
+  'Enemigos con menos vida y daño, y salen menos.': 'Enemies have less HP and damage, and fewer show up.',
+  'El juego de siempre.': 'The usual game.',
+  'Enemigos con más vida y daño, y salen más.': 'Enemies have more HP and damage, and more show up.',
+  '×0,6 monedas · No cuenta para el ranking': '×0.6 coins · Does not count for the leaderboard',
+  'Monedas normales · Cuenta para el ranking': 'Normal coins · Counts for the leaderboard',
+  '×1,6 monedas · +10 % de experiencia · Cuenta para el ranking': '×1.6 coins · +10% experience · Counts for the leaderboard'
+});

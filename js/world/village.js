@@ -871,7 +871,11 @@ G.Village = (() => {
     // Desde dentro de tu choza, a cualquier otro sitio: primero se sale.
     if (G.HomeIn && G.HomeIn.on && what !== 'home') exitHome();
     // Jugar (sin sala): primero la entrada por el portal; al acabar, el botón de siempre.
-    if (what === 'play' && active && pl && !(G.Social && G.Social.room) && !covered()) { if (!intro) startIntro(); return true; }
+    // (v15, bloque Z) Antes, la dificultad (y el botón de siempre ya no la vuelve a preguntar: arm).
+    if (what === 'play' && active && pl && !(G.Social && G.Social.room) && !covered()) {
+      if (!intro) G.Difficulty.pick().then(d => { if (d && !intro && active && pl) { G.Difficulty.arm(); startIntro(); } });
+      return true;
+    }
     if (CLASSIC.includes(what)) {
       const b = document.querySelector('#scr-menu .menu-right [data-go="' + what + '"]');
       if (!b) return false;

@@ -99,6 +99,7 @@ G.Reg = (() => {
       players: coop && coop.members ? coop.members.length : 1,
       team: coop && coop.members ? coop.members.map(m => m && m.dex).filter(Boolean) : [],
       seed: o.seed != null ? o.seed : (G.World ? G.World.seed : 0),
+      diff: (G.Difficulty && G.Difficulty.id()) || 'normal',   // (v15, bloque Z)
       dev: device(),
       mon: { dex: chosen, start: pl.form, shiny: !!pl.shinyWant, nat, abil, types: (pl.mon && pl.mon.types) || [] },
       upg: Object.assign({}, o.upg || {}),

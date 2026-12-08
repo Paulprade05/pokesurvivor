@@ -44,6 +44,8 @@
  *   resumeCount true/false                        cuenta atrás 3, 2, 1 al salir de la pausa (game.js; 08-12-2026)
  *   placeArrow  true/false                        flecha al lugar descubierto más cercano sin usar (hud.js; 08-12-2026)
  *
+ *   diff        'easy' | 'normal' | 'hard'        la última dificultad elegida al pulsar Jugar (systems/difficulty.js; bloque Z)
+ *
  *   shareStats  true | false                     subir el resumen anónimo de cada partida (net/stats.js)
  *   zoom        0.85 .. 1.25                      zoom de la cámara en la partida (la rueda del ratón; camera.js); 1 de serie
  *   glDraw      true | false | null              (fps-tecnologia, 14-11-2026) dibujar el lienzo del juego con WebGL2 (core/gl2d.js) en vez
@@ -65,7 +67,7 @@ G.Settings = (() => {
   const DESK = typeof window !== 'undefined' && !!window.pokeEscritorio && window.pokeEscritorio.esEscritorio !== false;
   const DEF = { quality: 'auto', dmgNumbers: true, calm: false, fps: false, stick: 1, stickMode: 'fixed', stickV: 2, pad: null, gamepad: true, padRumble: true, aimManual: false,
     hpUnder: true, hudScale: 1, uiScale: 'auto', lowHpWarn: true, eco: false, ownFx: 1, hazardHi: false, keys: null, padMap: null,
-    padP: null, tipVert: false, pmdTiles: true, ultra3d: true, maxPick: 'ask', blurPause: true, resumeCount: true, placeArrow: true, shareStats: true, anim: true, pixSmooth: null, zoom: 1, fpsCap: 60, glDraw: null };
+    padP: null, tipVert: false, pmdTiles: true, ultra3d: true, maxPick: 'ask', blurPause: true, resumeCount: true, placeArrow: true, diff: 'normal', shareStats: true, anim: true, pixSmooth: null, zoom: 1, fpsCap: 60, glDraw: null };
   let s = Object.assign({}, DEF);
   try {
     const old = JSON.parse(localStorage.getItem(KEY) || '{}');
