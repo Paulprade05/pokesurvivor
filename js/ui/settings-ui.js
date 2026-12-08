@@ -287,6 +287,8 @@ G.SettingsUI = (() => {
       + section('En la partida')
       + list(choice('maxPick', [['ask', 'Preguntar'], ['heal', 'Siempre curar'], ['coin', 'Siempre monedas']], 'Al subir con todo al máximo',
           'Con todos tus ataques y pasivas al máximo, cada nivel te deja elegir entre curarte un poco o monedas. Si eliges una para siempre, se aplica sola y la partida no se para.'),
+        toggle('resumeCount', 'Cuenta atrás al continuar', 'Al salir de la pausa, 3, 2, 1 antes de que siga la partida, para que no te pillen nada más volver. En cooperativo no hay.'),
+        toggle('placeArrow', 'Flecha al lugar más cercano', 'En el borde de la pantalla, una flecha y los metros hasta el lugar descubierto más cercano que aún no has usado: templos, santuarios, tiendas, cofres, manantiales...'),
         G.Settings.touch ? '' : toggle('blurPause', 'Pausar al cambiar de ventana', 'Si pasas a otro programa (Alt+Tab o un clic fuera del juego), la partida se pausa sola. En cooperativo no se para.'));
   }
 

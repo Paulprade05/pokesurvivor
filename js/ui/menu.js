@@ -182,6 +182,14 @@ G.MenuUI = (() => {
     const pend = G.Progress.pending();
     $('menu-goals-sub').textContent = pend ? pend + (pend === 1 ? ' premio por recoger' : ' premios por recoger') : 'Misiones, logros y perfil';
     $('menu-goals-sub').classList.toggle('gold', pend > 0);
+    // (Calidad de vida, 08-12-2026) Mejoras: cuántas puedes comprar ya a tu compañero; Gacha: los tickets que tienes.
+    const lv = G.DB.upgradesOf(s.partner), nb = G.Upgrades.bought(lv);
+    const canUp = G.Upgrades.LIST.filter(u => { const l = lv[u.id] || 0; return l < u.max && !(u.needs && !lv[u.needs]) && G.Upgrades.cost(u.id, l, nb) <= s.coins; }).length;
+    $('menu-upg-sub').textContent = canUp ? G.I18n.f(canUp === 1 ? '{x} mejora a tu alcance' : '{x} mejoras a tu alcance', canUp) : G.T('Haz más fuerte cada run');
+    $('menu-upg-sub').classList.toggle('gold', canUp > 0);
+    const tk = s.tickets || {}, nt = (+tk.t1 || 0) + (+tk.t10 || 0);
+    $('menu-gacha-sub').textContent = nt ? G.I18n.f('Tickets: {x}', (+tk.t1 || 0) + ((+tk.t10 || 0) ? ' · ×10: ' + tk.t10 : '')) : G.T('9 regiones · Pokémon y shinies');
+    $('menu-gacha-sub').classList.toggle('gold', nt > 0);
     // Con cuenta en la nube: amigos en línea, invitaciones y (una vez) el apodo.
     if (G.DB.online && !G.Social.started) {
       G.Social.start().then(r => {

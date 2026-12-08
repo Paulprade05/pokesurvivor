@@ -52,10 +52,15 @@ G.Game = (() => {
     // (Calidad de vida, 08-12-2026) En PC, también al cambiar de ventana (Alt+Tab, clic en otro programa o en la otra
     //  pantalla): la pestaña sigue a la vista y antes la partida seguía sin ti. Se apaga en Ajustes > Accesibilidad.
     addEventListener('blur', () => { if (!G.Settings.touch && G.Settings.get('blurPause')) autoPause(); });
+    // (Calidad de vida, 08-12-2026) Se desconecta el mando (pilas, cable) y no queda otro: pausa, como en las consolas.
+    addEventListener('gamepaddisconnected', () => {
+      const any = navigator.getGamepads && [...navigator.getGamepads()].some(p => p && p.connected);
+      if (!any) autoPause();
+    });
     bindCanvas();
     // Continuar: en grupo la pausa no para nada, sólo se cierra (sin saltarse
     // la espera si otro está eligiendo o el anfitrión no responde).
-    G.RunUI.wirePause(() => { if (state === 'paused') state = 'playing'; G.UI.hideAll(); }, quitRun);
+    G.RunUI.wirePause(resumeSoon, quitRun);
     // Recargar o cerrar la pestaña en plena partida: el navegador pregunta antes.
     addEventListener('beforeunload', e => {
       if (leaving || !pl || state === 'ui' || state === 'over') return;
@@ -319,7 +324,40 @@ G.Game = (() => {
   /** Pausa sola (sólo en solitario: en grupo los demás siguen). */
   function autoPause() {
     G.Touch.reset();
+    if (cdT && state === 'paused') { cdStop(); G.RunUI.showPause(); return; }   // (en plena cuenta atrás: otra vez a la pausa)
     if (state === 'playing' && !G.Coop.active) { state = 'paused'; G.RunUI.showPause(); }
+  }
+
+  /*
+   * (Calidad de vida, 08-12-2026) Al continuar tras la pausa, cuenta atrás 3, 2, 1 (1,2 s) con el juego aún parado, para no
+   * llevarte un golpe nada más volver. Ajuste resumeCount (Ajustes › Accesibilidad). Esc o P durante la cuenta, a la pausa.
+   * En grupo la pausa no para nada: sin cuenta.
+   */
+  let cdT = 0, cdEl = null;
+  function cdStop() {
+    clearTimeout(cdT); cdT = 0;
+    if (cdEl) { cdEl.remove(); cdEl = null; }
+  }
+  function resumeSoon() {
+    G.UI.hideAll();
+    cdStop();
+    if (state !== 'paused') return;
+    if (G.Coop.active || !G.Settings.get('resumeCount')) { state = 'playing'; return; }
+    cdEl = document.createElement('div');
+    cdEl.className = 'resume-cd';
+    cdEl.setAttribute('aria-live', 'assertive');
+    cdEl.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:60;' +
+      'font-family:Grenze,serif;font-weight:800;font-size:min(24vw,150px);color:#fff;text-shadow:0 4px 0 #1d2b1a,0 0 24px rgba(0,0,0,.6)';
+    document.body.appendChild(cdEl);
+    let n = 3;
+    const step = () => {
+      if (state !== 'paused' || G.UI.isOpen('scr-pause')) { cdStop(); return; }
+      if (n === 0) { cdStop(); state = 'playing'; return; }
+      cdEl.textContent = n--;
+      G.Audio.sfx('select');
+      cdT = setTimeout(step, 400);
+    };
+    step();
   }
 
   /** Pausa/continúa (tecla Esc o P, o el botón de pausa del móvil). */
@@ -335,13 +373,15 @@ G.Game = (() => {
       return;
     }
     if (state === 'playing') { state = 'paused'; G.RunUI.showPause(); G.Audio.sfx('pause'); }
-    else if (state === 'paused') { state = 'playing'; G.UI.hideAll(); }
+    else if (state === 'paused' && cdT) { cdStop(); G.RunUI.showPause(); G.Audio.sfx('pause'); }
+    else if (state === 'paused') resumeSoon();
   }
 
   // ---------------- run ----------------
 
   /** @param coop  { seed, host, members } para una partida en grupo */
   function startRun(coop = null) {
+    cdStop();
     holdBy = []; awayBy = null; encMine = false;
     Dyn.reset();                             // (rendimiento: cada partida empieza con la resolución de siempre)
     irisT = performance.now();                // (pulido 12-11-2026) la partida se abre en círculo desde tu Pokémon
@@ -557,6 +597,7 @@ G.Game = (() => {
   }
 
   function quitRun() {
+    cdStop();
     if (G.Coop.active) { try { G.Coop.leave(); } catch (e) { console.error('[Game] fallo al salir del grupo:', e); } }
     endRun(false);
   }
@@ -1130,6 +1171,22 @@ G.Game = (() => {
     if (G.Judgment.cinematic && state === 'playing') {
       if (['space', 'enter', 'escape'].some(k => G.Input.tap(k))) G.Judgment.skip();
       return;
+    }
+    // (Calidad de vida, 08-12-2026) Resumen: Intro, «Jugar otra vez» (si sale); Esc, «Volver al menú». Menú: Intro, Jugar.
+    //  Con un botón elegido (teclado o mando), Intro es suyo; con una pregunta abierta (scr-ask), nada.
+    if ((state === 'over' || state === 'ui') && !document.getElementById('scr-ask')) {
+      const ae = document.activeElement, onBtn = ae && ae !== document.body && ae.closest && ae.closest('button, a, input, select, textarea, [tabindex]');
+      const enter = !onBtn && (G.Input.tap('enter') || G.Input.tap('numpadenter'));
+      if (state === 'over' && G.UI.isOpen('scr-over')) {
+        const re = document.getElementById('btn-replay');
+        if (enter && !re.classList.contains('hidden')) { re.click(); return; }
+        if (G.Input.tap('escape')) { document.getElementById('btn-again').click(); return; }
+      }
+      // (En la aldea, Intro ya es «usar» lo que tienes delante: village.js.)
+      if (state === 'ui' && enter && G.UI.isOpen('scr-menu') && !document.getElementById('scr-menu').classList.contains('village') && !G.UI.isOpen('scr-lobby')) {
+        const play = document.querySelector('#scr-menu [data-go=play]');
+        if (play && play.getClientRects().length) { play.click(); return; }
+      }
     }
     if (state === 'levelup') {
       for (let i = 0; i < 3; i++) {

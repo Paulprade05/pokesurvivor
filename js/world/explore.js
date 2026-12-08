@@ -247,9 +247,23 @@ G.Explore = (() => {
     }
     return out;
   }
+  /**
+   * (Calidad de vida, 08-12-2026) El lugar fijo descubierto y sin usar más cercano a (x, y) de los tipos `kinds` (Set), o null.
+   * Para la flecha del HUD (hud.js), que lo pide una vez por segundo: sólo los sitios fijos, sin mirar enemigos.
+   */
+  function nearest(x, y, kinds) {
+    if (!seen) return null;
+    const W = G.World, E = G.Encounters;
+    let best = null, bd = Infinity;
+    const take = (kind, px, py) => { const d = (px - x) * (px - x) + (py - y) * (py - y); if (d < bd) { bd = d; best = { kind, x: px, y: py }; } };
+    for (const s of spots.values()) if (kinds.has(s.type) && explored(s.x, s.y) && !(W.specialState && W.specialState(s))) take(s.type, s.x, s.y);
+    if (E && E.list) for (const e of E.list) if (kinds.has(e.type) && !(e.used || e.done) && explored(e.x, e.y)) take(e.type, e.x, e.y);
+    if (E && Array.isArray(E.spots)) for (const s of E.spots) if (!s.used && kinds.has(s.type) && explored(s.x, s.y)) take(s.type, s.x, s.y);
+    return best;
+  }
   /** El color de un lugar (los encuentros, el de su marca). */
   const colorOf = kind => (G.Encounters && G.Encounters.TYPES && G.Encounters.TYPES[kind] ? encCol(kind) : PLACE[kind] ? PLACE[kind].col : '#ffffff');
 
-  return { CELL, R, reset, update, explored, share, drawMap, cellOf, PLACE, places, colorOf,
+  return { CELL, R, reset, update, explored, share, drawMap, cellOf, PLACE, places, nearest, colorOf,
            get n() { return N; }, get count() { return count; }, get seen() { return seen; } };
 })();

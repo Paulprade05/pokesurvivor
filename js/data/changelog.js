@@ -6,11 +6,26 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
-  { d: '2026-12-08', title: ["Jugar otra vez y pausa al cambiar de ventana", "Play again and pause on window switch"], new: [
+  { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],
     ["En el ordenador, la partida se pausa sola al cambiar de ventana (Alt+Tab o un clic en otro programa). Se apaga en Ajustes › Accesibilidad › Pausar al cambiar de ventana.",
-     "On PC, the run pauses by itself when you switch windows (Alt+Tab or a click on another program). Turn it off in Settings › Accessibility › Pause when switching windows."]] },
+     "On PC, the run pauses by itself when you switch windows (Alt+Tab or a click on another program). Turn it off in Settings › Accessibility › Pause when switching windows."],
+    ["Al salir de la pausa hay una cuenta atrás de 3, 2, 1 antes de que siga la partida (se apaga en Ajustes › Accesibilidad).",
+     "When leaving the pause there's a 3, 2, 1 countdown before the run goes on (turn it off in Settings › Accessibility)."],
+    ["En el borde de la pantalla, una flecha pequeña con los metros hasta el lugar descubierto más cercano que aún no has usado (templos, santuarios, tiendas, cofres, manantiales...). Se apaga en Ajustes › Accesibilidad.",
+     "At the edge of the screen, a small arrow with the distance to the nearest uncovered place you haven't used yet (temples, shrines, shops, chests, springs...). Turn it off in Settings › Accessibility."],
+    ["Menú: «Mejoras» dice cuántas puedes comprar ya a tu compañero y «Gacha», cuántos tickets tienes.",
+     "Menu: «Upgrades» shows how many you can already buy for your partner and «Gacha» how many tickets you have."],
+    ["Atajos de teclado: Intro en el resumen para «Jugar otra vez» y Esc para volver al menú; Intro en el menú clásico para Jugar.",
+     "Keyboard shortcuts: Enter on the run summary for «Play again» and Esc to go back to the menu; Enter on the classic menu to Play."],
+    ["Pausa: nuevo botón «Reiniciar run» (pregunta antes): acaba la run con lo ganado y empieza otra con el mismo Pokémon. En el ordenador y la tablet; no sale en cooperativo.",
+     "Pause: new «Restart run» button (asks first): ends the run with what you've earned and starts another with the same Pokémon. On PC and tablet; not in co-op."],
+    ["Si se desconecta el mando y no queda otro, la partida se pausa sola.",
+     "If your controller disconnects and there's no other, the run pauses by itself."]],
+  fix: [
+    ["«Abandonar run» ahora pregunta antes: con un clic sin querer se perdía la partida.",
+     "«Quit run» now asks first: one accidental click used to end the run."]] },
   { d: '2026-12-07', title: ["Más mapa descubierto", "More of the map uncovered"], chg: [
     ["Pausa › Mapa: la niebla se quita mucho más fácil. Al andar descubres más que lo que se ve en la pantalla (unas 3 veces más zona que antes), así que el mapa enseña lo que hay un poco más allá de la cámara.",
      "Pause › Map: the fog clears much more easily. As you walk you uncover more than what's on screen (about 3 times more area than before), so the map shows what lies a bit beyond the camera."]] },

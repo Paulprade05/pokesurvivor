@@ -1065,6 +1065,8 @@ G.RunUI = (() => {
     scr.classList.remove('hit');
     $('pause-coop').classList.toggle('hidden', !coop);
     $('btn-quit').querySelector('.quit-t').textContent = coop ? 'Salir de la partida' : 'Abandonar run';
+    // (Con poca altura, como el móvil tumbado, no cabe un botón más: ahí Reiniciar no sale.)
+    $('btn-restart').classList.toggle('hidden', coop || innerHeight < 520);
     headIcons('scr-pause');
     G.UI.show('scr-pause');
     setPage('scr-pause', 'pause-sum', $('pause-sum').dataset.page || 'atk');
@@ -1106,7 +1108,23 @@ G.RunUI = (() => {
 
   function wirePause(onResume, onQuit) {
     $('btn-resume').onclick = onResume;
-    $('btn-quit').onclick = onQuit;
+    // (Calidad de vida, 08-12-2026) Antes se abandonaba con un clic sin preguntar.
+    $('btn-quit').onclick = async () => {
+      const coop = $('scr-pause').classList.contains('coop');
+      const ok = await G.UI.ask(coop ? '¿Salir de la partida? Los demás seguirán sin ti.' : '¿Abandonar la run? Acaba aquí y te quedas con lo ganado.',
+        { yes: coop ? 'Salir de la partida' : 'Abandonar run', no: 'Seguir jugando', danger: true });
+      if (ok && G.UI.isOpen('scr-pause')) onQuit();
+    };
+    // (Calidad de vida, 08-12-2026) Reiniciar: acaba esta run (con lo ganado, como Abandonar) y empieza otra con el mismo
+    //  Pokémon, sin pasar por el resumen. Si «Jugar otra vez» no puede salir (sala, versión nueva), te quedas en el resumen.
+    $('btn-restart').onclick = async () => {
+      const ok = await G.UI.ask('¿Reiniciar la run? Esta acaba aquí (te quedas con lo ganado) y empieza otra con el mismo Pokémon.',
+        { yes: 'Reiniciar run', no: 'Seguir jugando', danger: true });
+      if (!ok || !G.UI.isOpen('scr-pause')) return;
+      onQuit();
+      const re = $('btn-replay');
+      if (G.UI.isOpen('scr-over') && !re.classList.contains('hidden')) re.click();
+    };
     $('btn-pause-cmp').onclick = () => G.CompendiumUI.openInPause();
   }
 

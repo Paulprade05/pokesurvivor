@@ -22,6 +22,9 @@
 G.HUD = (() => {
   // Letras: las cadenas se guardan (no se crea una nueva en cada fotograma).
   const fonts = new Map();
+  // (Calidad de vida, 08-12-2026) Flecha al lugar más cercano: qué lugares cuentan y el último elegido.
+  const NEAR_KINDS = new Set(['temple', 'challenge', 'curse', 'shop', 'egg', 'smeargle', 'machine', 'bigchest', 'chest', 'altar', 'spring']);
+  let nearP = null, nearT = -1e9;
   function font(fam, w, s) {
     const key = fam * 1e7 + w * 1e4 + Math.round(s * 10);
     let f = fonts.get(key);
@@ -842,6 +845,33 @@ G.HUD = (() => {
       arrow(ctx, Math.atan2(sy - ey, sx - ex), '#9AE6FF', 15, pulse);
       if (cmp) G.Icons.draw(ctx, 'shiny', -8, -8, 16); else G.Icons.draw(ctx, 'shiny', -10, -10, 20);
       ctx.restore();
+    }
+
+    // (Calidad de vida, 08-12-2026) El lugar descubierto más cercano que aún no has usado (templos, santuarios, tiendas, cofres,
+    //  manantiales...), fuera de la vista: flecha pequeña con su color y los metros. G.Explore.nearest() una vez por segundo.
+    if (G.Settings.get('placeArrow') && G.Explore && G.Explore.seen) {
+      if (now - nearT > 1000) { nearT = now; nearP = G.Explore.nearest(pl.x, pl.y, NEAR_KINDS); }
+      if (nearP) {
+        const { x: sx, y: sy } = cam.toScreen(nearP.x, nearP.y);
+        if (sx < 0 || sx > w || sy < 0 || sy > h) {
+          const M = 34, col = G.Explore.colorOf(nearP.kind);
+          const p = place(edgeX(sx, M, w), edgeY(sy, Math.max(M + 60, bossB + 30), h - M - 70), w, h), ex = p.x, ey = p.y;
+          const a = Math.atan2(sy - ey, sx - ex), ca = Math.cos(a), sn = Math.sin(a);
+          ctx.save();
+          ctx.translate(ex, ey);
+          ctx.globalAlpha = 0.85;
+          arrow(ctx, a, col, cmp ? 11 : 13);
+          ctx.beginPath(); ctx.arc(0, 0, cmp ? 3 : 4, 0, 6.2832); ctx.fillStyle = col; ctx.fill();
+          ctx.font = F(600, cmp ? 10 : 11);
+          // (El texto centrado y sin salirse por los lados.)
+          ctx.textAlign = 'center';
+          const nm = G.Explore.PLACE[nearP.kind] ? G.T(G.Explore.PLACE[nearP.kind].name) : '';
+          const txt = (cmp ? '' : nm + ' · ') + Math.round(G.U.dist(pl.x, pl.y, nearP.x, nearP.y) / 32) + ' m', half = ctx.measureText(txt).width / 2 + 6;
+          const tx = G.U.clamp(ex - ca * 24, half, Math.max(half, w - half)) - ex;
+          outlined(ctx, txt, tx, -sn * 22 + 4, col, 3.5);
+          ctx.restore();
+        }
+      }
     }
 
     if (G.Coop.active) drawCoop(ctx, w, h, pl, px, coopTop, k);
