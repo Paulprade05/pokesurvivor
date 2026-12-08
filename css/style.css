@@ -5925,6 +5925,56 @@ body:has(> #scr-over:not(.hidden)) .ach-pop small { font-size: var(--fs-xs); }
   .pzm-box { --side: min(100cqw - 4px, 100cqh - 64px); }
   .pzm-key { align-self: stretch; max-height: none; overflow: visible; }
 }
+/* (1.5, bloque V) El botón «Pantalla grande» y el mapa grande (ui/bigmap.js): a pantalla completa, encima de todo, con
+   la barra de arriba (explorado, bioma, zoom, ✕), el panel de los lugares a la derecha, los botones de zoom y las pistas. */
+.pzm-big { margin: 0 0 12px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pzm-big kbd { margin-left: 4px; }
+.bigmap { position: fixed; inset: 0; z-index: 8500; background: #0a0c13; color: var(--ink); touch-action: none; user-select: none;
+  animation: bm-in .18s ease-out; }
+.bigmap.hidden { display: none; }
+@keyframes bm-in { from { opacity: 0; transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .bigmap { animation: none; } }
+.bigmap > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; cursor: grab; }
+.bigmap > canvas:active { cursor: grabbing; }
+.bm-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  background: linear-gradient(rgba(6, 8, 14, .88), rgba(6, 8, 14, 0)); pointer-events: none; }
+.bm-top > * { pointer-events: auto; }
+.bm-title { font: 800 var(--fs-l)/1 var(--font-display); margin-right: 6px; }
+.bm-chip { padding: 5px 10px; border-radius: 999px; background: rgba(20, 24, 36, .85); box-shadow: inset 0 0 0 1px var(--line-1);
+  font: 700 var(--fs-s)/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.bm-sp { flex: 1; }
+.bm-btn { min-width: 44px; height: 44px; border-radius: 12px; border: 0; background: rgba(20, 24, 36, .9); color: var(--ink);
+  font: 800 22px/1 var(--font-display); box-shadow: inset 0 0 0 2px var(--line-1), 0 4px 12px rgba(0, 0, 0, .4); cursor: pointer; }
+.bm-btn:hover { background: rgba(40, 48, 70, .95); }
+.bm-side { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 70px; bottom: 56px; width: min(270px, calc(var(--vw) * 40));
+  overflow-y: auto; overscroll-behavior: contain; padding: 12px; border-radius: 14px; background: rgba(14, 17, 27, .9);
+  box-shadow: inset 0 0 0 1px var(--line-1), 0 8px 24px rgba(0, 0, 0, .45); transition: transform .2s ease, opacity .2s ease; }
+.bigmap.no-side .bm-side { transform: translateX(110%); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .bm-side { transition: none; } }
+.bm-side ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 7px; }
+.bm-side li { display: flex; align-items: center; gap: 9px; font: 700 var(--fs-s)/1.2 var(--font-display); }
+.bm-side li > span:nth-child(2) { flex: 1; min-width: 0; }
+.bm-side li.off { color: var(--muted); }
+.bm-side li.off .pzm-dot { opacity: .6; }
+.bm-n { font-variant-numeric: tabular-nums; color: var(--muted); }
+.bm-selc { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; background: rgba(255, 255, 255, .05);
+  box-shadow: inset 3px 0 0 var(--c); }
+.bm-selc b { display: block; font: 800 var(--fs-m)/1.15 var(--font-display); }
+.bm-selc small { color: var(--muted); }
+.bm-tip { margin: 0; font-size: var(--fs-s); color: var(--muted); line-height: 1.3; }
+.bm-tools { position: absolute; left: max(12px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); display: grid; gap: 8px; }
+.bm-hint { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px;
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom)); background: linear-gradient(rgba(6, 8, 14, 0), rgba(6, 8, 14, .88));
+  font: 700 var(--fs-s)/1.2 var(--font-display); pointer-events: none; }
+.bm-hint kbd { margin-right: 2px; }
+/* Táctil: sin pistas de teclado (se toca, se arrastra y se pellizca); en un móvil de pie, el panel abajo y más bajo. */
+@media (pointer: coarse) { .bigmap[data-hint="kbd"] .bm-hint { display: none; } .bm-side { bottom: 12px; } }
+@media (max-aspect-ratio: 4/5) {
+  .bm-side { top: auto; left: 12px; right: 12px; width: auto; bottom: max(12px, env(safe-area-inset-bottom)); max-height: calc(var(--vh) * 34); }
+  .bigmap.no-side .bm-side { transform: translateY(110%); }
+  .bm-tools { top: auto; bottom: calc(var(--vh) * 34 + 24px); transform: none; }
+}
 /* (1.5, bloque H) Pausa, página 1: ataques y, debajo, las pasivas. En pantalla de ordenador (la interfaz ya crece con
    ella), las 4 pasivas en una fila y las filas de ataque más bajas: todo cabe sin bajar. */
 .pz-main > .pz-pases { margin-top: 12px; }
