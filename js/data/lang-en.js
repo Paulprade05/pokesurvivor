@@ -414,6 +414,7 @@ G.I18n.add({
   'Juego': 'Game', 'Idioma y la partida': 'Language and runs', 'Música y efectos': 'Music and effects', 'Calidad y rendimiento': 'Quality and performance',
   'Interfaz': 'Interface', 'Animaciones y tamaños': 'Animations and sizes', 'Mando, teclado y táctil': 'Controller, keyboard and touch',
   'Ver y jugar mejor': 'See and play better', 'Tu partida guardada': 'Your saved game', 'Versión y créditos': 'Version and credits',
+  'Siguiente nivel': 'Next level', 'Hasta el máximo': 'To max', 'Puedes comprar ya': 'You can buy now', 'Pokémon de la región': 'Pokémon in this region',
   'Volumen': 'Volume', 'Mundo': 'World', 'Rendimiento': 'Performance', 'Lo que ves al jugar': 'What you see while playing', 'Tamaños': 'Sizes',
   'Animaciones del mundo': 'World animations', 'Animaciones de la interfaz': 'Interface animations',
   'Las pantallas y ventanas entran con movimiento, las listas aparecen en cascada y lo que eliges con el mando se ilumina. Apagado: todo cambia al instante.': 'Screens and windows slide in, lists cascade in and whatever you select with the controller lights up. Off: everything changes instantly.',

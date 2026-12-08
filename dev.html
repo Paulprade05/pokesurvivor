@@ -674,12 +674,12 @@
     <header class="sheet-head">
       <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
       <h2>Misiones</h2>
-      <div class="sheet-row">
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span>
         <div class="tabs" id="goals-tabs" role="tablist">
           <button class="tab on" type="button" role="tab" data-tab="missions">Misiones</button>
           <button class="tab" type="button" role="tab" data-tab="ach">Logros</button>
           <button class="tab" type="button" role="tab" data-tab="profile">Perfil</button>
-        </div>
+        </div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span>
       </div>
     </header>
     <div id="goals-body" class="sheet-body goals-body"></div>
@@ -697,13 +697,13 @@
     <header class="sheet-head">
       <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
       <h2>Compendio</h2>
-      <div class="sheet-row">
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span>
         <div class="tabs cmp-tabs" id="cmp-tabs" role="tablist" aria-label="Compendio">
           <button class="tab on" type="button" role="tab" data-tab="moves" aria-controls="cmp-rows">Ataques</button>
           <button class="tab" type="button" role="tab" data-tab="passives" aria-controls="cmp-rows">Pasivas</button>
           <button class="tab" type="button" role="tab" data-tab="items" aria-controls="cmp-rows">Objetos</button>
           <button class="tab" type="button" role="tab" data-tab="mons" aria-controls="cmp-rows">Pokémon</button>
-        </div>
+        </div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span>
       </div>
     </header>
     <div class="cmp-main">
@@ -789,7 +789,7 @@
       <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
       <h2>Pokédex</h2>
       <span id="dex-total" class="dx-total"></span>
-      <div class="sheet-row"><div class="gen-tabs" id="dex-gens" role="tablist" aria-label="Región"></div></div>
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span><div class="gen-tabs" id="dex-gens" role="tablist" aria-label="Región"></div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span></div>
     </header>
     <div class="dex-main">
       <div class="dex-list" id="dex-list" data-nav data-nav-zone data-nav-first="#dex-grid .cell.on">
@@ -867,7 +867,7 @@
         <h2>Mejoras</h2>
         <p class="sub">Cada Pokémon tiene sus propias mejoras: sólo cuentan cuando juegas con él.</p>
       </div>
-      <div class="sheet-row"><div class="gen-tabs upg-tabs" id="upg-tabs" role="tablist" aria-label="Apartados"></div></div>
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span><div class="gen-tabs upg-tabs" id="upg-tabs" role="tablist" aria-label="Apartados"></div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span></div>
     </header>
     <div class="sheet-body upg-body">
       <div class="upg-mon" data-nav data-nav-zone data-nav-skip>
@@ -892,7 +892,7 @@
     <header class="sheet-head">
       <button class="icon-btn" type="button" data-back data-ico="back" aria-label="Volver" title="Volver"></button>
       <h2>Gacha</h2>
-      <div class="sheet-row"><div class="gen-tabs" id="gacha-gens" role="tablist" aria-label="Regiones"></div></div>
+      <div class="sheet-row tab-row"><span class="pad-hint tab-g" data-pad-act="tabPrev" aria-hidden="true"></span><div class="gen-tabs" id="gacha-gens" role="tablist" aria-label="Regiones"></div><span class="pad-hint tab-g" data-pad-act="tabNext" aria-hidden="true"></span></div>
     </header>
     <div class="sheet-body gacha-body">
       <!-- Cartel de la región: texto a un lado y sus legendarios (canvas a escala entera) al otro. -->
@@ -910,6 +910,12 @@
         <!-- Región anterior / siguiente (también deslizando el dedo por el cartel). -->
         <button class="gh-nav prev" type="button" id="gacha-prev" aria-label="Región anterior" title="Región anterior"></button>
         <button class="gh-nav next" type="button" id="gacha-next" aria-label="Región siguiente" title="Región siguiente"></button>
+      </section>
+      <!-- (v15-t, 08-12-2026) La colección de la región a la vista: los que tienes y las siluetas de los que faltan
+           (sólo en pantallas grandes; gacha-ui.js renderCol). -->
+      <section class="panel gacha-col" id="gacha-col" aria-labelledby="gacha-col-t">
+        <div class="gc-head"><b id="gacha-col-t">Pokémon de la región</b><small id="gacha-col-n"></small></div>
+        <div class="gc-grid" id="gacha-col-grid"></div>
       </section>
       <div class="gacha-info">
         <div class="panel gacha-pity">

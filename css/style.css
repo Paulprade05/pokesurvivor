@@ -7032,3 +7032,59 @@ body.no-uianim :is(.scr, #topbar, #pad-bar, .toast, .ach-pop), body.no-uianim :i
   #scr-settings .set-card.keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
   #scr-settings .set-card.keys > .key-row:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
 }
+
+/* ======================= Pantallas a lo consola (v15-t, 08-12-2026) =======================
+ * Pedido del dueño: «todas las pantallas me molestan… pokédex, mejoras, gacha, compendio, ajustes». Lo común:
+ *  - Las filas de pestañas llevan a cada lado el botón que las cambia (LB / RB del mando elegido), como la pausa.
+ *  - Los avisos de logro, con un menú abierto, van abajo a la derecha (encima de la barra del mando): arriba tapaban
+ *    las pestañas.  */
+.tab-row { display: flex; align-items: center; gap: 8px; }
+.tab-row > [role="tablist"] { flex: 0 1 auto; min-width: 0; }
+body.pad .tab-row > .tab-g { flex: none; }
+body.pad .tab-row > .tab-g .pbtn { min-width: 34px; }
+@media (min-width: 600px) and (min-height: 521px) {
+body:not(:has(> #topbar.hidden)):has(> .fs-scr:not(.hidden)) .ach-pop {
+    top: calc(var(--bar-h) + var(--sa-t) + 12px); bottom: auto; left: auto; right: max(24px, var(--sa-r)); transform: none; animation: pop .22s var(--ease-pop);
+  }
+}
+/* Pokédex: casillas algo más pequeñas en el ordenador (caben 6 por fila a 1280 y 8 a 1920: más Pokémon a la vista). */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .dx-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+}
+/* Mejoras: la ficha de la mejora elegida con el mando (menu.js upgDetail), completa. */
+body.pad .upg-detail:not(:empty) { gap: 10px; padding: 14px; align-content: start; }
+.upg-detail .ud-head { display: flex; align-items: center; gap: 10px; }
+.upg-detail .ud-head > div { display: grid; gap: 2px; min-width: 0; }
+.upg-detail .ud-head b { font-size: var(--fs-l); }
+.upg-detail .ud-lvl { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 10px; }
+.upg-detail .ud-lvl > small, .upg-detail .ud-kv > small { color: var(--muted); font-size: var(--fs-s); }
+.upg-detail .ud-lvl .upg-pips { grid-column: 1 / -1; }
+.upg-detail .ud-kv { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line-1); }
+.upg-detail .ud-kv b { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-size: var(--fs-m); }
+.upg-detail .ud-max { display: flex; align-items: center; gap: 6px; color: var(--gold); font-weight: 700; }
+.upg-detail .upg-cl { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+/* Gacha: la colección de la región bajo el cartel (gacha-ui.js renderCol), en el hueco que quedaba vacío. */
+.gacha-col { display: none; }
+@media (min-width: 900px) and (min-height: 600px) {
+  .gacha-body { grid-template-rows: auto minmax(0, 1fr); }
+  .gacha-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; grid-column: 1; grid-row: 2; padding: 12px 14px; }
+  .gacha-info { grid-column: 2; grid-row: 1 / span 2; }
+  .gacha-col .gc-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .gacha-col .gc-head small { color: var(--gold); font-weight: 700; }
+  .gacha-col .gc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; overflow-y: auto; scrollbar-width: thin; min-height: 0; }
+  .gc-cell { display: grid; place-items: center; aspect-ratio: 1; border-radius: 10px; background: rgba(9, 19, 12, .55); box-shadow: inset 0 0 0 1.5px var(--rc, var(--line-2)); }
+  .gc-cell.miss canvas { filter: brightness(0) invert(.32); opacity: .8; }
+  .gc-cell canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+  .gc-cell.r3 { --rc: #6fb8ff; } .gc-cell.r4 { --rc: #c49bff; } .gc-cell.r5 { --rc: #f2c35a; }
+}
+.tab-row.shop-tab-row > .shop-tabs { flex: 1 1 auto; }
+@media (max-width: 599px), (max-height: 520px) {
+  #scr-shop .shop-tab-row { position: sticky; top: 6px; z-index: 3; }
+  #scr-shop .shop-tab-row > .tabs.shop-tabs { position: static; }
+}
+/* Compendio: «Cómo sube» con la escalera de niveles y la tabla lado a lado en pantallas anchas. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .cmp-up { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
+  .cmp-up > :only-child { grid-column: 1 / -1; }
+  .cmp-up .cmp-stats { margin-top: 0; }
+}

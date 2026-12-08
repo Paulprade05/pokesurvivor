@@ -195,6 +195,8 @@ G.GachaUI = (() => {
       (shinies ? `<span class="gh-shiny" title="Shiny">${G.Icons.html('shiny', 18)}<b>${shinies}</b></span>` : '');
     $('gacha-owned-bar').firstChild.style.width = (all.length ? owned / all.length * 100 : 0) + '%';
 
+    renderCol(gen, all);
+
     // Legendarios: el más fuerte en el centro y por delante; los otros dos, mirándole.
     const feat = $('gacha-feat');
     feat.innerHTML = '';
@@ -250,6 +252,26 @@ G.GachaUI = (() => {
     fitFeat();
     showTab();
     G.UI.refreshCoins();
+  }
+
+  /** (v15-t, 08-12-2026) La colección de la región junto al cartel: por rareza, los que tienes con su sprite y los que
+   *  faltan en silueta, por número (borde del color de su rareza). Sólo se pinta si se ve (pantallas grandes). */
+  let colGen = 0, colOwned = -1;
+  function renderCol(gen, all) {
+    const box = $('gacha-col'), grid = $('gacha-col-grid');
+    if (!box || !grid) return;
+    const s = G.DB.save, owned = all.filter(p => s.owned[p.dex]).length;
+    $('gacha-col-n').textContent = owned + ' / ' + all.length;
+    if (!box.getClientRects().length || (colGen === gen && colOwned === owned)) return;
+    colGen = gen; colOwned = owned;
+    grid.innerHTML = '';
+    for (const p of all.slice().sort((a, b) => a.dex - b.dex)) {
+      const own = !!s.owned[p.dex], c = document.createElement('span');
+      c.className = 'gc-cell r' + p.rarity + (own ? '' : ' miss');
+      c.title = own ? p.name : '???';
+      c.appendChild(G.UI.spriteCanvas(p.dex, 40, 40, { scale: 1, silhouette: !own, shiny: !!(s.shiny && s.shiny[p.dex]) }));
+      grid.appendChild(c);
+    }
   }
 
   /**
