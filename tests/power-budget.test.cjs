@@ -23,9 +23,10 @@ test('el presupuesto cabe en sus límites y el juego de hoy cabe en el presupues
   const t = G.PowerBudget.total();
   for (const ax in G.PowerBudget.LIMIT) assert.ok(t[ax] <= G.PowerBudget.LIMIT[ax] + 1e-9, ax);
   // Las cifras que se explican en la nota del vault («Bloque A - Medir»).
-  assert.ok(Math.abs(t.dmg - 1.979) < 0.01, 'daño ×' + t.dmg);
-  assert.ok(Math.abs(t.def - 1.176) < 0.01, 'defensa ×' + t.def);
-  assert.equal(t.hp, 1.25);
+  // (Bloque U, 08-12-2026) Vitaminas al doble: antes ×1,979 / ×1,176 / ×1,25.
+  assert.ok(Math.abs(t.dmg - 2.238) < 0.01, 'daño ×' + t.dmg);
+  assert.ok(Math.abs(t.def - 1.429) < 0.01, 'defensa ×' + t.def);
+  assert.equal(t.hp, 1.5);
   for (const ax in G.PowerBudget.EXPECT) assert.ok(G.PowerBudget.EXPECT[ax] <= G.PowerBudget.LIMIT[ax], 'lo esperado dentro del límite: ' + ax);
 });
 
@@ -55,7 +56,7 @@ test('falla si algo se pasa', () => {
     g.CardRarity = { EXTRA: [0, 0.02, 0.05, 0.07], CAP: 0.2, AREA: 0.1 };
     g.Fortune = { MAX: 2 };
     g.Companion = { SHARE: 0.2 };
-    g.Vitamins = { VIT: { protein: { step: [0.02, 0.03, 0.04, 0.06], cap: 0.3 }, rarecandy: { step: [1], cap: 1 } } };
+    g.Vitamins = { VIT: { protein: { step: [0.02, 0.03, 0.04, 0.06], cap: 0.4 }, rarecandy: { step: [1], cap: 1 } } };
   });
   const bad = G.PowerBudget.verify(G).join('|');
   for (const re of [/EXTRA\[2\]/, /cartas CAP/, /suerte/, /compañero/, /protein cap/, /rarecandy sin presupuesto/]) assert.match(bad, re);
@@ -106,7 +107,7 @@ test('1.5: el presupuesto cabe y falla si algo se pasa', () => {
   const t = B.total15();
   // (bloque F) Sin tope de rareza (dueño, 03-12-2026): el daño de la 1.5 tiene su propio límite, el que aceptó (×2,15).
   for (const ax in B.V15.LIMIT) assert.ok(t[ax] <= B.V15.LIMIT[ax] + 1e-9, ax + ' ×' + t[ax]);
-  assert.equal(B.V15.LIMIT.dmg, 2.4); assert.equal(B.V15.CARD_CAP, null);
+  assert.equal(B.V15.LIMIT.dmg, 2.7); assert.equal(B.V15.CARD_CAP, null);
   for (const ax of ['def', 'hp', 'spd']) assert.equal(B.V15.LIMIT[ax], B.LIMIT[ax]);
   for (const k in B.V15.OUTCOME) assert.ok(B.V15.OUTCOME[k].max != null || B.V15.OUTCOME[k].min != null, k);
   // Rareza cargada en el juego (cuando la haga el bloque F) por encima de lo decidido.

@@ -30,7 +30,9 @@
  */
 G.PowerBudget = (() => {
   /** Lo máximo que puede crecer cada eje sobre hoy, sumando todo lo de la 1.0. */
-  const LIMIT = { dmg: 2.0, def: 1.25, hp: 1.35, spd: 1.2 };
+  // (1.5, bloque U, 08-12-2026) El dueño pidió el doble de tope en las vitaminas («pasa de un 15 % de ataque físico a un 30 %,
+  //  con el resto haz lo mismo de forma proporcional»): los límites suben para que quepan (antes ×2 / ×1,25 / ×1,35 / ×1,2).
+  const LIMIT = { dmg: 2.25, def: 1.43, hp: 1.5, spd: 1.3 };
   /** Lo que se espera ver en las partidas del bot (mediana del final): si se pasa, hay que mirar. */
   const EXPECT = { dmg: 1.5, def: 1.15, hp: 1.2 };
 
@@ -42,13 +44,14 @@ G.PowerBudget = (() => {
   // ---- Vitaminas (templo y tienda, bloque E): cada toma suma step[rareza] hasta cap (tope por vitamina) ----
   // Más PP: +1 a la cantidad de un ataque, sin el tope de Réplica (dueño, 24-11-2026); su tope es el suyo (cap).
   //   Su daño «equivalente» (dmgEq): +1 proyectil en 1 de 4 ataques que lanza ~4 → +6,25 % por toma.
+  // (Bloque U, 08-12-2026, dueño) Topes al doble: Más PS 25 → 50 %, el resto 15 → 30 %. Más PP sigue en 2 (+2 proyectiles).
   const VIT = {
-    hpup:    { stat: 'hp',     step: [0.03, 0.05, 0.07, 0.10], cap: 0.25 },
-    protein: { stat: 'atkP',   step: [0.02, 0.03, 0.04, 0.06], cap: 0.15 },
-    calcium: { stat: 'atkS',   step: [0.02, 0.03, 0.04, 0.06], cap: 0.15 },
-    iron:    { stat: 'redP',   step: [0.02, 0.03, 0.04, 0.06], cap: 0.15 },
-    zinc:    { stat: 'redS',   step: [0.02, 0.03, 0.04, 0.06], cap: 0.15 },
-    carbos:  { stat: 'spd',    step: [0.02, 0.03, 0.04, 0.06], cap: 0.15 },
+    hpup:    { stat: 'hp',     step: [0.03, 0.05, 0.07, 0.10], cap: 0.50 },
+    protein: { stat: 'atkP',   step: [0.02, 0.03, 0.04, 0.06], cap: 0.30 },
+    calcium: { stat: 'atkS',   step: [0.02, 0.03, 0.04, 0.06], cap: 0.30 },
+    iron:    { stat: 'redP',   step: [0.02, 0.03, 0.04, 0.06], cap: 0.30 },
+    zinc:    { stat: 'redS',   step: [0.02, 0.03, 0.04, 0.06], cap: 0.30 },
+    carbos:  { stat: 'spd',    step: [0.02, 0.03, 0.04, 0.06], cap: 0.30 },
     ppup:    { stat: 'amount', step: [1, 1, 1, 1], cap: 2, dmgEq: 0.0625 }
   };
 
@@ -75,8 +78,10 @@ G.PowerBudget = (() => {
       : { stat: VIT[id].stat, step: VIT[id].step.map(x => Math.round((x + ADD) * 100) / 100), cap: VIT[id].cap };
     return {
       VIT_ADD: ADD, VIT: VIT15,
-      // Más PP: +1 de cantidad, tope 2 tomas como hoy; sale aunque no sirva y va a un ataque al azar (misma probabilidad).
-      PPUP: { random: true, noEffectOk: true },
+      // Más PP: +1 de cantidad, tope 2 tomas; va a un ataque al azar (misma probabilidad) entre los que lanzan varios.
+      // (Bloque U, 08-12-2026, dueño: «que solo se pueda aplicar a ataques que le afecten los proyectiles».) Antes salía
+      // aunque no sirviera; ahora sólo se ofrece si tienes alguno.
+      PPUP: { random: true, noEffectOk: false },
       // Rareza: multiplica lo que sube el nivel (común, raro, épico, legendario); sustituye CARD.EXTRA de la 1.0. Las mejoras que
       // no son números: la rareza da daño (CARD_DMG_NONNUM, el extra de la 1.0). La lee G.CardRarity (bloque F, 03-12-2026).
       // CARD_CAP: lo que puede sumar la rareza a UN ataque. El dueño eligió SIN TOPE (03-12-2026, bloque F): null. Para el máximo
@@ -88,7 +93,8 @@ G.PowerBudget = (() => {
       // percentil 90 de lo que suma un ataque de 7 cartas con la suerte al tope (0,257 → 0,400, simulación): 0,24 → 0,37, y el
       // límite de daño de la 1.5 sube de ×2,15 a ×2,4 para que quepa (el dueño lo aceptó el 07-12-2026).
       CARD_MULT: [1, 1.2, 1.5, 2], CARD_DMG_NONNUM: [0, 0.03, 0.06, 0.10], CARD_CAP: null, CARD_REAL: 0.37,
-      LIMIT: Object.assign({}, LIMIT, { dmg: 2.4 }),
+      // (Bloque U) ×2,4 → ×2,7 para que quepan las vitaminas al doble.
+      LIMIT: Object.assign({}, LIMIT, { dmg: 2.7 }),
       // Proyectiles con decimales: se lanza la parte entera; el anfitrión acepta cantidades con decimales (netPass).
       DECIMALS: { floor: true },
       // Kecleon: 2 objetos, 2 vitaminas, suerte, maldición; curarte sólo con menos de la mitad de vida; sin huevos;

@@ -67,8 +67,8 @@
  *     trampa     santuario maldito con la maldición al tope (G.Curse.level >= G.Curse.MAX): sigue sin used y su pantalla trae
  *                una carta data-kind="trap" («Ofrenda»); aceptada, encierra 10 s en su zona.
  *     vinculo    Kecleon: carta data-kind="bond" con data-price; comprada, sale #scr-bond como en la grieta.
- *     masPP      Más PP (vitamina ppup) se ofrece aunque no sirva y va a un ataque al azar: el bot la valora según la parte
- *                de sus ataques con cantidad.
+ *     masPP      Más PP (vitamina ppup) va a uno al azar de los ataques que lanzan varios y sólo se ofrece si tiene alguno
+ *                (bloque U).
  *     buscar     encuentros en sitios al azar de todo el mapa: el bot sólo «ve» los que tiene en pantalla (G.Camera.sees), su
  *                columna de luz si asoma (G.Encounters.COL_H, bloque D) o a G.Encounters.MARK_R si algún bloque lo da; se acuerda
  *                de ellos y, si no ve nada, explora lo que no ha pisado.
@@ -455,8 +455,8 @@ BOT.pick = function (cards, cardInfo) {
     const PB = G.PowerBudget || {}, min = BOT.dmin(), hp = BOT.hpFrac();
     const coins = G.Encounters && G.Encounters.purse ? G.Encounters.purse(pl) : pl.coins || 0;
     const atks = pl.moves.filter(m => !BOT.isSupport(m)), phys = atks.length ? atks.filter(m => m.cat === 'physical').length / atks.length : 0.5;
-    // (1.5, masPP) Parte de sus ataques que tienen cantidad (Más PP va a uno al azar).
-    const ppShare = BOT.v15.masPP ? (atks.length ? atks.filter(m => typeof m.count === 'number' && G.Moves.passiveKeys(m.kind, 'amt').includes('count')).length / atks.length : 0) : undefined;
+    // (1.5, masPP) Más PP va a uno al azar de los ataques que lanzan varios (bloque U): sirve siempre que tenga alguno.
+    const ppShare = BOT.v15.masPP ? (G.Vitamins.ppMoves(pl).length ? 1 : 0) : undefined;
     const vitOk = c => BotDecide.vitamin([c], pl.vit || {}, PB.VIT || {}, phys, BOT.style, ppShare) === 0;
     const curseOk = () => BotDecide.curse({ hpFrac: hp, minute: min, upg: BOT.upg, recentFalls: window.V ? V.deaths.filter(d => d > min * 60 - 120).length : 0,
       level: pl.curse || 0, cap: (G.Curse && G.Curse.MAX) || 3, style: BOT.style, roll: Math.random(), force: BOT.force.curse });

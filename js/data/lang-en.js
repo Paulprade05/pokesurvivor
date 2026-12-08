@@ -3310,7 +3310,7 @@ G.I18n.add({
   'Reto superado, pero estabas fuera del círculo': 'Challenge cleared, but you were outside the circle', 'Reto fallido': 'Challenge failed',
   'Has salido del templo: vuelve a empezar': 'You left the temple: it starts over',
   // (1.5, bloque C) Encuentros: reto con premio para elegir, Ofrenda, vínculo de Kecleon, Smeargle con fusionados y Más PP al azar.
-  '+1 de cantidad a uno de tus ataques al azar (si lanza varios)': '+1 amount to one of your attacks at random (if it fires several)',
+  '+1 proyectil a uno de tus ataques que lanzan varios, al azar': '+1 projectile to one of your multi-shot attacks, at random',
   'Más PP: +1 de cantidad a {x}': 'PP Up: +1 amount to {x}', 'Más PP: {x} no lanza varios, no hace nada': 'PP Up: {x} doesn\'t fire several, no effect',
   'Más PP: no hace nada': 'PP Up: no effect',
   '¡Ofrenda! Aguanta {x} s encerrado': 'Offering! Hold out {x} s locked in', 'Ofrenda fallida': 'Offering failed',

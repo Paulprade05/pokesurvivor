@@ -21,7 +21,7 @@
  *   reto       (C) premio del reto: elegir 1 de 1/2/3 objetos (reward); el reto sale al azar: va a por él con vida
  *   trampa     (C) santuario maldito con la maldición al tope: «Ofrenda», 10 s encerrado por monedas (trap)
  *   vinculo    (C) Kecleon vende un vínculo de fusión (shop, kind 'bond')
- *   masPP      (C) Más PP sale aunque no sirva y va a un ataque al azar: vale según la parte de ataques con cantidad (vitamin)
+ *   masPP      (C, U) Más PP va a uno al azar de los ataques que lanzan varios; sin ninguno no sale (vitamin)
  *   buscar     (C) encuentros al azar por el mapa: sólo ve lo que tiene en pantalla y explora lo que no ha pisado (explore)
  */
 (function (root) {
