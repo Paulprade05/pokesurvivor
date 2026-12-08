@@ -51,3 +51,11 @@ test('partida con niveles ya comprados: paga según lo que lleva', () => {
   assert.strictEqual(U.cost('spd', 0, n), Math.round(raw('spd', 0) * U.mult(30) / 10) * 10);
   assert.ok(U.cost('spd', 0, n) > U.cost('spd', 0, 0));
 });
+
+// (1.5, bloque P) «Suerte y maldición»: +8 % de suerte y +1 de maldición por nivel, hasta 3.
+test('Suerte y maldición: suerte y maldición desde el principio, con su tope', () => {
+  assert.strictEqual(U.BY.lcurse.max, 3);
+  assert.deepStrictEqual([U.perks({}).fortune, U.perks({}).curse], [0, 0]);
+  assert.deepStrictEqual([U.perks({ lcurse: 2 }).fortune, U.perks({ lcurse: 2 }).curse], [0.16, 2]);
+  assert.deepStrictEqual([U.perks({ lcurse: 99 }).fortune, U.perks({ lcurse: 99 }).curse], [0.24, 3]);
+});

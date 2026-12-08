@@ -6,6 +6,25 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-07', title: ["Más mapa descubierto", "More of the map uncovered"], chg: [
+    ["Pausa › Mapa: la niebla se quita mucho más fácil. Al andar descubres más que lo que se ve en la pantalla (unas 3 veces más zona que antes), así que el mapa enseña lo que hay un poco más allá de la cámara.",
+     "Pause › Map: the fog clears much more easily. As you walk you uncover more than what's on screen (about 3 times more area than before), so the map shows what lies a bit beyond the camera."]] },
+  { d: '2026-12-07', title: ["Elige tu movimiento Z", "Pick your Z-Move"], new: [
+    ["Si tienes varios Cristales Z y llevas 2 ataques de un segundo tipo, la partida se para y te pregunta qué movimiento Z quieres usar. Vuelve a preguntar cada vez que se te active uno más, y el elegido se queda mientras tengas sus 2 ataques.",
+     "If you have several Z-Crystals and get 2 moves of a second type, the run pauses and asks which Z-Move you want to use. It asks again each time another one turns on, and your choice stays while you keep its 2 moves."]] },
+  { d: '2026-12-07', title: ["Suerte y maldición, rarezas más fuertes", "Luck and curse, stronger rarities"], new: [
+    ["Mejoras › Botín y cartas: nueva mejora «Suerte y maldición» (3 niveles). Cada nivel: empiezas la partida con +8 % de suerte y un nivel de maldición más (enemigos más duros, +9 % de experiencia, +12 % de monedas y otro +6 % de suerte). En grupo la maldición es la del anfitrión.",
+     "Upgrades › Loot and cards: new «Luck and curse» upgrade (3 levels). Each level: you start the run with +8% luck and one more curse level (tougher enemies, +9% experience, +12% coins and another +6% luck). In a group the curse is the host's."]],
+  chg: [
+    ["Las rarezas se notan mucho más. Cartas de mejora de ataque: rara ×1,2, épica ×1,5 y legendaria ×2 (antes ×1,15 / ×1,3 / ×1,6); una legendaria «+1 proyectil» da +2. Si la mejora no tiene números, +3 / +6 / +10 % de daño (antes +2 / +4 / +7 %).",
+     "Rarities feel much stronger. Attack upgrade cards: rare ×1.2, epic ×1.5 and legendary ×2 (before ×1.15 / ×1.3 / ×1.6); a legendary «+1 projectile» gives +2. If the upgrade has no numbers, +3 / +6 / +10% damage (before +2 / +4 / +7%)."],
+    ["Objetos: común ×0,8, raro ×1,15, épico ×1,55 y legendario ×2 (antes ×0,85 / ×1,1 / ×1,35 / ×1,65). Los topes de los objetos no cambian.",
+     "Items: common ×0.8, rare ×1.15, epic ×1.55 and legendary ×2 (before ×0.85 / ×1.1 / ×1.35 / ×1.65). Item caps don't change."]] },
+  { d: '2026-12-07', title: ["Mejoras bien en el ordenador", "Upgrades fixed on PC"], fix: [
+    ["Mejoras en el ordenador: los botones «Elegir» (movimiento inicial, segundo movimiento inicial, Veto, Cristales Z y megapiedra o Pulsera Z) salían transparentes y encima del texto de su tarjeta. Ahora son botones normales, debajo.",
+     "Upgrades on PC: the «Choose» buttons (starting move, second starting move, Veto, Z-Crystals and Mega Stone or Z-Ring) were transparent and on top of their card's text. Now they're normal buttons, below it."],
+    ["Cartas de nivel: el aviso de logro ya no tapa «Cambiar opciones» ni «Descartar»; sale en una esquina.",
+     "Level-up cards: the achievement pop-up no longer covers «Reroll» or «Discard»; it shows in a corner."]] },
   { d: '2026-12-07', title: ["Lugares fijos desde el principio", "Fixed places from the start"], chg: [
     ["Templos, santuarios de reto y malditos, Kecleon, Chansey, Smeargle y Porygon ya no salen con el tiempo: están en el mapa desde el minuto 0, cada uno en un sitio fijo de la partida, repartidos por todo el mapa. Sólo tienes que encontrarlos. Sólo los jefes y las grietas siguen saliendo con el tiempo.",
      "Temples, challenge and cursed shrines, Kecleon, Chansey, Smeargle and Porygon no longer show up over time: they're on the map from minute 0, each in a fixed spot for the run, spread across the whole map. You just have to find them. Only bosses and rifts still appear over time."],

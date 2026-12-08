@@ -26,8 +26,8 @@ const P0 = { area: 1, dur: 1, amt: 0, pspd: 1 };
 const withCount = () => Object.keys(M.BY_ID).find(id => { const u = M.BY_ID[id].ups[0]; return u && u.m.count === 1 && !M.nonAttacking(M.BY_ID[id].kind); });
 
 test('rareza suave del dueño, sin tope, y el presupuesto 1.5 lo cuenta (límite ×2,15 aceptado)', () => {
-  assert.deepEqual(J(C.MULT), [1, 1.15, 1.3, 1.6]);
-  assert.deepEqual(J(C.NONNUM), [0, 0.02, 0.04, 0.07]);
+  assert.deepEqual(J(C.MULT), [1, 1.2, 1.5, 2]);
+  assert.deepEqual(J(C.NONNUM), [0, 0.03, 0.06, 0.1]);
   assert.equal(C.CAP15, null, 'sin tope (decisión del dueño 03-12-2026)');
   const B = G.PowerBudget;
   assert.deepEqual(J(B.verify15(G)), []);
@@ -49,7 +49,7 @@ test('scaleUp: lo que multiplica va de v a 1 + (v − 1)·k, lo que suma ×k; s�
   // Sin números que agrandar: daño de más.
   assert.equal(M.scaleUp({ arc: 9 }, 1.3).num, false);
   const def = { ups: [{ m: { arc: 9 } }] };
-  assert.ok(near(M.upMods(def, 0, 3).dmg, 1.07) && near(M.upMods(def, 0, 2).dmg, 1.04));
+  assert.ok(near(M.upMods(def, 0, 3).dmg, 1.1) && near(M.upMods(def, 0, 2).dmg, 1.06));
   assert.equal(M.upMods(def, 0, 0), def.ups[0].m);
   // Ninguna recarga de la escalera baja de la mitad con la legendaria.
   for (const id in M.BY_ID) for (const u of M.BY_ID[id].ups) {
@@ -58,22 +58,22 @@ test('scaleUp: lo que multiplica va de v a 1 + (v − 1)·k, lo que suma ×k; s�
   }
 });
 
-test('decimales: +1 proyectil épico da +1,3; dos épicos lanzan uno más (se lanza la parte entera)', () => {
+test('decimales: +1 proyectil épico da +1,5; dos épicos lanzan uno más (se lanza la parte entera)', () => {
   const id = withCount();
   assert.ok(id, 'hay un ataque con +1 de cantidad');
   const m = M.instance(id, 1), c0 = m.count;
   M.levelUp(m, 2);
   assert.equal(m.lvl, 2, 'un nivel, nunca dos');
-  assert.ok(near(m.count, c0 + 1.3), m.count);
+  assert.ok(near(m.count, c0 + 1.5), m.count);
   assert.deepEqual(J(m.rr), [2]);
   M.rebake(m, P0);
-  assert.ok(near(m.count, c0 + 1.3), 'rebake conserva la rareza: ' + m.count);
-  assert.ok(near(M.levelCount(m), c0 + 1.3));
+  assert.ok(near(m.count, c0 + 1.5), 'rebake conserva la rareza: ' + m.count);
+  assert.ok(near(M.levelCount(m), c0 + 1.5));
   // El combate lanza la parte entera: `count | 0` en todas las familias.
   const cb = source('js/systems/combat.js');
   assert.ok(!/Math\.max\(\d, m\.count\)/.test(cb), 'nada lanza m.count con decimales');
   // instance con la misma rareza = lo mismo.
-  assert.ok(near(M.instance(id, 2, [2]).count, c0 + 1.3));
+  assert.ok(near(M.instance(id, 2, [2]).count, c0 + 1.5));
   // Común: como siempre.
   const k = M.instance(id, 1); M.levelUp(k, 0); assert.equal(k.count, c0 + 1); assert.equal(k.rr, undefined);
 });
@@ -84,15 +84,15 @@ test('preview: «antes → después» de la carta con su rareza, igual que lo qu
   const pv = M.preview(m, 3, P0);
   M.levelUp(m, 3); M.rebake(m, P0);
   assert.ok(near(pv.b.count, m.count) && near(pv.b.dmg, m.dmg), 'la carta dice lo que da');
-  assert.ok(near(pv.a.count + 1.6, pv.b.count));
+  assert.ok(near(pv.a.count + 2, pv.b.count));
   const top = M.instance(id, M.BY_ID[id].maxLvl);
   assert.equal(M.preview(top, 1, P0), null, 'al máximo, nada');
 });
 
-test('cartas: la de subir un ataque lleva su rareza, la aplica y la cuenta (m.rc); texto «Mejora ×1,3»', () => {
+test('cartas: la de subir un ataque lleva su rareza, la aplica y la cuenta (m.rc); texto «Mejora ×1,5»', () => {
   assert.equal(C.text(0), '');
-  assert.equal(C.text(2), 'Mejora ×1,3');
-  assert.equal(C.text(3, false), '+7 % de daño');
+  assert.equal(C.text(2), 'Mejora ×1,5');
+  assert.equal(C.text(3, false), '+10 % de daño');
   const id = withCount(), m = M.instance(id, 1);
   const pl = { mon: { dex: 1, types: [m.type] }, moves: [m], slots: [[m]], maxMoves: 4, statsTaken: {}, banned: new Set(), fortune: 1,
                pass: P0, hasMove: x => x === id };
@@ -101,10 +101,10 @@ test('cartas: la de subir un ataque lleva su rareza, la aplica y la cuenta (m.rc
   let up;
   for (let i = 0; i < 500 && !(up && up.r === 3); i++) up = G.LevelUp.offer(pl, 99).find(x => x.type === 'up');
   assert.equal(up.r, 3);
-  assert.equal(up.rx, 'Mejora ×1,6');
+  assert.equal(up.rx, 'Mejora ×2');
   const c0 = m.count;
   up.apply(pl);
-  assert.ok(near(m.count, c0 + 1.6) && m.lvl === 2);
+  assert.ok(near(m.count, c0 + 2) && m.lvl === 2);
   assert.deepEqual(J(m.rc), [0, 0, 0, 1]);
   assert.equal(C.best(m), 3);
 });

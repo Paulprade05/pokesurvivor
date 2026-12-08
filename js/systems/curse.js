@@ -55,14 +55,15 @@ G.Curse = (() => {
     pl.curse = n;
   }
 
-  /** El nivel pasa a n (sólo sube): premios a tu jugador por cada nivel nuevo, aviso y registro. */
-  function setLevel(n) {
+  /** El nivel pasa a n (sólo sube): premios a tu jugador por cada nivel nuevo, aviso y registro. quiet: sin sonido ni efectos
+   *  (al empezar la partida con la mejora «Suerte y maldición»; el aviso sí sale). */
+  function setLevel(n, quiet) {
     n = Math.max(0, Math.min(MAX, n | 0));
     if (n <= lv) return false;
     const pl = G.Game.player;
     while (lv < n) { lv++; gift(pl, lv); G.Reg.v1.curse(lv, true); }
-    G.Audio.sfx('boss');
-    if (pl) {
+    if (!quiet) G.Audio.sfx('boss');
+    if (pl && !quiet) {
       G.FX.ring(pl.x, pl.y - 10, 10, 150, COL, 0.7, 5);
       G.FX.burst(pl.x, pl.y - pl.bodyH * 0.6, COL, 22, 160);
     }

@@ -255,6 +255,38 @@ G.EvoUI = (() => {
     open(el);
   }
 
+  /**
+   * (07-12-2026) Los movimientos Z que tienes listos (tipos con su cristal y 2 ataques): cuál quieres.
+   * cur: el que va ahora. cb(tipo) al elegir. Cada carta: el cristal, su tipo, el movimiento y qué hace.
+   */
+  function showZ(pl, types, cur, cb) {
+    const el = screen();
+    choiceCb = cb; choiceOpts = types.slice();
+    $('evo-title').textContent = T('¡Tienes varios movimientos Z!');
+    $('evo-sub').textContent = T('Elige qué tipo de movimiento Z quieres usar');
+    $('evo-ico').innerHTML = G.Icons.html('zring', 30);
+    const box = $('evo-cards');
+    box.innerHTML = '';
+    box.classList.toggle('many', types.length > 3);
+    box.classList.add('guard');
+    types.forEach((t, i) => {
+      const d = G.Moves.Z[t], col = G.U.TYPE_COLOR[t];
+      const c = document.createElement('div');
+      c.className = 'card pick-card evo-card z-card';
+      c.style.setProperty('--i', i);
+      c.style.setProperty('--pc', col);
+      c.dataset.sfx = 'none';
+      c.innerHTML = `<span class="key">${i + 1}</span>
+        <span class="pc-art"><span class="ico-tile pc-ico tint" style="--tile-c:${col}">${G.Icons.html('z:' + t, 48)}</span></span>
+        <span class="pc-txt"><span class="nm">${esc(T(d.name))}</span><span class="pc-chips">${G.UI.typeChips([t])}</span>
+        <span class="ds evo-how">${esc(T(d.desc))}</span>
+        ${t === cur ? `<span class="evo-hint">${T('El que llevas ahora')}</span>` : ''}</span>`;
+      c.onclick = () => pick(i);
+      box.appendChild(c);
+    });
+    open(el);
+  }
+
   // (No está en la lista de G.UI.show: se abre y se cierra aquí.)
   function open(el) {
     el.classList.remove('hidden');
@@ -361,6 +393,6 @@ G.EvoUI = (() => {
     G.Spawner.say(G.I18n.f('Empiezas como {x}: evoluciona en la partida', T(NAME(pl.form))), 3.2, true);
   }
 
-  return { howHtml, dexLine, evolved, mateEvolved, tick, showChoice, showMega, pick, closeChoice, isOpen,
+  return { howHtml, dexLine, evolved, mateEvolved, tick, showChoice, showMega, showZ, pick, closeChoice, isOpen,
            dropItem, itemTick, drawable, clear, startHint, itemName };
 })();

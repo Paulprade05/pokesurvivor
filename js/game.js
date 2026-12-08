@@ -432,6 +432,11 @@ G.Game = (() => {
     // Registro de la partida (core/registro.js): lo que pasa en ella, para estudiarla luego.
     try { G.Reg.start(pl, { chosen, coop, upg: G.DB.upgradesOf(chosen), seed: G.World.seed }); }
     catch (e) { console.error('[Game] no se pudo empezar el registro:', e); }
+    // (1.5, bloque P) Mejora «Suerte y maldición»: la suerte, tuya; la maldición, del grupo.
+    if (perks.fortune) G.Fortune.add(pl, perks.fortune);
+    // En cooperativo, la del anfitrión, que viaja en el arranque (cfg.curse, social-ui.js): cada uno la pone y se da sus premios.
+    const curse0 = coop ? (coop.curse | 0) : perks.curse;
+    if (curse0 && G.Curse) G.Curse.setLevel(curse0, true);
     bwNext = performance.now() + 4000; bwHits = 0; bwStep = 0; goodX = pl ? pl.x : 0; goodY = pl ? pl.y : 0;
   }
 
@@ -505,24 +510,33 @@ G.Game = (() => {
    * Megaevolución con dos megas (Charizard y Mewtwo: X e Y): se elige con la misma carta que
    * las ramas; mientras, todo parado. cb(id) al elegir. → false si no se puede abrir ahora.
    */
-  let megaPick = false;
-  function offerMega(ids, cb) {
+  let megaPick = false, pickCancel = null;
+  function offerMega(ids, cb) { return offerCard((done) => G.EvoUI.showMega(pl, ids, done), cb, null, 'mega'); }
+  /**
+   * (07-12-2026) Tipo del movimiento Z, cuando tienes listos los de dos cristales o más (combat.js, zTick):
+   * la misma carta; cur, el que va ahora. cb(tipo) al elegir; si se cierra sin elegir, onCancel.
+   */
+  function offerZ(types, cur, cb) {
+    return offerCard((done) => G.EvoUI.showZ(pl, types, cur, done), cb,
+      () => { if (pl && pl.z && !pl.z.pick) pl.z.ask = types; }, 'tipo Z');
+  }
+  function offerCard(show, cb, onCancel, what) {
     if (!pl || pl.dead || state !== 'playing' || G.EvoUI.isOpen()) return false;
     if (['scr-bond', 'scr-pause', 'scr-item', 'scr-levelup', 'scr-encounter'].some(G.UI.isOpen)) return false;
     state = 'choice';
-    megaPick = true;
+    megaPick = true; pickCancel = onCancel;
     if (G.Coop.active) G.Coop.holdStart();
     const end = () => {
-      megaPick = false;
+      megaPick = false; pickCancel = null;
       if (state === 'choice') state = holdBy.length ? 'held' : 'playing';
       if (G.Coop.active) G.Coop.holdEnd();
       afterLevelUp();
     };
     try {
       G.Audio.sfx('confirm');
-      G.EvoUI.showMega(pl, ids, id => { try { cb(id); } finally { end(); } });
+      show(id => { try { cb(id); } finally { end(); } });
     } catch (e) {
-      console.error('[Game] no se pudo abrir la elección de mega:', e);
+      console.error('[Game] no se pudo abrir la elección de ' + what + ':', e);
       G.EvoUI.closeChoice();
       end();
       return false;
@@ -534,7 +548,7 @@ G.Game = (() => {
   function cancelEvo() {
     if (!G.EvoUI.isOpen()) return;
     G.EvoUI.closeChoice();
-    if (megaPick) megaPick = false;
+    if (megaPick) { megaPick = false; const c = pickCancel; pickCancel = null; if (c) c(); }
     else if (pl && pl.evo) pl.evo.wait = null;
     if (G.Coop.active) G.Coop.holdEnd();
   }
@@ -1941,7 +1955,7 @@ G.Game = (() => {
   })();
 
   return {
-    init, startRun, everyone, levelXp, flash, offerBond, offerMega,
+    init, startRun, everyone, levelXp, flash, offerBond, offerMega, offerZ,
     /** (1.0, bloque E) Un objeto que te dan (Kecleon, el santuario de reto): como cogerlo del suelo. */
     giveItem(k) { if (pl && state !== 'over' && state !== 'ui') offerItem(k); },
     /**

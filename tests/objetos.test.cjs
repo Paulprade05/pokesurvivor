@@ -100,12 +100,12 @@ test('segundo hueco: sólo con los 4 movimientos fusionados; ponerse y quitarse 
   assert.equal(p.items.length, 2);
   assert.ok(p.hasItem('choiceband') && p.hasItem('metalcoat'));
   assert.equal(p.item, 'choiceband', 'pl.item: el primero (habilidades y registro)');
-  assert.ok(near(p.atkMul, 1 + 0.4 * 1.1));
+  assert.ok(near(p.atkMul, 1 + 0.4 * 1.15));
   assert.ok(p.maxHp > 200 && p.dmgReduce > 0);
   // Cambiar el del 2.º hueco: el viejo se va del todo (y su vida de más).
   p.equipAt(1, 'quickclaw:0');
   assert.ok(!p.hasItem('metalcoat') && near(p.maxHp, 200) && near(p.dmgReduce, 0));
-  assert.ok(near(p.cdMul, 1 - 0.2 * 0.85));
+  assert.ok(near(p.cdMul, 1 - 0.2 * 0.8));
   // Quitárselo todo: como al empezar.
   p.equipAt(1, null); p.equipAt(0, null);
   assert.equal(p.items.length, 0);

@@ -32,6 +32,11 @@ G.Upgrades = (() => {
     { id: 'xp',     grp: 'run',   icon: 'exp', name: 'Sabiduría',      unit: '+5% experiencia',    max: 8,  base: 100, grow: 1.42 },
     { id: 'coins',  grp: 'run',   icon: 'coin', name: 'Fortuna',        unit: '+8% Pokémonedas',    max: 8,  base: 120, grow: 1.45 },
     { id: 'reroll', grp: 'run',   icon: 'reroll', name: 'Cambio de cartas', unit: '+1 cambio de cartas de nivel por run', max: 5, base: 150, grow: 1.6 },
+    // (1.5, bloque P, 07-12-2026, lo pidió el dueño) Empiezas con suerte y maldición (G.Fortune, G.Curse): cada nivel, +8 % de
+    // suerte y +1 nivel de maldición (que da sus premios de siempre, también su +6 % de suerte). En cooperativo la maldición es
+    // del grupo y la pone el anfitrión con la suya; la suerte, cada uno la suya.
+    { id: 'lcurse', grp: 'run',   icon: 'curse', name: 'Suerte y maldición', unit: '+8% suerte y +1 nivel de maldición', max: 3, base: 250, grow: 1.7,
+      desc: 'Empiezas la partida con más suerte (mejores rarezas) y maldita: enemigos más duros, más experiencia y monedas. En cooperativo la maldición la pone el anfitrión' },
     { id: 'ban',    grp: 'run',   icon: 'ban', name: 'Veto',           unit: 'Bloquea 1 movimiento: no te sale en las cartas', max: 3, base: 300, grow: 1.9 },
     { id: 'moves',  grp: 'moves', icon: 'cards', name: 'Repertorio',     unit: 'Empiezas con 2 movimientos', max: 1, base: 1500, grow: 1 },
     // 19-10-2026: se compra una vez y luego se elige gratis (save.pstart, ver G.startMoveOf).
@@ -81,6 +86,8 @@ G.Upgrades = (() => {
       crit: L('crit') * 0.03,
       rerolls: L('reroll'),
       bans: L('ban'),
+      fortune: r2(L('lcurse') * 0.08),
+      curse: L('lcurse'),
       // Pasivos con los que empiezas (pl.pass): duración, velocidad de proyectiles y cantidad.
       passDur: r2(1 + L('dur') * PASS_PER.dur),
       passSpd: r2(1 + L('pspd') * PASS_PER.pspd),
