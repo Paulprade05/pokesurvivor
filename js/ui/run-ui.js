@@ -517,6 +517,9 @@ G.RunUI = (() => {
           <div class="ov-coins-txt"><span class="ov-lbl">Pokémonedas ganadas</span><b class="ov-big">+${n(r.coins)}</b><small>${r.breakdown}</small></div>
           ${tickets}
         </div>`;
+    // (Repaso, 08-12-2026) Daño por minuto, nivel y vida y momentos clave de esta partida (ui/review-ui.js).
+    let review = '';
+    try { if (G.Reg.lastRun && G.Review) review = G.Review.html(G.Reg.lastRun); } catch (e) { console.warn('[Repaso]', e); }
     $('over-stats').innerHTML = `
       <div class="fs-pg ov-top" data-pg="sum">
         <div class="ov-figs">
@@ -528,9 +531,11 @@ G.RunUI = (() => {
       </div>
       <section class="fs-pg ov-sec ov-moves" data-pg="moves"><h3>Movimientos</h3>
         ${r.moves.length ? movesTable(r.moves, r.time, false) : '<p class="muted">—</p>'}</section>
+      ${review ? `<section class="fs-pg ov-sec ov-review" data-pg="review"><h3>Repaso de la partida</h3>${review}</section>` : ''}
       ${r.caught && r.caught.length ? `<section class="fs-pg ov-sec caught" data-pg="caught"><h3>${G.Icons.html('shiny', 18)}<span>${r.caught.length} Shinies conseguidos</span></h3>
         <div class="caught-row" id="over-caught"></div></section>` : ''}`;
     $('over-pg-caught').classList.toggle('hidden', !(r.caught && r.caught.length));
+    $('over-pg-review').classList.toggle('hidden', !review);
     $('btn-again').onclick = onBack;
     // (Calidad de vida, 08-12-2026) «Jugar otra vez»: otra partida con el mismo Pokémon sin pasar por el menú. En una sala
     //  de cooperativo no sale (manda el anfitrión), ni con una versión nueva esperando (al menú, para recargar).

@@ -6,6 +6,11 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-08', title: ["Repaso de la partida", "Run review"], new: [
+    ["Resumen de la partida: nueva página «Repaso» con el daño de cada minuto en barras (separado por tus 5 ataques que más pegaron), tu nivel y tu vida a lo largo de la partida y los momentos clave (ataques aprendidos, evoluciones, fusiones, jefes, caídas, grietas y Sentencia). Toca una barra para ver su minuto.",
+     "Run summary: new «Review» page with the damage of each minute in bars (split by your 5 top moves), your level and HP over the run and the key moments (moves learned, evolutions, fusions, bosses, faints, rifts and Judgment). Tap a bar to see that minute."],
+    ["Historial de partidas: al abrir una partida sale el mismo repaso. En las de antes, sólo el daño total por minuto.",
+     "Run history: opening a run shows the same review. Older runs only show total damage per minute."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],
