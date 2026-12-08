@@ -7097,8 +7097,7 @@ body.touch :is(.bld-opt, .bld-slot) { min-height: var(--tap); }
   #scr-settings .set-tab-s, #scr-settings .set-ph { display: none; }
 }
 
-/* ======================= Animaciones de la interfaz (v15-t, 08-12-2026) =======================
- * Ajustes › Interfaz › «Animaciones de la interfaz» (uiAnim). settings-ui.js pone .ui-enter un momento en la pantalla que
+/* ======================= Animaciones de la interfaz (v15-t, 08-12-2026) ================ * Ajustes › Interfaz › «Animaciones de la interfaz» (uiAnim). settings-ui.js pone .ui-enter un momento en la pantalla que
  * se abre (lo de dentro entra en cascada) y .set-swap al cambiar de apartado. Apagado: body.no-uianim quita todas las
  * animaciones y transiciones de menús y ventanas (la partida no se toca). El «movimiento reducido» del sistema ya las quita. */
 @keyframes ui-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -7227,7 +7226,6 @@ body.cb .gc-cell.r3::after, body.cb .mpk-cell.r3::after { content: '★★★'; 
 body.cb .gc-cell.r4::after, body.cb .mpk-cell.r4::after { content: '★★★★'; }
 body.cb .gc-cell.r5::after, body.cb .mpk-cell.r5::after { content: '★★★★★'; }
 body.cb .gc-cell.miss::after { opacity: .7; }
-=======
 /* ======================= Elegir modo al pulsar Jugar (1.5, bloque W: js/ui/mode-ui.js) =======================
  * Una .mcard algo más ancha con tres botones grandes (icono, nombre y dos o tres líneas). El elegido la última vez,
  * con el borde de luz de hoja. */
@@ -7249,4 +7247,27 @@ body.cb .gc-cell.miss::after { opacity: .7; }
   .mode-txt b { font-size: var(--fs-m); }
   .mode-txt small.opt { display: none; }
   #scr-mode .mcard-acts { margin-top: 8px; }
+}
+/* (Bloque Z junto al W) La dificultad, arriba en la ventana del modo: tres botones en fila (sólo la marcan) y su frase. */
+.mode-diff { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.mode-diff-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mode-diff .diff-opt { padding: 8px 6px; border-radius: 12px; border: 2px solid color-mix(in srgb, var(--dc) 30%, transparent); height: auto; }
+.mode-diff .diff-opt b { color: var(--dc); font-size: var(--fs-m); }
+.mode-diff .diff-opt.on { border-color: var(--dc); box-shadow: inset 0 0 0 1px var(--dc); background: color-mix(in srgb, var(--dc) 14%, transparent); }
+.mode-diff-d { color: var(--muted); font-size: var(--fs-xs, 12px); line-height: 1.3; text-align: center; }
+@media (max-height: 520px) { .mode-diff { margin-top: 6px; gap: 3px; } .mode-diff .diff-opt { padding: 4px 6px; } }
+/* (v15, bloque Z) Elegir la dificultad antes de la partida (systems/difficulty.js): tres botones con su color. */
+.diff-scr .box.mcard { width: min(440px, 100%); }
+.diff-scr h3.mcard-txt { color: var(--ink); font-size: var(--fs-l); font-weight: 800; }
+.diff-scr .diff-opt { display: block; text-align: left; white-space: normal; padding: 10px 16px; border-radius: 14px;
+  border: 2px solid color-mix(in srgb, var(--dc) 35%, transparent); }
+.diff-opt > * { display: block; }
+.diff-opt b { color: var(--dc); font-size: var(--fs-m); }
+.diff-opt .diff-d { font-size: var(--fs-s); color: var(--ink); line-height: 1.3; font-weight: 400; }
+.diff-opt .diff-r { font-size: var(--fs-xs, 12px); color: var(--muted); line-height: 1.3; font-weight: 400; }
+.diff-scr .diff-opt.on { border-color: var(--dc); }
+@media (max-height: 520px) {
+  .diff-scr .mcard-acts { flex-direction: column; flex-wrap: nowrap; }
+  .diff-scr .mcard-acts > .btn { width: 100%; flex: none; padding-top: 6px; padding-bottom: 6px; }
+  .diff-opt .diff-r { display: none; }
 }

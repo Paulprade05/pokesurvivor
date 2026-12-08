@@ -55,6 +55,11 @@ G.CHANGELOG = [
      "Daily challenge: the same run for everyone that day: same map, same starter Pokémon, same luck and a twist (for example, +30% damage and −30% HP). No Upgrades. The first time you last 10 minutes each day, +300 coins."],
     ["Las partidas sin fin y del desafío no cuentan para el ranking ni para tu mejor tiempo normal. «Jugar otra vez» repite el mismo modo.",
      "Endless and daily challenge runs don't count for the ranking or your normal best time. «Play again» repeats the same mode."]] },
+  { d: '2026-12-08', title: ["Elige la dificultad", "Choose the difficulty"], new: [
+    ["Antes de cada partida eliges la dificultad: Fácil, Normal o Difícil. Normal es el juego de siempre. Fácil: enemigos con menos vida y daño y salen menos, pero ×0,6 monedas y no cuenta para el ranking. Difícil: enemigos con más vida y daño y salen más, con ×1,6 monedas y +10 % de experiencia.",
+     "Before each run you choose the difficulty: Easy, Normal or Hard. Normal is the usual game. Easy: enemies have less HP and damage and fewer show up, but ×0.6 coins and it doesn't count for the leaderboard. Hard: enemies have more HP and damage and more show up, with ×1.6 coins and +10% experience."],
+    ["Se recuerda la última que elegiste, «Jugar otra vez» repite la misma y en cooperativo la elige el anfitrión al empezar.",
+     "Your last choice is remembered, «Play again» keeps the same one and in co-op the host picks it when starting."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],

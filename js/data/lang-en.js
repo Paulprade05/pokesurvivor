@@ -3439,6 +3439,7 @@ G.I18n.add({
   'Tu récord: {x}': 'Your record: {x}', 'Aún sin récord': 'No record yet',
   'Hoy, para todos: {x}': 'Today, for everyone: {x}',
   'Mismo mapa y misma suerte. Sin Mejoras.': 'Same map and same luck. No Upgrades.',
+  'Mismo mapa y misma suerte. Sin Mejoras, siempre en Normal.': 'Same map and same luck. No Upgrades, always on Normal.',
   'Tu mejor marca de hoy: {x}': 'Your best today: {x}',
   'Premio de hoy conseguido': "Today's prize claimed",
   'Premio: +{x} monedas si aguantas 10 min': 'Prize: +{x} coins if you last 10 min',
@@ -3452,4 +3453,15 @@ G.I18n.add({
   'Viento en cola': 'Tailwind', '+20 % de velocidad': '+20% speed',
   'Estudioso': 'Studious', '+30 % de experiencia': '+30% experience',
   '+50 % de monedas': '+50% coins'
+});
+
+// (v15, bloque Z) Dificultad antes de la partida (systems/difficulty.js).
+G.I18n.add({
+  'Elige la dificultad': 'Choose the difficulty', 'Fácil': 'Easy', 'Difícil': 'Hard', 'Dificultad: {x}': 'Difficulty: {x}',
+  'Enemigos con menos vida y daño, y salen menos.': 'Enemies have less HP and damage, and fewer show up.',
+  'El juego de siempre.': 'The usual game.',
+  'Enemigos con más vida y daño, y salen más.': 'Enemies have more HP and damage, and more show up.',
+  '×0,6 monedas · No cuenta para el ranking': '×0.6 coins · Does not count for the leaderboard',
+  'Monedas normales · Cuenta para el ranking': 'Normal coins · Counts for the leaderboard',
+  '×1,6 monedas · +10 % de experiencia · Cuenta para el ranking': '×1.6 coins · +10% experience · Counts for the leaderboard'
 });

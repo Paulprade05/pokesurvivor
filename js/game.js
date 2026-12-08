@@ -481,6 +481,11 @@ G.Game = (() => {
     G.EvoUI.startHint(pl);
     if (M.mode === 'endless') G.Spawner.say(G.T('Modo sin fin: no hay Sentencia, la dificultad no para de subir'), 4, true);
     else if (day) G.Spawner.say(G.I18n.f('Desafío del día: {x}', G.T(day.twist.name) + ' (' + G.T(day.twist.desc) + ')'), 5, true);
+    // (v15, bloque Z) La dificultad: la del anfitrión en grupo (cfg.diff) o la elegida al pulsar Jugar; sus premios, a tu jugador.
+    if (G.Difficulty) {
+      G.Difficulty.begin(pl, coop ? coop.diff : M.mode === 'daily' ? 'normal' : null);   // (el desafío del día, igual para todos: siempre normal)
+      if (G.Difficulty.id() !== 'normal') G.Spawner.say(G.I18n.f('Dificultad: {x}', G.Difficulty.name()), 3, true, { col: G.Difficulty.col() });
+    }
     // Registro de la partida (core/registro.js): lo que pasa en ella, para estudiarla luego.
     try { G.Reg.start(pl, { chosen, coop, upg: day ? {} : G.DB.upgradesOf(chosen), seed: G.World.seed, mode: M.mode }); }
     catch (e) { console.error('[Game] no se pudo empezar el registro:', e); }
@@ -866,7 +871,8 @@ G.Game = (() => {
     guard('Ranking', () => {
       const mark = { t: Math.floor(time), lv: pl.level, kills: pl.kills };
       // Si la partida se ha tocado (ver clean()), no sube al ranking (sin avisar); lo demás, sí.
-      const ok = normal && clean();
+      // (v15, bloque Z) En fácil, tampoco.
+      const ok = normal && clean() && (!G.Difficulty || G.Difficulty.ranked());
       // (El Pokémon que elegiste, no la fase a la que ha llegado: shinyWant es su shiny.)
       const sent = ok && !coop ? G.Ranking.submitSolo(Object.assign(mark, { dex: pl.dex, shiny: !!pl.shinyWant }))
                  : ok && wasHost ? G.Ranking.submitGroup(Object.assign(mark, { members: team })) : null;
@@ -881,7 +887,7 @@ G.Game = (() => {
       cl: pl.cl0 ? { a: pl.cl0, b: G.Classic.of(pl), name: pl.mon.name, dex: pl.form || pl.dex, shiny: !!pl.shiny } : null,
       // (Con los nombres traducidos, 29-10-2026: antes salían las claves, «recogidas» también en inglés o chino.)
       breakdown: Object.entries(parts).filter(([, v]) => v).map(([k, v]) => `${G.T(PART_NAME[k])} ${v}`).join(' · ') +
-                 (mul > 1 ? ` · ×${mul.toFixed(2)} ${G.T('Fortuna')}` : '') + (spent ? ` · ${G.T('Gastado en la partida')} −${spent}` : '')
+                 (pl.diff && pl.diff !== 'normal' ? ` · ${G.Difficulty.name()} ×${G.Difficulty.LV[pl.diff].coin}` : '') + (mul > 1 ? ` · ×${mul.toFixed(2)} ${G.T('Fortuna')}` : '') + (spent ? ` · ${G.T('Gastado en la partida')} −${spent}` : '')
     }, () => { pl = null; G.Flow.afterRun(); }, () => { pl = null; G.Flow.replay(); }];
     showResults();
   }

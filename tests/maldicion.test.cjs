@@ -151,7 +151,7 @@ test('aparte del director: el director mide sin la maldición (curseK) y el spaw
   assert.ok(base > 1.2, 'el director sube la vida: ' + base);
   near(run(1.4), base, 'con la maldición el director pide la misma vida que sin ella');
   const sp = source('js/systems/spawner.js');
-  assert.match(sp, /CK = G\.Curse \? G\.Curse\.hp\(\) : 1/);
+  assert.match(sp, /CK = \(?G\.Curse \? G\.Curse\.hp\(\) : 1/);   // (bloque Z: por la dificultad)
   assert.match(sp, /e\.curseK = CK/);
   assert.equal((sp.match(/G\.Curse \? G\.Curse\.dmg\(\) : 1/g) || []).length, 2, 'daño de normales y jefes');
   assert.match(sp, /G\.Curse \? G\.Curse\.rate\(\) : 1/, 'aparición (con el mismo tope)');

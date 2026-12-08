@@ -3,6 +3,8 @@
  * (ver systems/modes.js). Con mando: ↑ ↓ y A; B o Esc, «Volver». Sale al pulsar Jugar en el menú clásico y antes de
  * la entrada por el portal de la aldea (village.js); al elegir, sigue lo que tocaba (go). El modo se queda para
  * «Jugar otra vez» y «Reiniciar run».
+ * (Bloque Z, al juntarlo) Arriba, la dificultad (systems/difficulty.js) en la misma ventana: tres botones en fila que sólo
+ * la marcan (se guarda en G.Settings 'diff'); el desafío del día va siempre en normal (game.js).
  */
 G.ModeUI = (() => {
   const $ = id => document.getElementById(id);
@@ -13,6 +15,14 @@ G.ModeUI = (() => {
     ready = true;
     $('mode-back').onclick = close;
     $('mode-list').addEventListener('click', e => {
+      const d = e.target.closest('[data-d]');
+      if (d) {
+        G.Settings.set('diff', d.dataset.d);
+        render();
+        const f = $('mode-list').querySelector(`[data-d="${d.dataset.d}"]`);
+        if (f) try { f.focus({ preventScroll: true }); } catch (er) { /* nada */ }
+        return;
+      }
       const b = e.target.closest('[data-mode]');
       if (!b) return;
       G.Mode.next = b.dataset.mode;
@@ -42,13 +52,18 @@ G.ModeUI = (() => {
     const p = G.DEX_BY[day.dex], name = p ? `<span translate="no">${esc(p.name)}</span>` : '?';
     const prize = mine.paid ? G.T('Premio de hoy conseguido')
       : G.I18n.f('Premio: +{x} monedas si aguantas 10 min', G.Mode.PRIZE);
-    $('mode-list').innerHTML = [
+    const D = G.Difficulty, dn = D ? D.saved() : 'normal';
+    const diff = D ? `<div class="mode-diff" role="radiogroup" aria-label="${esc(G.T('Elige la dificultad'))}">
+      <div class="mode-diff-row" data-nav-row>${D.IDS.map(id => `<button class="btn diff-opt${id === dn ? ' on' : ''}" type="button" role="radio"
+        aria-checked="${id === dn}" data-d="${id}" data-sfx="click" style="--dc:${D.LV[id].col}"><b>${esc(G.T(D.LV[id].name))}</b></button>`).join('')}</div>
+      <small class="mode-diff-d">${esc(G.T(D.LV[dn].d))} · ${esc(G.T(D.LV[dn].r))}</small></div>` : '';
+    $('mode-list').innerHTML = diff + [
       row('normal', 'ball', 't-blue', G.T('Normal'), [G.T('Tu compañero y tus Mejoras. A los 30 min llega Arceus.')]),
       row('endless', 'clock', 't-purple', G.T('Sin fin'), [G.T('Sin Sentencia: la dificultad no deja de subir. ¿Cuánto aguantas?'),
         R.endless && R.endless.t ? G.I18n.f('Tu récord: {x}', G.U.mmss(R.endless.t)) : G.T('Aún sin récord')]),
       row('daily', 'medal3', 't-gold', G.T('Desafío del día'), [
         G.I18n.f('Hoy, para todos: {x}', name) + ' · ' + esc(G.T(day.twist.name)) + ' (' + esc(G.T(day.twist.desc)) + ')',
-        { opt: G.T('Mismo mapa y misma suerte. Sin Mejoras.') },     // (en pantallas bajas no sale: ver style.css)
+        { opt: G.T('Mismo mapa y misma suerte. Sin Mejoras, siempre en Normal.') },     // (en pantallas bajas no sale: ver style.css)
         (mine.t ? G.I18n.f('Tu mejor marca de hoy: {x}', G.U.mmss(mine.t)) + ' · ' : '') + prize])
     ].join('');
   }

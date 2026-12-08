@@ -180,7 +180,8 @@ G.Spawner = (() => {
     //  que matas: una parte en vida y el resto como «defensa» (defK). Su daño, también con el director.
     //  Cooperativo: vida y daño ×N (los que jugáis al crearlo, G.Coop.scale; el director lo descuenta al medir: coopN).
     //  (1.0, bloque F) La maldición, aparte y encima (G.Curse): vida y daño. e.curseK: el director la descuenta al medir.
-    const D = G.Director, n = G.Coop.scale(players.length), CK = G.Curse ? G.Curse.hp() : 1;
+    //  (v15, bloque Z) La dificultad elegida (G.Difficulty), igual que la maldición: e.curseK la lleva para que el director no la compense.
+    const D = G.Director, n = G.Coop.scale(players.length), CK = (G.Curse ? G.Curse.hp() : 1) * (G.Difficulty ? G.Difficulty.hp() : 1);
     // (1.5, bloque K) Siempre dentro del mapa (los que vuelan salen sin mirar el terreno: fuera del borde, al borde).
     const at = { x, y };
     if (G.World.keepIn(at, 24)) { x = at.x; y = at.y; }
@@ -191,7 +192,7 @@ G.Spawner = (() => {
     e.coopN = n;
     if (o.weak) e.weak = true;
     // (Experiencia: de la tabla por reloj G.Enemies.xpAt desde la 2.0; antes tramo × XP_K × xpLag.)
-    e.dmg *= DMG_K * lateDmg(t) * G.Enemies.earlyK(t) * (D ? D.dmg() : 1) * (G.Curse ? G.Curse.dmg() : 1) * (o.dmg || 1) * n;
+    e.dmg *= DMG_K * lateDmg(t) * G.Enemies.earlyK(t) * (D ? D.dmg() : 1) * (G.Curse ? G.Curse.dmg() : 1) * (G.Difficulty ? G.Difficulty.dmg() : 1) * (o.dmg || 1) * n;
     e.xp = Math.max(1, Math.round(G.Enemies.xpAt(t) * (def.behavior === 'tank' ? 1.3 : 1) * (o.xp || 1)));
     // (Con el tope más bajo de los primeros minutos, la élite sigue saliendo a partir de los mismos que antes.)
     e.elite = !o.weak && G.EnemyMgr.count >= Math.max(capAt(t), CAP_EARLY) * ELITE_FROM;
@@ -234,13 +235,13 @@ G.Spawner = (() => {
     //  techo de bossCap se calcula con la vida de solitario y el DPS de cada uno, y luego ×N; antes ×(1+0,3·(N-1))×1,4).
     const n = G.Coop.scale(players.length);
     const e = new G.Enemy(b, x, y, scaled(G.Enemies.bossScale(t), (G.Director ? G.Director.lvHp() : 1)), true);
-    e.dmg *= G.Enemies.earlyK(t) * (G.Director ? G.Director.dmg() : 1) * (G.Curse ? G.Curse.dmg() : 1) * n;   // (principio suave, 28-10-2026; director, 2.0; maldición, 1.0)
+    e.dmg *= G.Enemies.earlyK(t) * (G.Director ? G.Director.dmg() : 1) * (G.Curse ? G.Curse.dmg() : 1) * (G.Difficulty ? G.Difficulty.dmg() : 1) * n;   // (principio suave, 28-10-2026; director, 2.0; maldición, 1.0)
     // (11-11-2026) Los dúos del final (25:00 y 27:30): cada uno pega DUO_DMG (sus golpes y zonas; las firmas con % de tu vida,
     //  igual). Dos a la vez son el doble de golpes y de avisos en el suelo: medido, en el minuto 25 había jefe en 12 de 12
     //  partidas y se recibían 14 vidas por minuto.
     if (b.duo) e.dmg *= DUO_DMG;
     e.coopN = n;
-    e.maxHp = e.hp = Math.round(G.Enemies.bossCap ? G.Enemies.bossCap(e.maxHp, t, n) : e.maxHp * n);   // (antes de add: 'ne' lleva maxHp)
+    e.maxHp = e.hp = Math.round((G.Enemies.bossCap ? G.Enemies.bossCap(e.maxHp, t, n) : e.maxHp * n) * (G.Difficulty ? G.Difficulty.bossHp() : 1));   // (bloque Z: dificultad)   // (antes de add: 'ne' lleva maxHp)
     if (rollShiny(b.dex)) e.makeShiny();
     // (2.0, bloque 3) Fases (hasta el minuto 12, una al 50 %; desde el 12, al 66 % y al 33 %), tope blando de daño por
     //  segundo y desgaste si la pelea se alarga (enemy.js armBoss). El tope, sólo contra ráfagas enormes (no tumbarlo en
@@ -448,7 +449,7 @@ G.Spawner = (() => {
     // --- goteo normal ---
     const cap = capAt(t);
     if (G.EnemyMgr.count < cap) {
-      acc += rate(t) * G.Coop.scaleRate(players.length) * (G.Curse ? G.Curse.rate() : 1) * (bossFight ? 0.25 : 1) * dt;   // (maldición: +10 %/nivel, mismo tope)
+      acc += rate(t) * G.Coop.scaleRate(players.length) * (G.Curse ? G.Curse.rate() : 1) * (G.Difficulty ? G.Difficulty.rate() : 1) * (bossFight ? 0.25 : 1) * dt;   // (maldición: +10 %/nivel, mismo tope)
       let n = Math.floor(acc);
       acc -= n;
       while (n-- > 0 && G.EnemyMgr.count < cap) spawnOne(anchor(), t, null, bossFight ? FIGHT_XP : undefined);
