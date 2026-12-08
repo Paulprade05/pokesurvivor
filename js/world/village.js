@@ -1333,7 +1333,7 @@ G.Village = (() => {
   function refreshQuick() {
     const box = $('vil-quick');
     if (!box || !box.dataset.built) return;
-    const copy = { dex: 'menu-dex-count', bag: 'menu-bag-sub', goals: 'menu-goals-sub', friends: 'menu-friends-sub' };
+    const copy = { dex: 'menu-dex-count', upgrades: 'menu-upg-sub', gacha: 'menu-gacha-sub', bag: 'menu-bag-sub', goals: 'menu-goals-sub', friends: 'menu-friends-sub' };
     for (const go in copy) {
       const src = $(copy[go]), dst = box.querySelector('[data-vsub="' + go + '"]');
       if (src && dst) { dst.textContent = src.textContent; dst.classList.toggle('gold', src.classList.contains('gold')); }

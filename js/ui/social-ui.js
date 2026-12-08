@@ -151,7 +151,7 @@
       meKey = key;
       const box = $('fr-me');
       box.innerHTML = '<span class="fr-me-av" aria-hidden="true"></span><span class="eyebrow">Tu apodo</span>' +
-        `<b class="fr-me-name" translate="no">${esc(nick)}</b>` +
+        `<b class="fr-me-name${nick.length > 11 ? ' long' : ''}" translate="no">${esc(nick)}</b>` +
         '<button type="button" id="fr-copy" class="btn small ghost">Copiar</button>' +
         '<small>Dáselo a tus amigos para que te añadan.</small>';
       // A ×2 como en la Sala; los grandes salen centrados y recortados por el círculo.

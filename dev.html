@@ -254,10 +254,10 @@
     <button class="menu-item play" data-go="play" data-nav-row><span class="mi-t">Jugar</span><small>Entra en la mazmorra</small></button>
     <div class="menu-list" data-nav-row>
       <button class="menu-item tile" data-go="dex"><span class="mi-t">Pokédex</span><small id="menu-dex-count">Tus Pokémon</small></button>
-      <button class="menu-item tile" data-go="upgrades"><span class="mi-t">Mejoras</span><small>Haz más fuerte cada run</small></button>
+      <button class="menu-item tile" data-go="upgrades"><span class="mi-t">Mejoras</span><small id="menu-upg-sub">Haz más fuerte cada run</small></button>
       <button class="menu-item tile" data-go="shop"><span class="mi-t">Tienda Kecleon</span><small>Mentas, Cápsulas y MT</small></button>
       <button class="menu-item tile" data-go="bag"><span class="mi-t">Mochila</span><small id="menu-bag-sub">Vacía</small></button>
-      <button class="menu-item tile" data-go="gacha"><span class="mi-t">Gacha</span><small>9 regiones · Pokémon y shinies</small></button>
+      <button class="menu-item tile" data-go="gacha"><span class="mi-t">Gacha</span><small id="menu-gacha-sub">9 regiones · Pokémon y shinies</small></button>
       <button class="menu-item tile" data-go="goals"><span class="mi-t">Misiones</span><small id="menu-goals-sub">Misiones, logros y perfil</small></button>
       <button class="menu-item tile" data-go="friends"><span class="mi-t">Amigos</span><small id="menu-friends-sub">Juega en grupo, hasta 4</small></button>
       <button class="menu-item tile" data-go="rank"><span class="mi-t">Ranking</span><small>Quién aguanta más</small></button>
@@ -1039,6 +1039,7 @@
           <button id="pause-build" class="fs-mbtn"><span class="fs-mi" data-item-ico="build"></span><span id="pause-build-t">Planear build</span></button>
           <button id="btn-pause-cmp" class="fs-mbtn" data-ico="book" data-ico-size="22"><span>Compendio</span></button>
           <button id="btn-pause-settings" class="fs-mbtn" data-ico="gear" data-ico-size="22"><span>Ajustes</span></button>
+          <button id="btn-restart" class="fs-mbtn" data-ico="refresh" data-ico-size="22"><span>Reiniciar run</span></button>
           <button id="btn-quit" class="fs-mbtn danger" data-ico="logout" data-ico-size="22"><span class="quit-t">Abandonar run</span></button>
         </nav>
       </div>
@@ -1085,7 +1086,9 @@
         <div id="over-coins"></div>
         <nav class="fs-menu" data-nav data-nav-cols="1" aria-label="Resumen de la partida">
           <button id="btn-again" class="fs-mbtn pri" data-ico="back" data-ico-size="22"><span>Volver al menú</span></button>
+          <button id="btn-replay" class="fs-mbtn hidden" data-ico="play" data-ico-size="22"><span>Jugar otra vez</span></button>
         </nav>
+        <div id="over-mon" class="over-mon"></div>
       </div>
       <section class="fs-panel fs-read">
         <div class="fs-pages" role="tablist" aria-label="Resumen de la partida">
