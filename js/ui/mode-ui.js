@@ -42,7 +42,7 @@ G.ModeUI = (() => {
 
   function row(mode, icon, tile, title, lines) {
     const on = G.Mode.next === mode;
-    return `<button class="btn mode-opt${on ? ' on' : ''}" type="button" data-mode="${mode}">
+    return `<button class="btn mode-opt${on ? ' on' : ''}" type="button" data-mode="${mode}" data-nav-row>
       <span class="ico-tile s round ${tile}" aria-hidden="true">${G.Icons.html(icon, 30)}</span>
       <span class="mode-txt"><b>${title}</b>${lines.map(l => (l.opt ? `<small class="opt">${l.opt}</small>` : `<small>${l}</small>`)).join('')}</span></button>`;
   }
@@ -54,7 +54,7 @@ G.ModeUI = (() => {
       : G.I18n.f('Premio: +{x} monedas si aguantas 10 min', G.Mode.PRIZE);
     const D = G.Difficulty, dn = D ? D.saved() : 'normal';
     const diff = D ? `<div class="mode-diff" role="radiogroup" aria-label="${esc(G.T('Elige la dificultad'))}">
-      <div class="mode-diff-row" data-nav-row>${D.IDS.map(id => `<button class="btn diff-opt${id === dn ? ' on' : ''}" type="button" role="radio"
+      <div class="mode-diff-row" data-nav-row data-nav-cols="3">${D.IDS.map(id => `<button class="btn diff-opt${id === dn ? ' on' : ''}" type="button" role="radio"
         aria-checked="${id === dn}" data-d="${id}" data-sfx="click" style="--dc:${D.LV[id].col}"><b>${esc(G.T(D.LV[id].name))}</b></button>`).join('')}</div>
       <small class="mode-diff-d">${esc(G.T(D.LV[dn].d))} · ${esc(G.T(D.LV[dn].r))}</small></div>` : '';
     $('mode-list').innerHTML = diff + [

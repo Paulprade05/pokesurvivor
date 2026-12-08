@@ -59,7 +59,9 @@ G.CHANGELOG = [
     ["Antes de cada partida eliges la dificultad: Fácil, Normal o Difícil. Normal es el juego de siempre. Fácil: enemigos con menos vida y daño y salen menos, pero ×0,6 monedas y no cuenta para el ranking. Difícil: enemigos con más vida y daño y salen más, con ×1,6 monedas y +10 % de experiencia.",
      "Before each run you choose the difficulty: Easy, Normal or Hard. Normal is the usual game. Easy: enemies have less HP and damage and fewer show up, but ×0.6 coins and it doesn't count for the leaderboard. Hard: enemies have more HP and damage and more show up, with ×1.6 coins and +10% experience."],
     ["Se recuerda la última que elegiste, «Jugar otra vez» repite la misma y en cooperativo la elige el anfitrión al empezar.",
-     "Your last choice is remembered, «Play again» keeps the same one and in co-op the host picks it when starting."]] },
+     "Your last choice is remembered, «Play again» keeps the same one and in co-op the host picks it when starting."],
+    ["Se elige arriba, en la misma ventana que el modo de juego (también con mando). El desafío del día va siempre en Normal, igual para todos.",
+     "You pick it at the top of the same window as the game mode (controller too). The daily challenge is always on Normal, the same for everyone."]] },
   { d: '2026-12-08', title: ["Calidad de vida", "Quality of life"], new: [
     ["Resumen de la partida: nuevo botón «Jugar otra vez» para empezar otra partida con el mismo Pokémon sin pasar por el menú (no sale en una sala de cooperativo).",
      "Run summary: new «Play again» button to start another run with the same Pokémon without going through the menu (not shown in a co-op room)."],

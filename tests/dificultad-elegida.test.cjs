@@ -64,7 +64,7 @@ test('se aplica: spawner (vida, daño, aparición, jefes), director sin compensa
   // (Al juntarlo con el bloque W) Se elige en la ventana del modo (Jugar del menú y portal de la aldea): fila de dificultad.
   const mu = source('js/ui/mode-ui.js');
   assert.match(mu, /G\.Settings\.set\('diff', d\.dataset\.d\)/);
-  assert.match(mu, /class="mode-diff-row" data-nav-row/);
+  assert.match(mu, /class="mode-diff-row" data-nav-row data-nav-cols="3"/);
   assert.match(source('js/ui/social-ui.js'), /wv: G\.World\.WV, diff,/);
   assert.match(source('js/core/registro.js'), /diff: \(G\.Difficulty && G\.Difficulty\.id\(\)\) \|\| 'normal'/);
   const h = source('dev.html');
