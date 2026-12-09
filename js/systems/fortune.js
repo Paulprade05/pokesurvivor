@@ -74,5 +74,7 @@ G.CardRarity = (() => {
     if (!r) return '';
     return num ? fmt('Mejora ×{x}', dec(MULT[r])) : fmt('+{x} % de daño', Math.round(NONNUM[r] * 100));
   }
-  return { MULT, NONNUM, CAP15, roll, apply, best, text };
+  /** (1.5, pasivas) «Mejora ×1,5» con lo que suma de verdad la carta (recortado al tope de la pasiva). */
+  const textMul = x => fmt('Mejora ×{x}', dec(x));
+  return { MULT, NONNUM, CAP15, roll, apply, best, text, textMul };
 })();

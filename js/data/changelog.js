@@ -6,6 +6,26 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-08', title: ["Tienda Kecleon nueva y mando más fino", "New Kecleon Shop and smoother controller"], new: [
+    ["Tienda Kecleon renovada en el ordenador: el puesto a la izquierda con tu Mochila debajo (lo que llevas mientras compras) y a la derecha las pestañas fijas y la lista, con el texto entero de cada cosa y cuántas tienes en su chapa.",
+     "Revamped Kecleon Shop on PC: the stall on the left with your Bag under it (what you carry while you shop) and, on the right, fixed tabs and the list, with each item's full text and how many you have on a badge."],
+    ["Gacha: «Ver todos» (con mando, Y) abre todos los Pokémon de la región en una ventana, también en el móvil. En el ordenador, la colección bajo el cartel ajusta sus casillas para que quepan todos sin desplazar.",
+     "Gacha: «See all» (Y on a controller) opens every Pokémon in the region in a window, on mobile too. On PC, the collection under the banner sizes its cells so they all fit without scrolling."]],
+  chg: [
+    ["Cartas al subir de nivel más sencillas: sólo el tipo, el hueco sólo si es el último, la rareza sólo si no es común, la evolución sólo si ya llevas lo que pide y el texto o los números de la mejora, no los dos (como mucho 2 líneas). Lo completo sigue en la pausa.",
+     "Simpler level-up cards: just the type, the slot only when it's your last one, the rarity only when it isn't common, the evolution only when you already have what it needs and either the text or the upgrade numbers, not both (2 lines at most). The full details are still in the pause menu."],
+    ["Ventana de Jugar con mando: la selección empieza en el modo marcado, así A juega directamente.",
+     "Play window with a controller: the selection starts on the highlighted mode, so A plays straight away."]],
+  fix: [
+    ["La selección del mando ya no parpadea al moverse entre cartas, filas o botones (subir de nivel, Tienda Kecleon y demás menús): cada carta volvía a hacer su animación de entrada.",
+     "The controller selection no longer flickers when moving between cards, rows or buttons (level up, Kecleon Shop and other menus): each card was replaying its entrance animation."],
+    ["Mapa grande: si lo abres mientras te mueves, el stick (o las teclas) que ya llevabas pulsado no mueve la vista hasta que lo sueltas y lo vuelves a mover.",
+     "Big map: if you open it while moving, the stick (or keys) you were already holding doesn't move the view until you let go and move it again."],
+    ["Gacha en el ordenador: la colección de la región ya no se corta por abajo.",
+     "Gacha on PC: the region collection is no longer cut off at the bottom."]] },
+  { d: '2026-12-08', title: ["Pasivas con rareza", "Passives with rarity"], new: [
+    ["Las pasivas también salen con rareza, como las mejoras de ataque: la rara sube ×1,2, la épica ×1,5 y la legendaria ×2 lo que da la carta, y la suerte mejora las probabilidades. El tope de cada pasiva no cambia: con rarezas altas se llega antes. La Baya Zidra no lleva rareza.",
+     "Passives now come with a rarity too, like move upgrades: rare gives ×1.2, epic ×1.5 and legendary ×2 of what the card grants, and luck improves the odds. Each passive's cap stays the same: high rarities just get there sooner. The Sitrus Berry has no rarity."]] },
   { d: '2026-12-08', title: ["Modo daltónico", "Colour-blind mode"], new: [
     ["Modo daltónico en Ajustes › Accesibilidad: las rarezas de los Pokémon y de los ataques y objetos pasan a gris, azul cielo, azul, naranja y amarillo (cada una con distinto brillo) y llevan estrellas o rombos que dicen cuál es sin mirar el color, también en la colección del Gacha y al elegir compañero.",
      "Colour-blind mode in Settings › Accessibility: Pokémon, move and item rarities switch to grey, sky blue, blue, orange and yellow (each with a different brightness) and carry stars or diamonds that tell them apart without the colour, also in the Gacha collection and when picking a partner."]] },

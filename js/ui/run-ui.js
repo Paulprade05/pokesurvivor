@@ -114,7 +114,7 @@ G.RunUI = (() => {
       const p = mine[i];
       if (!p) { pas.push(free); continue; }
       // (2.0: con su tope, «3/10» o «Máx.»; statMax: Réplica de Mejoras ya pone uno de los 4.)
-      const cap = G.LevelUp.statMax(p.id, pl), lv = cap && p.n >= cap ? G.T('Máx.') : cap ? p.n + '/' + cap : p.n;
+      const cap = G.LevelUp.statMax(p.id, pl), lv = cap && G.LevelUp.isFull(p.id, pl) ? G.T('Máx.') : cap ? p.n + '/' + cap : p.n;
       pas.push(`<span class="sl ico-tile ${PASSIVE.has(p.id) ? 't-purple' : 't-blue'}" title="${p.def.title}">`
         + G.Icons.html(p.def.icon, SZ) + (mini ? '' : `<i class="sl-lv${cap && p.n >= cap ? ' max' : ''}">${lv}</i>`) + '</span>');
     }
@@ -137,7 +137,8 @@ G.RunUI = (() => {
    * evolución sale al cogerla); los que aún puedes aprender, sólo el icono.
    */
   const MORE = 5;
-  function evolvesHtml(e) {
+  function evolvesHtml(e, onlyMine = false) {
+    if (onlyMine && e) e = Object.assign({}, e, { more: [] });     // (cartas de nivel: sólo los tuyos)
     if (!e || (!e.mine.length && !e.more.length)) return '';
     const mine = e.mine.map(m => `<span class="evo-mv mine${m.ready ? ' ready' : ''}">${G.Icons.html('move:' + m.id, 24)}<b>${G.T(m.name)}</b></span>`).join('');
     const more = e.more.slice(0, MORE).map(id => `<span class="evo-mv">${G.Icons.html('move:' + id, 24)}</span>`).join('')
@@ -325,7 +326,7 @@ G.RunUI = (() => {
       if (va === vb) continue;
       rows.push({ label, a: va, b: vb, up: 1, extra });
     }
-    return rows;
+    return rows.slice(0, 2);          // (v15-pulir-mando) las 2 que más cuentan: la carta no se llena de números
   }
 
   /** El movimiento de una carta de nivel (definición o el tuyo), o null. */
@@ -353,31 +354,39 @@ G.RunUI = (() => {
   }
 
   /** Lo que lleva cada carta de nivel según su clase (ver systems/levelup.js). */
+  /*
+   * (v15-pulir-mando, 08-12-2026) Cartas más sencillas: sólo el tipo (sin categoría ni familia), el hueco sólo si es el
+   * último, la rareza sólo si no es común, la evolución sólo si ya llevas su pareja (o la pierdes), el texto o los
+   * números (no los dos) y como mucho 2 líneas de «antes → después». Lo completo sigue en la pausa.
+   */
+  const typeChip = m => `<span class="tag-chip" style="background:${typeCol(m)}">${G.U.TYPE_NAME[m.type] || ''}</span>`;
+  const evoShort = (m, ev) => (ev && (ev.has || ev.ready || ev.blocked) ? evoHtml(m, ev, 'pc-evo') : '');
+  const lastSlot = (kind, used, max) => (used + 1 >= max ? slotNote(kind, used, max) : '');
   function levelCard(c) {
     const m = moveOf(c);
-    const chips = m ? moveChips(m) : '';
+    const chips = m ? typeChip(m) : '';
     // Con qué evoluciona (las cartas de antes de esta versión no lo traen: se calcula aquí).
     let ev = m && (c.evo !== undefined ? c.evo : G.LevelUp.evoNeed(m, G.Game.player));
     // La mejora que lo deja al máximo con la carta ya cogida: al elegirla, queda listo.
     if (ev && c.type === 'up' && ev.has && m.lvl + 1 >= ev.lvl) ev = Object.assign({}, ev, { max: true, ready: true });
-    const evo = m ? evoHtml(m, ev, 'pc-evo') : '';
+    const evo = m ? evoShort(m, ev) : '';
     const pl = G.Game.player;
     if (c.type === 'evo') return { cls: 'evo', icon: c.icon, tile: 't-gold', badge: badge('EVOLUCIÓN', 'gold'), title: c.title, chips, desc: c.desc, evo,
                                    cl: buffBox(m, true) };
     // (El que hace evolucionar a tu Pokémon —Tangela con Poder Pasado—, dorado y lo dice arriba.)
     if (c.type === 'new') return { cls: 'is-new' + (c.evoTo ? ' unlocks' : ''), icon: c.icon, tile: 'tint', tileC: c.color, badge: badge('¡Nuevo!'), title: c.title, chips: chips + zChip(m), desc: c.desc, evo,
                                    eyebrow: c.evoTo && G.DEX_BY[c.evoTo] ? `<span class="pc-slot evo-mon">${G.I18n.f('¡Evoluciona a {x}!', G.T(G.DEX_BY[c.evoTo].name))}</span>`
-                                     : pl ? slotNote('atk', pl.moves.length, pl.maxMoves) : '' };
+                                     : pl ? lastSlot('atk', pl.moves.length, pl.maxMoves) : '' };
     // (1.0, bloque D) Con rareza: su chapa arriba, el borde con su brillo y el extra que da, del color de la rareza.
     // (28-11-2026) Más a la vista: carta teñida y marco grueso de su color, chapa con rombos y nombre (la común, en gris).
     if (c.type === 'up') {
       const r = c.r | 0, rc = G.Rarity.color(r);
-      return { cls: 'is-up rar-on r' + r, rc, icon: c.icon, tile: 'tint', tileC: c.color, badge: lvBadge(m ? m.lvl : 1, true), title: c.title, chips,
-               eyebrow: atkRar(r),
-               desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''), evo,
-               // (1.5, bloque F) Lo que sube, en números y ya con su rareza: «Proyectiles 2 → 3,3» con cuadritos.
-               // (1.5, bloque G) Los potenciadores, con sus pilas: «Ataque ×1,24 → ×1,32 (3 → 4 pilas)».
-               cl: m && m.kind === 'buff' ? buffBox(m) : m ? G.Classic.box(upRows(m, r)) : '' };
+      // (1.5, bloque F) Lo que sube, en números y ya con su rareza: «Proyectiles 2 → 3,3» con cuadritos.
+      // (1.5, bloque G) Los potenciadores, con sus pilas: «Ataque ×1,24 → ×1,32 (3 → 4 pilas)».
+      const cl = m && m.kind === 'buff' ? buffBox(m) : m ? G.Classic.box(upRows(m, r)) : '';
+      return { cls: 'is-up rar-on r' + r, rc, icon: c.icon, tile: 'tint', tileC: c.color, badge: lvBadge(m ? m.lvl : 1, true), title: c.title, chips: '',
+               eyebrow: r > 0 ? atkRar(r) : '',
+               desc: (cl ? '' : c.desc) + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''), evo, cl };
     }
     // Mejora de la run (stat o pasivo): los ataques que hace evolucionar. Si
     // desbloquea ya una evolución (el ataque está al máximo), dorada. Una pasiva que
@@ -388,14 +397,16 @@ G.RunUI = (() => {
     const lost = slot && !n ? G.LevelUp.wouldBlock(pl, id) : [];
     const warn = lost.length ? `<span class="pc-warn">${G.I18n.f('Te quedarás sin la evolución de {x}',
       lost.slice(0, 2).map(m => G.T(m.name)).join(', ') + (lost.length > 2 ? '…' : ''))}</span>` : '';
+    // (1.5) Las pasivas, con rareza como las mejoras de ataque: su chapa arriba, el marco de su color y lo que agranda.
+    const rar = slot && c.r != null, r = c.r | 0;
     return {
-      cls: 'is-stat' + (unlocks ? ' unlocks' : ''), icon: c.icon, tile: unlocks ? 't-gold' : passive ? 't-purple' : 't-blue',
+      cls: 'is-stat' + (unlocks ? ' unlocks' : '') + (rar ? ' rar-on r' + r : ''), rc: rar ? G.Rarity.color(r) : '', icon: c.icon, tile: unlocks ? 't-gold' : passive ? 't-purple' : 't-blue',
       badge: slot && n > 0 ? lvBadge(n, true, passive ? 'purple' : 'ghost') : passive ? badge('Pasivo', 'purple') : badge('Mejora', 'ghost'),
-      eyebrow: slot && !n ? slotNote('pas', G.LevelUp.passivesOf(pl).length, G.LevelUp.MAX_PASSIVES) : '',
-      title: c.title, chips: '', desc: c.desc,
+      eyebrow: (rar && r > 0 ? atkRar(r) : '') + (slot && !n ? lastSlot('pas', G.LevelUp.passivesOf(pl).length, G.LevelUp.MAX_PASSIVES) : ''),
+      title: c.title, chips: '', desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''),
       // (1.5, bloque E) Lo que sube en número clásico: «At. Esp. 211 → 230» (Vigor, Potencia, Carrera, Coraza).
-      cl: pl ? G.Classic.box(G.Classic.cardDelta(pl, id)) : '',
-      evo: (c.evolves ? evolvesHtml(c.evolves) : unlocks ? `<span class="evo-hint">${c.tag}</span>` : '') + warn
+      cl: pl ? G.Classic.box(G.Classic.cardDelta(pl, id, c.x || 1)) : '',
+      evo: (c.evolves ? evolvesHtml(c.evolves, true) : unlocks ? `<span class="evo-hint">${c.tag}</span>` : '') + warn
     };
   }
 
@@ -867,7 +878,7 @@ G.RunUI = (() => {
   function pzPassives(pl, used) {
     const L = G.LevelUp, mine = L.passivesOf(pl), MAX = L.MAX_PASSIVES, out = [];
     for (const p of mine) {
-      const cap = L.statMax(p.id, pl), full = cap && p.n >= cap, e = L.evolvesWith(p.id, pl);
+      const cap = L.statMax(p.id, pl), full = cap && L.isFull(p.id, pl), e = L.evolvesWith(p.id, pl);
       const what = e.mine.length ? G.I18n.f('Evoluciona: {x}', e.mine.map(x => G.T(x.name)).join(', '))
         : e.more.length ? G.I18n.f(e.more.length > 1 ? 'Puede evolucionar {x} ataques que no llevas' : 'Puede evolucionar {x} ataque que no llevas', e.more.length)
         : G.T('No evoluciona ninguno de tus ataques');

@@ -46,7 +46,8 @@ G.ShopUI = (() => {
     function layout() {
       const groundY = LH - 9, SW = Math.min(LW - 8, 178), x0 = Math.floor((LW - SW) / 2);
       // (Con sitio, el toldo baja y queda cielo arriba: ahí va la barra de monedas.)
-      L = { groundY, SW, x0, x1: x0 + SW, roofY: LH >= 90 ? 16 : 4, roofH: 15 };
+      // (v15-pulir-mando) En un lienzo alto (PC: el puesto en su columna) el puesto mide lo de siempre y arriba queda cielo.
+      L = { groundY, SW, x0, x1: x0 + SW, roofY: LH >= 90 ? Math.max(16, groundY - 73) : 4, roofH: 15 };
       L.openTop = L.roofY + L.roofH + 3;
       L.counterTop = groundY - 17;
       L.feet = L.counterTop + 1;
@@ -661,8 +662,25 @@ G.ShopUI = (() => {
   const TAB_SAY = { items: '¡Mentas y Cápsulas para tus Pokémon!', ring: '¡Una Pulsera Z para tu Pokémon!', z: '¡Cristales Z de todos los tipos!', tm: '¡MT nuevas cada día!' };
   let tab = 'items', ringDex = null, ringPartner = null, zSel = null;
 
+  /** (v15-pulir-mando) PC: lo que llevas en la Mochila, en corto, debajo del puesto (así ves lo que tienes mientras compras). */
+  function sideHtml() {
+    const s = G.DB.save, chip = (icon, name, n, cls = '') => `<li class="ss-it${cls}"><span class="ico-tile s">${G.Icons.html(icon, 30)}</span><span class="grow">${name}</span><b>${n}</b></li>`;
+    let li = '';
+    for (const id of G.Shop.ORDER) { const n = G.Shop.count(id); if (n) li += chip(G.Shop.ITEMS[id].icon, G.T(G.Shop.ITEMS[id].name), '×' + n); }
+    const tms = Object.values(s.tms || {}).reduce((a, n) => a + (n > 0 ? n : 0), 0);
+    if (tms) li += chip('tm', G.T('MT'), '×' + tms);
+    const rings = Object.keys(s.pz || {}).filter(d => G.DEX_BY[d] && s.owned[d]).length;
+    if (rings) li += chip('zring', G.T('Pulsera Z'), '×' + rings);
+    const zs = G.Shop.zOwned().length;
+    if (zs) li += chip('z:' + G.Shop.zOwned()[0], G.T('Cristales Z'), zs + '/' + G.Shop.Z_TYPES.length);
+    return `<h3 class="shop-h">${G.Icons.html('bag', 30)}<span>${G.T('Tu Mochila')}</span></h3>`
+      + (li ? `<ul class="ss-list">${li}</ul><p class="sub">${G.T('Úsalo desde la ficha de cada Pokémon en la Pokédex.')}</p>`
+            : `<p class="sub">${G.T('Tu Mochila está vacía.')}</p>`);
+  }
+
   function render() {
     const box = $('shop-body'), s = G.DB.save;
+    if ($('shop-side')) $('shop-side').innerHTML = sideHtml();
     const zIco = 'z:' + ((G.DEX_BY[s.partner] && G.DEX_BY[s.partner].types[0]) || 'normal');
     const nz = G.Shop.zOwned().length;
     box.innerHTML = `<div class="tab-row shop-tab-row">${G.Pad.hintHtml('tabPrev')}<nav class="tabs shop-tabs" role="tablist">${TABS.map(([k, ico, label]) =>

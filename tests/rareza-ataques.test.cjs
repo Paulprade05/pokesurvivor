@@ -44,10 +44,10 @@ test('rareza de un hueco: la más alta que cogió cualquiera de sus ataques (−
   C.apply(a, 0); assert.equal(P.slotRar([a]), 1, 'la común no la baja');
 });
 
-test('se ve en todos los sitios: carta (siempre con su rareza), cabecera, pausa, fin, HUD y estilos', () => {
+test('se ve en todos los sitios: carta (con su rareza; la común, sólo su borde), cabecera, pausa, fin, HUD y estilos', () => {
   const ui = source('js/ui/run-ui.js');
   assert.match(ui, /cls: 'is-up rar-on r' \+ r/);
-  assert.match(ui, /eyebrow: atkRar\(r\)/);
+  assert.match(ui, /eyebrow: r > 0 \? atkRar\(r\) : ''/);
   assert.match(ui, /rarGems\(slotRar\(g\), 'sl-rar'\)/, 'cabecera y pausa');
   assert.match(ui, /rarGems\(rb, 'sl-rar'\)/, 'fin de partida');
   const hud = source('js/ui/hud.js');

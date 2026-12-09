@@ -18,6 +18,9 @@ G.BigMap = (() => {
   let root = null, cv = null, ctx = null;
   let open = false, fromGame = false, raf = 0, lastT = 0;
   let cx = 0, cy = 0, zoom = 3, keepZoom = 3, panel = true;
+  // (v15-pulir-mando) Abierto mientras andabas: el stick (o las teclas) que ya ibas pulsando no mueve la vista hasta que se
+  // suelta y se vuelve a mover. «Si me estoy moviendo y doy al mapa grande, que el joystick no afecte salvo que lo vuelva a mover.»
+  let padLock = false, keyLock = false;
   let list = [], listT = 0, hits = [], sel = null, hover = null;
   const ptrs = new Map();           // dedos o ratón pulsados: id -> { x, y }
   let drag = null, pinch = null, moved = 0;
@@ -180,7 +183,8 @@ G.BigMap = (() => {
     const I = G.Input, hd = c => I.held(c);
     const kx = (hd('arrowright') || hd('keyd') ? 1 : 0) - (hd('arrowleft') || hd('keya') ? 1 : 0);
     const ky = (hd('arrowdown') || hd('keys') ? 1 : 0) - (hd('arrowup') || hd('keyw') ? 1 : 0);
-    if (kx || ky) pan(kx, ky, dt);
+    if (keyLock && !kx && !ky) keyLock = false;
+    if ((kx || ky) && !keyLock) pan(kx, ky, dt);
     if (t - listT > 330) {
       listT = t; list = G.Explore.places();
       if (sel && !list.some(p => p.kind === sel.kind && p.x === sel.x && p.y === sel.y)) sel = null;
@@ -222,7 +226,9 @@ G.BigMap = (() => {
     if (o.hit(5)) zoomBy(1.5);
     const z = (o.rt || 0) - (o.lt || 0) - (Math.abs(o.ry) > 0.3 ? o.ry : 0);
     if (Math.abs(z) > 0.08) zoomBy(Math.pow(3, z * o.dt));
-    if (o.x || o.y) pan(o.x, o.y, o.dt);
+    const still = Math.abs(o.x || 0) < 0.2 && Math.abs(o.y || 0) < 0.2;
+    if (padLock && still) padLock = false;
+    if (!padLock && !still) pan(o.x, o.y, o.dt);
   }
 
   function show(game) {
@@ -238,6 +244,7 @@ G.BigMap = (() => {
     fit();
     zoom = keepZoom;
     center();
+    padLock = keyLock = true;           // (lo que ya estaba pulsado al abrir no cuenta: ver arriba)
     listT = 0; hint();
     document.body.classList.add('bigmap-on');
     if (G.Audio && G.Audio.sfx) G.Audio.sfx('pause');

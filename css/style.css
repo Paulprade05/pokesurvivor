@@ -528,9 +528,9 @@ a.btn.google { color: #1f2a44; }
 .dex-tools input:focus-visible { outline: var(--focus); outline-offset: 2px; }
 .pad-focus { outline: 3px solid var(--c-yellow) !important; outline-offset: 3px; box-shadow: 0 0 0 7px rgba(var(--hl-rgb), .22), 0 0 18px rgba(var(--hl-rgb), .55) !important; }
 /* (mando-menus, 22-11-2026) La selección del mando late un poco (se ve en cualquier fondo) y al desplazarse a ella deja aire. */
-.pad-focus { scroll-margin: 22px 16px; animation: pad-pulse 1.4s ease-in-out infinite; }
-@keyframes pad-pulse { 50% { outline-color: #e9ffc9; box-shadow: 0 0 0 9px rgba(var(--hl-rgb), .16), 0 0 26px rgba(var(--hl-rgb), .7); } }
-@media (prefers-reduced-motion: reduce) { .pad-focus { animation: none; } }
+/* (v15-pulir-mando) Sin animación en la selección: un `animation` aquí pisaba la entrada de cada carta o fila
+ * (pick-in, ui-rise...) y al quitar .pad-focus esa entrada volvía a empezar desde opacidad 0: parpadeo al moverse. */
+.pad-focus { scroll-margin: 22px 16px; }
 ::selection { background: rgba(var(--hl-rgb), .45); color: #fff; }
 
 /* ---------- 7. Maquetación ---------- */
@@ -6767,6 +6767,8 @@ html:not(.no-anim) #scr-menu .logo .t1 { animation: logo-float 4.6s ease-in-out 
   box-shadow: var(--sh-2), inset 0 0 0 4px var(--rc), inset 0 0 26px -6px var(--rc), 0 0 22px -2px color-mix(in srgb, var(--rc) 70%, transparent);
 }
 .pick-card .pc-eyebrow .rar-badge { margin-top: 0; letter-spacing: .02em; text-transform: none; }
+/* (1.5) Pasiva con rareza: la chapa y «Hueco de pasiva» juntos, con aire entre ellos y partiendo por la chapa si no caben. */
+.pick-card .pc-eyebrow:has(.atk-rar + .pc-slot) { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
 .pick-card .pc-rar { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; font: 800 13px/1.25 var(--font); color: var(--rc); }
 .pick-card .pc-rar img, .pick-card .pc-rar svg { width: 20px; height: 20px; flex: none; }
 /* Rombos de la rareza (en em: crecen con la chapa) y la chapa con rombos y nombre. */
@@ -7104,7 +7106,6 @@ body.touch :is(.bld-opt, .bld-slot) { min-height: var(--tap); }
  * animaciones y transiciones de menús y ventanas (la partida no se toca). El «movimiento reducido» del sistema ya las quita. */
 @keyframes ui-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes ui-slide { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
-@keyframes pad-lock { from { outline-offset: 12px; outline-color: rgba(var(--hl-rgb), 0); } }
 .scr.ui-enter [data-nav] > *, .scr.ui-enter [data-nav-row] > *, #scr-settings .set-swap > *, .scr.ui-enter .set-nav > .set-tab {
   animation: ui-rise .34s var(--ease) both;
 }
@@ -7117,8 +7118,6 @@ body.touch :is(.bld-opt, .bld-slot) { min-height: var(--tap); }
 :is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(7) { animation-delay: .18s; }
 :is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(8) { animation-delay: .21s; }
 :is(.scr.ui-enter [data-nav], .scr.ui-enter [data-nav-row], #scr-settings .set-swap, .scr.ui-enter .set-nav) > :nth-child(n+9) { animation-delay: .24s; }
-/* La selección del mando «se engancha» al llegar (el recuadro se cierra sobre el botón) y luego late. */
-body:not(.no-uianim) .pad-focus { animation: pad-lock .2s var(--ease), pad-pulse 1.4s ease-in-out .2s infinite; }
 /* Botones y filas: se hunden un poco al pulsarlos. */
 body:not(.no-uianim) .scr :is(.btn, .list-row, .menu-item, .chip, .set-tab):not(:disabled) { transition: transform .12s var(--ease), filter .15s, background-color var(--t-fast), box-shadow var(--t-fast); }
 body:not(.no-uianim) .scr :is(.btn, .list-row, .menu-item, .chip, .set-tab):not(:disabled):active { transform: scale(.97); }
@@ -7164,16 +7163,27 @@ body.pad .upg-detail:not(:empty) { gap: 10px; padding: 14px; align-content: star
 .upg-detail .upg-cl { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 /* Gacha: la colección de la región bajo el cartel (gacha-ui.js renderCol), en el hueco que quedaba vacío. */
 .gacha-col { display: none; }
+/* (v15-pulir-mando) «Ver todos» (pantallas pequeñas; en las grandes la colección ya se ve entera) y su ventana. */
+.gh-all { align-self: flex-start; margin-top: 6px; }
+#scr-gcol > .gcol-box { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+#scr-gcol .gc-head { display: flex; justify-content: space-between; align-items: baseline; }
+#scr-gcol .gc-head small { color: var(--gold); font-weight: 700; }
+#scr-gcol .gc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+#scr-gcol .gc-cell { display: grid; place-items: center; aspect-ratio: 1; border-radius: 10px; background: rgba(9, 19, 12, .55); box-shadow: inset 0 0 0 1.5px var(--rc, var(--line-2)); }
+#scr-gcol .gc-cell.miss canvas { filter: brightness(0) invert(.32); opacity: .8; }
+#scr-gcol .gc-cell canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+#scr-gcol .gc-cell.r3 { --rc: #6fb8ff; } #scr-gcol .gc-cell.r4 { --rc: #c49bff; } #scr-gcol .gc-cell.r5 { --rc: #f2c35a; }
 @media (min-width: 900px) and (min-height: 600px) {
   .gacha-body { grid-template-rows: auto minmax(0, 1fr); }
+  .gh-all { display: none; }
   .gacha-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; grid-column: 1; grid-row: 2; padding: 12px 14px; }
   .gacha-info { grid-column: 2; grid-row: 1 / span 2; }
   .gacha-col .gc-head { display: flex; justify-content: space-between; align-items: baseline; }
   .gacha-col .gc-head small { color: var(--gold); font-weight: 700; }
-  .gacha-col .gc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; overflow-y: auto; scrollbar-width: thin; min-height: 0; }
+  .gacha-col .gc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; overflow-y: auto; scrollbar-width: thin; min-height: 0; flex: 1; align-content: start; justify-content: center; }
   .gc-cell { display: grid; place-items: center; aspect-ratio: 1; border-radius: 10px; background: rgba(9, 19, 12, .55); box-shadow: inset 0 0 0 1.5px var(--rc, var(--line-2)); }
   .gc-cell.miss canvas { filter: brightness(0) invert(.32); opacity: .8; }
-  .gc-cell canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+  .gc-cell canvas { width: calc(var(--gc, 44px) - 4px); height: calc(var(--gc, 44px) - 4px); max-width: 40px; max-height: 40px; image-rendering: pixelated; }
   .gc-cell.r3 { --rc: #6fb8ff; } .gc-cell.r4 { --rc: #c49bff; } .gc-cell.r5 { --rc: #f2c35a; }
 }
 .tab-row.shop-tab-row > .shop-tabs { flex: 1 1 auto; }
@@ -7272,4 +7282,40 @@ body.cb .gc-cell.miss::after { opacity: .7; }
   .diff-scr .mcard-acts { flex-direction: column; flex-wrap: nowrap; }
   .diff-scr .mcard-acts > .btn { width: 100%; flex: none; padding-top: 6px; padding-bottom: 6px; }
   .diff-opt .diff-r { display: none; }
+}
+
+/* ======================= Tienda Kecleon, nueva disposición (v15-pulir-mando, 08-12-2026) =======================
+ * «La tienda Kecleon de la aldea se ve muy mal»: en PC el puesto era una franja ancha arriba y lo que se vende quedaba
+ * abajo, pequeño y con mucho hueco. Ahora, con sitio: el puesto en una columna a la izquierda (a todo el alto, con su
+ * cielo) y a la derecha las pestañas fijas arriba y la lista, que se desplaza sola. Filas más claras: baldosa grande,
+ * nombre, «tienes N» en su chapa, el texto entero y el precio a la derecha. */
+@media (min-width: 1000px) and (min-height: 521px) {
+  #scr-shop .shop-scroll { display: grid; grid-template-columns: minmax(360px, 36%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  #scr-shop .shop-stall { grid-column: 1; grid-row: 1; height: 300px; border-bottom: 1px solid var(--line-1); }
+  #scr-shop .shop-side { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding: 14px 16px;
+    background: rgba(9, 19, 12, .35); scrollbar-width: thin; }
+  #scr-shop .shop-inner { grid-column: 2; grid-row: 1 / span 2; border-left: 1px solid var(--line-1); }
+  #scr-shop .shop-inner { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 20px; gap: 12px; scrollbar-width: thin; }
+  #scr-shop .shop-stall.opening ~ .shop-inner { animation: none; }
+  #scr-shop .shop-tab-row { position: sticky; top: 0; z-index: 3; padding: 14px 0 10px; margin-bottom: -2px;
+    background: linear-gradient(var(--surface-solid) 80%, transparent); }
+  #scr-shop .shop-grid { grid-template-columns: 1fr; gap: 8px; }
+  #scr-shop .pane-tm .shop-grid, #scr-shop .pane-items .shop-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+}
+.shop-side { display: none; }
+.shop-side .ss-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.shop-side .ss-it { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: var(--rad-l); background: var(--card); border: 1px solid var(--line-1); }
+.shop-side .ss-it b { color: var(--c-yellow); font-variant-numeric: tabular-nums; }
+.box .shop-side .sub { margin: 0; font-size: var(--fs-s); }
+#scr-shop .shop-row { gap: 12px; align-items: center; }
+#scr-shop .shop-row > .ico-tile { flex: none; }
+#scr-shop .shop-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#scr-shop .shop-txt > b { font: 600 var(--fs-m, 17px)/1.2 var(--font-display); }
+#scr-shop .shop-txt > small { color: var(--muted); line-height: 1.35; }
+#scr-shop .shop-own { align-self: flex-start; padding: 1px 8px; border-radius: var(--rad-pill); background: rgba(var(--hl-rgb), .14);
+  color: var(--c-yellow); font: 700 12px/1.5 var(--font); }
+@media (max-height: 520px) {
+  #scr-shop .pane-items .shop-grid { grid-template-columns: 1fr; }
+  #scr-shop .pane-items .shop-row small { -webkit-line-clamp: 2; }
+  #scr-shop .shop-own { font-size: 10.5px; padding: 0 6px; }
 }
