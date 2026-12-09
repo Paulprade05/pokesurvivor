@@ -21,8 +21,14 @@ G.LevelUp = (() => {
   // suerte se llega antes, nunca más alto (el presupuesto de daño ×2,7 no cambia). apply(pl, x): x = valor de la carta (1 por defecto).
   const vOf = (pl, id) => { const v = pl && pl.statsVal && pl.statsVal[id]; return v != null ? v : ((pl && pl.statsTaken && pl.statsTaken[id]) || 0); };
   const add = (k, id, key) => (pl, x = 1) => { const n = vOf(pl, id); pl[key] *= (1 + k * (n + x)) / (1 + k * n); };
-  /** Techo de la reducción de daño con cartas y mejoras (los potenciadores llegan a 0,8: Player.reduction). */
-  const DEF_CAP = 0.6;
+  // (topes-rarezas, 09-12-2026, lo pidió el dueño) Para que la rareza cuente de verdad, el tope de VALOR de cada pasiva es
+  // VAL_K veces su tope de cartas (×2 = la legendaria): 10 cartas legendarias de Potencia dan +200 %, no +100 %. El número
+  // de cartas (nivel, lo que piden las evoluciones) no cambia. En el modo sin fin no hay ningún tope (noCap).
+  const VAL_K = 2;
+  const noCap = () => !!(G.Mode && G.Mode.endless && G.Mode.endless());
+  /** Techo de la reducción de daño con cartas y mejoras (los potenciadores llegan a 0,85: Player.reduction). Antes 0,6. */
+  const DEF_CAP = 0.75;
+  const defCap = () => noCap() ? Infinity : DEF_CAP;
   const STATS = [
     { id: 'hp',   icon: 'hpup', title: 'Vigor',        desc: '+20 de vida máxima (y la recupera).',
       apply: (pl, x = 1) => pl.addMaxHp(Math.round(20 * x)), max: 10 },
@@ -33,7 +39,7 @@ G.LevelUp = (() => {
     { id: 'cd',   icon: 'clock', title: 'Reflejos',     desc: '-8% de recarga en todos los movimientos.',
       apply: (pl, x = 1) => pl.cdMul *= Math.pow(0.92, x), max: 10 },
     { id: 'def',  icon: 'shield', title: 'Coraza',       desc: '+6% de reducción de daño recibido.',
-      apply: (pl, x = 1) => pl.dmgReduce = Math.min(DEF_CAP, pl.dmgReduce + 0.06 * x), max: 10 },
+      apply: (pl, x = 1) => pl.dmgReduce = Math.min(defCap(), pl.dmgReduce + 0.06 * x), max: 10 },
     { id: 'rgn',  icon: 'sprout', title: 'Síntesis',     desc: '+0.9 de vida regenerada por segundo.',
       apply: (pl, x = 1) => pl.regenFlat += 0.9 * x, max: 10 },
     { id: 'mag',  icon: 'magnet', title: 'Imán',         desc: '+30% de radio de recogida de experiencia.',
@@ -77,7 +83,7 @@ G.LevelUp = (() => {
     // Réplica (23-10-2026): +1 en todas las familias (antes +2 en las ráfagas radiales y
     // los abanicos y +3 en las lluvias) y hasta 4 cartas (3 hasta el 6-11-2026): como mucho 4 más de lo normal
     // de cada ataque, contando lo que suma su evolución (el tope, G.Moves.EXTRA_MAX).
-    { id: 'amt', icon: 'loaded-dice', title: 'Réplica', desc: '+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +4 por ataque, con la evolución.',
+    { id: 'amt', icon: 'loaded-dice', title: 'Réplica', desc: '+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +8 por ataque, con la evolución.',
       apply: (pl, x = 1) => { pl.pass.amt = r2(pl.pass.amt + x); }, max: 4 },
     { id: 'pspd', icon: 'zoom-lens', title: 'Propulsión', desc: '+10% de velocidad de los proyectiles y de todo lo que gira.',
       apply: (pl, x = 1) => { pl.pass.pspd = r2(pl.pass.pspd + 0.10 * x); }, max: 10 },
@@ -117,22 +123,25 @@ G.LevelUp = (() => {
    * con ella el tope de cartas es 3 y siguen haciendo falta 2. Lo usan las cartas, la pausa, el compendio y el bot.
    */
   const evoLvlFor = max => Math.ceil(Math.max(0, max) / 2);
-  /** Cuántas cartas de la mejora `id` se pueden coger en esta partida (0: sin tope). */
-  function statMax(id, pl) {
+  /** Cuántas cartas de la mejora `id` se pueden coger en esta partida (0: sin tope; en el modo sin fin, siempre 0). */
+  const statMax = (id, pl) => noCap() ? 0 : cardMax(id, pl);
+  /** El tope de cartas sin mirar el modo (lo que piden las evoluciones también en el sin fin). */
+  function cardMax(id, pl) {
     const s = STATS.find(x => x.id === id);
     if (!s || !s.max) return 0;
-    if (id === 'amt' && pl && pl.pass) return Math.max(0, s.max - ((pl.pass.amt || 0) - ((pl.statsTaken && pl.statsTaken.amt) || 0)));
+    if (id === 'amt' && pl && pl.pass) return Math.max(0, s.max - Math.round((pl.pass.amt || 0) - vOf(pl, 'amt')));   // (lo de Mejoras: lo que no viene de cartas)
     return s.max;
   }
   /** Nivel de la pasiva `id` que hace falta para evolucionar (sin tope: 1). */
-  const evoLvl = (id, pl) => { const max = statMax(id, pl); return max ? evoLvlFor(max) : 1; };
+  const evoLvl = (id, pl) => { const max = cardMax(id, pl); return max ? evoLvlFor(max) : 1; };
   /** ¿Llega ya la pasiva `id` (cogida `taken[id]` veces) al nivel que pide la evolución? */
   const evoHas = (id, taken, pl) => ((taken && taken[id]) || 0) >= evoLvl(id, pl);
   /** Valor que le queda a la pasiva id hasta su tope (en cartas de valor; Infinity sin tope). */
   function valRoom(id, pl) {
     const s = STATS.find(x => x.id === id);
-    if (!s || !s.max) return Infinity;
-    return id === 'amt' ? Math.max(0, s.max - ((pl.pass && pl.pass.amt) || 0)) : Math.max(0, s.max - vOf(pl, id));
+    if (!s || !s.max || noCap()) return Infinity;
+    const top = s.max * VAL_K;
+    return id === 'amt' ? Math.max(0, top - ((pl.pass && pl.pass.amt) || 0)) : Math.max(0, top - vOf(pl, id));
   }
   /** Lo que suma de verdad una carta de la pasiva id con rareza r (su multiplicador, recortado al tope). */
   const gainOf = (id, pl, r) => Math.min(G.CardRarity ? G.CardRarity.MULT[r | 0] : 1, valRoom(id, pl));
@@ -344,8 +353,8 @@ G.LevelUp = (() => {
     // (Réplica cuenta también la permanente de Mejoras, que ya va en pl.pass.amt: con ella, la última carta no sumaba nada.)
     // (Coraza, en su techo DEF_CAP con las Mejoras o el objeto: la carta ya no sumaría nada; sólo sale si la pide una evolución.)
     // (Una pasiva descartada en esta partida, pl.bannedStats, ya no sale.)
-    const room = s => (s.id === 'amt' ? ((pl.pass && pl.pass.amt) || 0) < s.max - 1e-6 : !s.max || ((pl.statsTaken[s.id] || 0) < s.max && valRoom(s.id, pl) > 1e-6)) && canTake(pl, s.id) &&
-                      !(s.id === 'def' && pl.dmgReduce >= DEF_CAP && !must(s)) &&
+    const room = s => (!statMax(s.id, pl) || (pl.statsTaken[s.id] || 0) < statMax(s.id, pl)) && valRoom(s.id, pl) > 1e-6 && canTake(pl, s.id) &&
+                      !(s.id === 'def' && pl.dmgReduce >= defCap() && !must(s)) &&
                       !(pl.bannedStats && pl.bannedStats.has(s.id));
     // Las pasivas que piden tus ataques para evolucionar (aunque aún no estén al máximo) y que
     // no llevas: mientras queden huecos de pasiva salen siempre y mucho más (24-10-2026: antes
@@ -437,5 +446,5 @@ G.LevelUp = (() => {
   }
 
   return { offer, auto, fullGain, maxPick, fullCoins, FULL_HEAL, STATS, FULL_CARDS, DEF_CAP, runPool, discard, discardsLeft, canDiscard, DISCARDS, evoNeed, evolvesWith, neededPassives, wouldBlock, MAX_PASSIVES, isPassive, passivesOf, canTake,
-           statMax, evoLvl, evoLvlFor, evoHas, valRoom, gainOf, isFull };
+           statMax, cardMax, evoLvl, evoLvlFor, evoHas, valRoom, gainOf, isFull, noCap, VAL_K, defCap };
 })();

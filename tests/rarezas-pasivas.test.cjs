@@ -43,38 +43,54 @@ test('la carta de pasiva sale con rareza, dice «Mejora ×2» y suma el doble', 
   assert.ok(near(pl.pass.area, 1.3));
 });
 
-test('el valor tiene el tope de siempre: con legendarias se llega en 5 cartas y no pasa', () => {
+// (topes-rarezas, 09-12-2026) El tope de valor es el doble del de cartas (VAL_K): las legendarias cuentan enteras.
+test('el tope de valor es el doble: 10 legendarias de Potencia dan +200 %', () => {
   const pl = mkPl(1);
-  for (let i = 0; i < 5; i++) card(pl, 'stat:atk', 3).apply(pl);
-  assert.ok(near(pl.atkMul, 2), 'Potencia +100 %: ' + pl.atkMul);
+  for (let i = 0; i < 9; i++) card(pl, 'stat:atk', 3).apply(pl);
+  assert.ok(!L.isFull('atk', pl));
+  card(pl, 'stat:atk', 3).apply(pl);
+  assert.ok(near(pl.atkMul, 3), 'Potencia +200 %: ' + pl.atkMul);
   assert.ok(L.isFull('atk', pl));
   assert.ok(!L.offer(pl, 99).some(x => x.key === 'stat:atk'), 'ya no sale');
   assert.ok(L.evoHas('atk', pl.statsTaken, pl), 'llega al nivel que piden las evoluciones');
 });
 
-test('recorta al tope: la última carta suma lo que falta', () => {
-  const pl = mkPl(1);
+test('con 10 cartas comunes también se acaba (el número de cartas no cambia)', () => {
+  const pl = mkPl(0);
   pl.maxHp = 100; pl.hp = 100; pl.addMaxHp = function (a) { this.maxHp += a; this.hp += a; };
-  for (let i = 0; i < 4; i++) card(pl, 'stat:hp', 3).apply(pl);
-  card(pl, 'stat:hp', 0).apply(pl);
-  assert.equal(pl.maxHp, 280);
-  const c = card(pl, 'stat:hp', 3);
-  assert.equal(c.x, 1); assert.equal(c.rx, '');
-  c.apply(pl);
+  for (let i = 0; i < 10; i++) card(pl, 'stat:hp', 0).apply(pl);
   assert.equal(pl.maxHp, 300);
   assert.ok(L.isFull('hp', pl));
+  assert.ok(!L.offer(pl, 99).some(x => x.key === 'stat:hp'));
 });
 
-test('Réplica con decimales hasta 4; la Baya Zidra no lleva rareza', () => {
+test('Réplica con decimales hasta 8 y EXTRA_MAX 8; la Baya Zidra no lleva rareza', () => {
   const pl = mkPl(1);
   card(pl, 'stat:amt', 2).apply(pl);
   assert.ok(near(pl.pass.amt, 1.5));
-  card(pl, 'stat:amt', 3).apply(pl);
-  card(pl, 'stat:amt', 3).apply(pl);
-  assert.ok(near(pl.pass.amt, 4));
-  assert.ok(!L.offer(pl, 99).some(x => x.key === 'stat:amt'));
+  for (let i = 0; i < 3; i++) card(pl, 'stat:amt', 3).apply(pl);
+  assert.ok(near(pl.pass.amt, 7.5));
+  assert.ok(!L.offer(pl, 99).some(x => x.key === 'stat:amt'), '4 cartas: tope de cartas');
+  assert.equal(G.Moves.EXTRA_MAX, 8);
   const h = card(pl, 'stat:heal');
   assert.equal(h.r, 0); assert.equal(h.rx, '');
+});
+
+test('modo sin fin: ningún tope (cartas, valor, Coraza, Réplica)', () => {
+  G.Mode = { endless: () => true };
+  try {
+    const pl = mkPl(1);
+    for (let i = 0; i < 15; i++) card(pl, 'stat:atk', 3).apply(pl);
+    assert.ok(near(pl.atkMul, 4), 'Potencia +300 %: ' + pl.atkMul);
+    assert.equal(L.statMax('atk', pl), 0);
+    assert.ok(!L.isFull('atk', pl));
+    for (let i = 0; i < 6; i++) card(pl, 'stat:amt', 3).apply(pl);
+    assert.ok(pl.pass.amt >= 12);
+    assert.equal(G.Moves.extraMax(), Infinity);
+    pl.dmgReduce = 0.9;
+    assert.ok(L.offer(pl, 99).some(x => x.key === 'stat:def') || card(pl, 'stat:def'), 'Coraza sigue saliendo');
+    assert.equal(L.evoLvl('atk', pl), 5, 'las evoluciones piden lo mismo');
+  } finally { delete G.Mode; }
 });
 
 test('la suerte sube las rarezas de las pasivas', () => {

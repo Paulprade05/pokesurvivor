@@ -247,7 +247,7 @@ G.Items = (() => {
       const v = V(it), h = BY[it.id].half && BY[it.id].half(pl, it) ? 0.5 : 1;
       for (const k in v.st) add(s, k, v.st[k] * (v.st[k] > 0 ? h : 1));
     }
-    for (const k in s) s[k] = k === 'spd' ? G.U.clamp(s[k], SPD_MIN, CAP.spd) : Math.min(s[k], CAP[k] == null ? s[k] : CAP[k]);
+    if (!(G.LevelUp && G.LevelUp.noCap())) for (const k in s) s[k] = k === 'spd' ? G.U.clamp(s[k], SPD_MIN, CAP.spd) : Math.min(s[k], CAP[k] == null ? s[k] : CAP[k]);
     return s;
   }
   function apply(pl, s, sg) {
@@ -310,7 +310,7 @@ G.Items = (() => {
     if (!pl.items || !pl.items.length) return 1;
     let k = 1;
     for (const it of pl.items) { const d = BY[it.id]; if (d.out) k *= d.out(pl, m, e, type, V(it)); }
-    return k === 1 ? 1 : Math.min(k, DMG_CAP / (1 + stat(pl, 'atk')));
+    return k === 1 || (G.LevelUp && G.LevelUp.noCap()) ? k : Math.min(k, DMG_CAP / (1 + stat(pl, 'atk')));
   }
   /** Ha golpeado a e (Toxisfera). */
   function hit(pl, e) {

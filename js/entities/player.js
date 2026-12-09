@@ -214,7 +214,7 @@ G.Player = class Player {
     const slow = this.inLiquid && !steady ?G.World.liquidEffect(this.mon.types).slow || 1 : 1;
     return G.Judgment && G.Judgment.active ? G.Judgment.capSpd(s * slow * w) : s * slow * w;
   }
-  get reduction() { return Math.min(0.8, this.dmgReduce + this.buffs.def.n * this.buffs.def.amount); }
+  get reduction() { return Math.min(G.LevelUp && G.LevelUp.noCap() ? Infinity : 0.85, this.dmgReduce + this.buffs.def.n * this.buffs.def.amount); }
   get regen() { return this.regenFlat + this.maxHp * (this.regenK + ((this._itS && this._itS.regen) || 0)) +this.buffs.regen.n * this.buffs.regen.amount; }
 
   // ---------------- movimientos ----------------

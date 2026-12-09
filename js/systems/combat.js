@@ -680,7 +680,7 @@ G.Combat = (() => {
     fields.push({ kind: 'stunzone', owner: pl, ghost, m, col, vis, x: tg.x, y: tg.y, t: 0, delay: 0.45, r: m.radius, dmg });
     // Réplica: una zona más por carta, sobre otros enemigos distintos (con el tope de cantidad).
     // (Y las que traiga de serie: zones, la Presa Espectral.)
-    let extra = Math.min(G.Moves.EXTRA_MAX, pkOf(m).amt | 0) + (m.zones | 0);
+    let extra = Math.min(G.Moves.extraMax(), pkOf(m).amt | 0) + (m.zones | 0);
     if (extra <= 0) return;
     const near = G.EnemyMgr.queryCircle(pl.x, pl.y, reach(m));
     for (let k = 0, i = Math.floor(Math.random() * near.length); k < near.length && extra > 0; k++, i = (i + 1) % near.length) {
@@ -1891,16 +1891,18 @@ G.Combat = (() => {
   function netPassCap() {
     if (passCap) return passCap;
     const M = G.Upgrades && G.Upgrades.PASS_MAX;
-    const cap = { dur: 2.2 + ((M && M.dur) || 0) + 0.005, pspd: 2 + ((M && M.pspd) || 0) + 0.005 };
+    // (topes-rarezas, 09-12-2026) Con rareza las cartas dan hasta ×VAL_K (Amplitud +200 %, Persistencia +240 %, Propulsión +200 %).
+    const K = (G.LevelUp && G.LevelUp.VAL_K) || 1;
+    const cap = { area: 1 + K + ((M && M.area) || 0) + 0.005, dur: 1 + 1.2 * K + ((M && M.dur) || 0) + 0.005, pspd: 1 + K + ((M && M.pspd) || 0) + 0.005 };
     if (M) passCap = cap;
     return cap;
   }
   function netPass(a) {
     if (!Array.isArray(a) || a.length < 4) return null;
     for (let i = 0; i < 4; i++) if (!Number.isFinite(a[i])) return null;
-    const area = a[0] / 100, dur = a[1] / 100, pspd = a[3] / 100, cap = netPassCap();
-    if (area < 1 || area > 2 || dur < 1 || dur > cap.dur || !Number.isInteger(a[2]) || a[2] < 0 || pspd < 1 || pspd > cap.pspd) return null;
-    return { area, dur, amt: Math.min(G.Moves.EXTRA_MAX, a[2]), pspd };
+    const area = a[0] / 100, dur = a[1] / 100, pspd = a[3] / 100, cap = G.LevelUp && G.LevelUp.noCap() ? { area: Infinity, dur: Infinity, pspd: Infinity } : netPassCap();
+    if (area < 1 || area > cap.area || dur < 1 || dur > cap.dur || !Number.isInteger(a[2]) || a[2] < 0 || pspd < 1 || pspd > cap.pspd) return null;
+    return { area, dur, amt: Math.min(G.Moves.extraMax(), a[2]), pspd };
   }
 
   /**
@@ -5960,7 +5962,7 @@ G.Combat = (() => {
       const tg = spotFor(pl, m);
       if (!tg) return;
       tomb3(pl, m, tg);
-      let extra = Math.min(G.Moves.EXTRA_MAX, pkOf(m).amt | 0);           // Réplica: una tumba más por carta
+      let extra = Math.min(G.Moves.extraMax(), pkOf(m).amt | 0);           // Réplica: una tumba más por carta
       if (extra <= 0) return;
       for (const e of G.EnemyMgr.queryCircle(pl.x, pl.y, reach(m))) { if (e !== tg && !e.dead && extra-- > 0) tomb3(pl, m, e); }
     }
