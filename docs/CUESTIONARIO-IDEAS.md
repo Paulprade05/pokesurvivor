@@ -48,36 +48,36 @@ Los apartados "Cómo está ahora" salen de leer el código. Si algo no es como l
 
 1. Con Garchomp llegas a la Sentencia en Normal. ¿Normal debería poder pasarse así, o te parece demasiado fácil o demasiado difícil? ¿Y con Pokémon más flojos?
 
-   **Respuesta:** 
+   **Respuesta:** si deberia ser asi
 
 2. En Difícil caes hacia el 10-12. ¿Hasta qué minuto debería llegar alguien bueno en Difícil?
 
-   **Respuesta:** 
+   **Respuesta:** dejalo como esta por ahora
 
 3. Los jefes caen en menos de un minuto y casi nunca te matan. ¿Quieres que sean más peligrosos (A), que duren más (B) o así está bien (C)?
 
-   **Respuesta:** 
+   **Respuesta:** quiero que sean mas peligrosos, pero que los ataques dificiles de esquivar tipo surf que son un pulso de 3 no esten tan rotos, que sigan como ahora
 
 4. Casi toda tu curación viene de la comida. ¿Te parece bien, o quieres más formas de curarte (cartas, habilidades, objetos)?
 
-   **Respuesta:** 
+   **Respuesta:** me parece bien asi
 
 5. Hay ataques que nunca coges (Púas, Golpe Cuerpo, Paliza, Pulso Umbrío…). ¿Prefieres A) mejorarlos, B) que salgan menos o C) que con 4 ataques llenos esas cartas se cambien por otra cosa?
 
-   **Respuesta:** 
+   **Respuesta:** dejalo como estan
 
 6. Coges siempre Monedas y nunca Coraza. ¿Coraza debería ser más fuerte, o te da igual?
 
-   **Respuesta:** 
+   **Respuesta:** me da igual
 
 ### Ideas propuestas
 
 - [ ] Con 4 ataques llenos, cambiar las cartas de ataque nuevo por algo útil (monedas, curar, reroll). Ahora son cartas perdidas.
-- [ ] Repasar los ataques que nadie coge (Púas, Golpe Cuerpo, Paliza, Pulso Umbrío, Bomba Fango, Ciclón) con `/medir-equilibrio`.
-- [ ] Revisar Coraza: hoy pierde siempre contra Monedas y Potencia.
-- [ ] Jefes con más «momento de peligro» (más fases o ataques firma), sin subir el daño de la horda.
-- [ ] Revisar Dragapult y Phione (Danza Lluvia): son los que más te tumban.
-- [ ] Jugar 5-10 partidas con la versión de hoy (Normal y Difícil) y volver a exportar, para juzgar los topes ×2 con datos.
+- [x] Repasar los ataques que nadie coge (Púas, Golpe Cuerpo, Paliza, Pulso Umbrío, Bomba Fango, Ciclón) con `/medir-equilibrio`.
+- [x] Revisar Coraza: hoy pierde siempre contra Monedas y Potencia.
+- [x] Jefes con más «momento de peligro» (más fases o ataques firma), sin subir el daño de la horda.
+- [x] Revisar Dragapult y Phione (Danza Lluvia): son los que más te tumban.
+- [x] Jugar 5-10 partidas con la versión de hoy (Normal y Difícil) y volver a exportar, para juzgar los topes ×2 con datos.
 
 ---
 
@@ -103,33 +103,33 @@ Hay muchas pantallas: Mochila, MT, Pulsera y Cristal Z, megapiedras, Mejoras, bu
    - B) Dejar las dos y que cada uno elija.
    - C) Volver al menú clásico.
 
-   **Respuesta:** 
+   **Respuesta:** B
 
 2. ¿Crees que un jugador nuevo se pierde con tantas pantallas? ¿Cuáles ocultarías al principio?
 
-   **Respuesta:** 
+   **Respuesta:** No
 
 3. La interfaz es dibujo vectorial (Grenze y Alegreya Sans) y el mundo es pixel art. ¿Te gusta la mezcla o prefieres unificar?
    - A) Mantener la mezcla.
    - B) Interfaz más pixel art.
    - C) Tú decides, enséñame pruebas.
 
-   **Respuesta:** 
+   **Respuesta:** A
 
 4. Las cartas de subir de nivel están muy llenas de datos. ¿Las quieres más simples o te gustan así?
 
-   **Respuesta:** 
+   **Respuesta:** Mas simples
 
 5. ¿Quieres una primera partida guiada para quien entra por primera vez?
 
-   **Respuesta:** 
+   **Respuesta:** No
 
 ### Ideas propuestas
 
 - [ ] Primera partida guiada con pistas cortas — el jugador nuevo aprende sin leer nada.
 - [ ] Desbloquear pantallas por progreso (gacha, Z y megas tras X partidas) — menos agobio al empezar.
-- [ ] Ajuste "cartas simples / detalladas" — cada uno elige cuánta información ve.
-- [ ] Tablón de la aldea con atajos "Ir a..." — llegar a cualquier pantalla sin recorrer la aldea.
+- [x] Ajuste "cartas simples / detalladas" — cada uno elige cuánta información ve.
+- [x] Tablón de la aldea con atajos "Ir a..." — llegar a cualquier pantalla sin recorrer la aldea.
 - [ ] Indicador de novedades sin leer en el menú — se ve qué cambió.
 
 Comentario: 
@@ -151,26 +151,26 @@ Comentario:
    - B) Algo: como ahora.
    - C) Casi nada: siempre el mismo reto.
 
-   **Respuesta:** 
+   **Respuesta:** B
 
 2. La Sentencia siempre mata. ¿Debe poder ganarse?
    - A) No, es el final por diseño.
    - B) Sí, sobreviviendo un tiempo (por ejemplo 60 s) con premio y logro.
    - C) Sí, derrotando a Arceus.
 
-   **Respuesta:** 
+   **Respuesta:** A
 
 3. La curva de dificultad ha ido y venido (pediste más difícil y luego "no paso del 22"). ¿Cuál es hoy tu objetivo: a qué minuto debería morir un jugador medio?
 
-   **Respuesta:** 
+   **Respuesta:** Un jugador con el pokemon a la mitad de mejoras deberia poder llegar facil a los 15 minutos, un jugador con un pokemon al maximo de todo deberia llegar facil al minuto 23, el resto deberia depender de la build que se hace, que tenga sintonia toda la build entre si y que debe moverse milimetricamente para esquivar proyectiles enemigos, es decir simplemente moviendote por el mapa con todo al maximo con ataques sin pensar en la build debesria llegar hasta los 23 de alli mas o menos deberia ponerse complciado sobrevivir sin una build planeada, aunque es posible tambien morir mucho mas antes
 
 4. Un bot con todas las Mejoras cae en la mediana a los 8,9 minutos. ¿Te parece bien, muy difícil o muy fácil?
 
-   **Respuesta:** 
+   **Respuesta:** un bot teniendo en cuenta que no ve lo que pasa lo veo bien estando al maximo, aunque yo bajaria a unos 6 minutos, no es normal que un bot que no puede jugar casi al juego dure tanto tiempo
 
 5. ¿El director debe tener un tope por dificultad (por ejemplo, Fácil sin director o con director suave)?
 
-   **Respuesta:** 
+   **Respuesta:** no
 
 6. ¿Quieres modos con reglas fijas y semilla diaria (por ejemplo "sólo un ataque" o "sin curas")?
 
@@ -182,7 +182,7 @@ Comentario:
 - [ ] Tope del director por dificultad, suave o ninguno en Fácil — Fácil se siente fácil de verdad.
 - [ ] Victoria por sobrevivir X segundos de Sentencia con premio y logro — da una meta de final.
 - [ ] Modos diarios con regla fija ("sólo un ataque", "sin curas") — variedad y razón para volver.
-- [ ] Mostrar la dureza real al elegir dificultad (vida y daño) — se elige con información.
+- [x] Mostrar la dureza real al elegir dificultad (vida y daño) — se elige con información.
 
 Comentario: 
 
@@ -201,29 +201,29 @@ Comentario:
    - B) Hordas (menos disparos, más cuerpo a cuerpo).
    - C) Mezcla, como ahora.
 
-   **Respuesta:** 
+   **Respuesta:** C pero menos a distancia que ahora
 
 2. ¿Qué tan lista debe ser la IA enemiga (rodear, buscar camino, evitar obstáculos)? ¿Algo te parece tonto o injusto?
 
-   **Respuesta:** 
+   **Respuesta:** que cada personalidad tenga en cuenta su habilidad, que los curanderos se pongan detras de los tanques y los curen, los que disparan que se pongan a distancia tuya e intenen huir si te acercas o que los de tipo agua y fantasma aprovechen el terreno
 
 3. El ataque automático elige objetivo por prioridades. ¿El apuntado manual debe ser una opción de primera clase (con ventajas) o sólo un extra?
 
-   **Respuesta:** 
+   **Respuesta:** solo un extra
 
 4. ¿Quieres una acción activa del jugador (dash o esquive corto con enfriamiento)?
 
-   **Respuesta:** 
+   **Respuesta:** no
 
 5. Todavía no se ha probado en iPhone real ni con mando en Windows. ¿Puedes probarlo tú o prefieres que prepare una lista de pasos?
 
-   **Respuesta:** 
+   **Respuesta:** lo pruebo yo
 
 ### Ideas propuestas
 
 - [ ] Ajuste de densidad de balas enemigas, separado de la dificultad — accesibilidad sin cambiar el reto.
 - [ ] Dash o esquive corto con enfriamiento — más control sobre el daño recibido.
-- [ ] Opción para resaltar avisos del suelo (contraste y tamaño) — se ven mejor los ataques.
+- [x] Opción para resaltar avisos del suelo (contraste y tamaño) — se ven mejor los ataques.
 - [ ] Lista manual de pruebas para iPhone y mando de Windows — se cierra lo que falta por probar.
 - [ ] Auto-apuntado con prioridades elegibles (cercano, débil, jefe) — más decisiones.
 
@@ -243,31 +243,31 @@ Comentario:
 
 1. Hay regiones con rarezas casi vacías (Galar). ¿Rellenamos con más Pokémon, reequilibramos las rarezas o lo dejamos?
 
-   **Respuesta:** 
+   **Respuesta:** reequlibra las rarezas
 
 2. Faltan 59 sprites y 8 shinies. ¿Pueden aparecer sin imagen (como silueta) o prefieres que no salgan hasta tener arte?
 
-   **Respuesta:** 
+   **Respuesta:** esperar hasta tener el arte
 
 3. Entre naturalezas, megas, habilidades, Z y objetos, cuesta saber qué hace fuerte a un Pokémon. ¿Quieres algo que lo explique o recortar sistemas?
 
-   **Respuesta:** 
+   **Respuesta:** algo que lo explique
 
 4. Las Mejoras son por Pokémon. ¿Debe compensar cambiar de Pokémon o está bien que haya que invertir en cada uno?
 
-   **Respuesta:** 
+   **Respuesta:** esta bien tener que invertir en cada uno
 
 5. ¿Quieres otra forma de conseguir shinies además de la suerte y el gacha (garantía o tienda con monedas)?
 
-   **Respuesta:** 
+   **Respuesta:** no
 
 ### Ideas propuestas
 
-- [ ] Ficha de "poder" por Pokémon en la Pokédex — se ve de dónde sale su fuerza.
+- [x] Ficha de "poder" por Pokémon en la Pokédex — se ve de dónde sale su fuerza.
 - [ ] Banner semanal rotatorio con semilla por fecha — novedad sin servidor.
 - [ ] Garantía de shiny o tienda de shinies por monedas — meta para coleccionistas.
 - [ ] Mostrar como silueta los Pokémon sin sprite — se completa la Pokédex sin esperar arte.
-- [ ] Completar rarezas vacías de las regiones — todos los banners con sentido.
+- [x] Completar rarezas vacías de las regiones — todos los banners con sentido.
 
 Comentario: 
 
@@ -283,18 +283,18 @@ Comentario:
 
 1. Los topes x2 de pasivas se publicaron sin medir el equilibrio. ¿Quieres que los mida ya y te enseñe el resultado?
 
-   **Respuesta:** 
+   **Respuesta:** si
 
 2. Réplica no tiene tope en Sin fin y puede llenar la pantalla de proyectiles. ¿Ponemos un límite o fusión visual de proyectiles?
    - A) Límite de proyectiles.
    - B) Fusionar visualmente, mismo daño.
    - C) Dejarlo y medir antes el rendimiento.
 
-   **Respuesta:** 
+   **Respuesta:** A limite de 6 proyectiles
 
 3. El texto de Réplica dice "máximo 3 más" pero el código permite 8. ¿Cuál es lo correcto?
 
-   **Respuesta:** 
+   **Respuesta:** ma
 
 4. ¿Son pocas 4 pasivas distintas? ¿Y 4 ataques?
    - A) Subir a 5 en pasivas.
