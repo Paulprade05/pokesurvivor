@@ -23,7 +23,7 @@ Los apartados "Cómo está ahora" salen de leer el código. Si algo no es como l
 - **Qué te hace daño.** Sobre todo los disparos de enemigos normales (30-84 %), luego zonas en el suelo (5-51 %) y legendarios de grieta (5-46 %). Los toques hacen poco. En la partida exportada, el 80 % del daño vino de la horda, el 11 % de legendarios y el 9 % de jefes. Te tumbó un jefe (Kommo-o, con Fragor Escamas).
 - **Con qué juegas.** Sobre todo Tapu Lele (Beso Drenaje) y Darkrai (regeneración y comida). Te curas sobre todo con cascabel y comida.
 - **Ataques.** En la partida exportada, Psíquico hizo el 51 % del daño, Infortunio el 32 % y Rayo Hielo el 16 %, los tres evolucionados. Brecha Negra hizo el 1 %, y Mordisco y Fortaleza, 0.
-- **Cartas.** Eliges mucho Potencia, Imán y mejorar los ataques que ya llevas. Ataques nuevos como Vozarrón, Rapidez o Tajo Umbrío salen a menudo y no los coges nunca (0 %).
+- **Cartas.** Eliges mucho Potencia, Imán y mejorar los ataques que ya llevas. Ataques nuevos como Vozarrón, Meteoros o Tajo Umbrío salen a menudo y no los coges nunca (0 %).
 
 **Lo que supongo (sin confirmar):**
 - El juego es más de esquivar balas que de evitar choques. El bot no esquiva como tú, así que mide peor tu dificultad real.
