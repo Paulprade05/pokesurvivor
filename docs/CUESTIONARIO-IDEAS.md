@@ -16,6 +16,18 @@ Los apartados "Cómo está ahora" salen de leer el código. Si algo no es como l
 **Cómo está ahora:** el menú es una aldea 3D por la que caminas, y se entra a la partida por el Altar Portal. El menú clásico (`menu.js`) sigue existiendo. Jugar abre una ventana con dificultad (Fácil, Normal, Difícil) y modo. La pausa tiene páginas (Ataques, Mapa, Compendio) y al morir hay un "Repaso". Hay mando completo, modo daltónico y ajustes por secciones.
 Hay muchas pantallas: Mochila, MT, Pulsera y Cristal Z, megapiedras, Mejoras, builds, misiones, logros, gacha, Pokédex, ranking, amigos y novedades.
 
+**Cómo se ve ahora:**
+
+![Aldea (menú)](cuestionario/01-aldea-menu.jpg)
+
+![Ventana Jugar](cuestionario/02-ventana-jugar.jpg)
+
+![Ajustes](cuestionario/03-ajustes.jpg)
+
+![Pausa](cuestionario/06-pausa.jpg)
+
+![Resumen al acabar](cuestionario/08-resumen.jpg)
+
 1. Hoy hay dos entradas: la aldea 3D y el menú clásico. ¿Qué hacemos?
    - A) Dejar sólo la aldea.
    - B) Dejar las dos y que cada uno elija.
@@ -57,6 +69,12 @@ Comentario:
 ## 2. Partida
 
 **Cómo está ahora:** una partida normal dura 30 minutos. En el minuto 30 llega la "Sentencia de Arceus": Arceus invencible y un legendario cada 5 s con el doble de vida y daño que el anterior, así que siempre acabas muriendo. Hay 13 jefes (cada 2:30), 5 grietas legendarias, mapa de 200x200 con 3 biomas, clima y encuentros. Un director de dificultad ajusta vida y daño según tu DPS y nivel. Modos: Normal, Sin fin y Desafío del día.
+
+**Cómo se ve ahora:**
+
+![Partida al empezar](cuestionario/04-partida.jpg)
+
+![Mapa grande (M)](cuestionario/07-mapa.jpg)
 
 1. El director sube a los enemigos según tu poder, así que las Mejoras y las rarezas pueden no notarse. ¿Cuánto quieres que se note la progresión?
    - A) Mucho: que al mejorar la partida se vuelva más fácil.
@@ -104,6 +122,10 @@ Comentario:
 
 **Cómo está ahora:** hay 6 niveles de enemigo según sus estadísticas base (7 Pokémon por nivel, sorteados cada partida) y 8 personalidades (curandero, escudo, invocador, kamikaze, rayo, zonas, abanico, saltador). La IA depende del tipo: Agua nada, Tierra excava, Volador salta, Fantasma atraviesa muros. Los jefes tienen fases. Controles: teclado, mando remapeable y joystick móvil fijo o flotante. El apuntado manual existe como ajuste.
 
+**Cómo se ve ahora:**
+
+![Partida en móvil con joystick](cuestionario/16-movil-partida.jpg)
+
 1. Tus datos dicen que el daño que recibes viene sobre todo de disparos de enemigos normales (30-84%). ¿Quieres un juego de esquivar balas o de aguantar hordas?
    - A) Esquivar balas (más precisión).
    - B) Hordas (menos disparos, más cuerpo a cuerpo).
@@ -143,6 +165,12 @@ Comentario:
 
 **Cómo está ahora:** 966 Pokémon (SpriteCollab) y 29 starters, elegidos con un test de personalidad. En partida evolucionan por su método real (nivel, piedra en el suelo, intercambio, pasos). Hay 62 megas, 25 naturalezas, habilidades legendarias, movimientos Z y shinies (salvaje 1/4096, gacha 1%). El gacha tiene 9 banners con probabilidades 45/30/17/6,5/1,5 y garantía a las 70 tiradas. Faltan 59 sprites y 8 shinies. Galar sólo tiene 4 Pokémon "Poco comunes".
 
+**Cómo se ve ahora:**
+
+![Pokédex](cuestionario/09-pokedex.jpg)
+
+![Gacha](cuestionario/12-gacha.jpg)
+
 1. Hay regiones con rarezas casi vacías (Galar). ¿Rellenamos con más Pokémon, reequilibramos las rarezas o lo dejamos?
 
    **Respuesta:** 
@@ -178,6 +206,10 @@ Comentario:
 ## 5. Ataques y pasivas
 
 **Cómo está ahora:** unos 98 ataques en 7 familias (proyectil, cuerpo a cuerpo, rayo, orbes, nova, aura, potenciador), con 5 niveles. Se llevan 4 ataques distintos como máximo y fusionar no libera hueco. Hay 16 pasivas, también 4 como máximo. Rarezas de carta 55/30/12/3. Desde el 09-12 las pasivas tienen tope x2 (en Sin fin no). Hay descartes, rerrolls y Veto. La Sobrefusión da +8% hasta x8.
+
+**Cómo se ve ahora:**
+
+![Cartas al subir de nivel](cuestionario/05-cartas-nivel.jpg)
 
 1. Los topes x2 de pasivas se publicaron sin medir el equilibrio. ¿Quieres que los mida ya y te enseñe el resultado?
 
@@ -221,6 +253,16 @@ Comentario:
 
 **Cómo está ahora:** al terminar la partida ganas monedas: tiempo/5 + muertes/4 + 80 por jefe + recogidas, por Fortuna. Las cuentas nuevas empiezan con 500. Hay 23 Mejoras permanentes por Pokémon (por ejemplo, Réplica cuesta 2500 de base). La tienda de Kecleon vende 8 MT diarias, Mentas, Cápsulas, Cristales y Pulseras Z. Hay 46 logros, 16 misiones (3 diarias, 2 semanales), títulos, perfil público y 31 objetos.
 
+**Cómo se ve ahora:**
+
+![Mejoras](cuestionario/10-mejoras.jpg)
+
+![Tienda Kecleon](cuestionario/11-tienda.jpg)
+
+![Mochila](cuestionario/13-mochila.jpg)
+
+![Logros y misiones](cuestionario/14-logros-misiones.jpg)
+
 1. Las entradas del gacha se cambiaron por monedas (25 por entrada) pero no se ha medido contra los precios. ¿Quieres una tabla de ingresos contra precios hecha con el bot?
 
    **Respuesta:** 
@@ -257,6 +299,8 @@ Comentario:
 ---
 
 ## 7. Cooperativo y online
+
+_(Sin captura: como invitado sólo sale el aviso de crear cuenta, y el cooperativo con dos personas no se puede probar en la nube.)_
 
 **Cómo está ahora:** hasta 4 jugadores por WebRTC en estrella al anfitrión, con STUN de Google y sin TURN. El relevo por Realtime Database está apagado por coste. El anfitrión lleva enemigos, XP y reloj (15 mensajes por segundo). Revivir tarda 3 s y hay flechas a compañeros. El cooperativo siempre es Normal (sin Sin fin, Desafío ni Fácil). Firebase Spark da cuentas, ranking, amigos y estadísticas. El ranking mide tiempo (Solo y Grupo, con periodos).
 
