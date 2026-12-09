@@ -13,45 +13,71 @@ Los apartados "Cómo está ahora" salen de leer el código. Si algo no es como l
 
 ## 0. Lo que dicen tus partidas
 
-**Datos que hay:** pocos y de versiones viejas, así que son pistas, no conclusiones.
-- 82 partidas de la nube (`stats`), leídas el 17-11-2026, antes de bajar la dificultad del final. De ellas, 16 tenían todas las mejoras.
-- 1 partida exportada en tu PC (`partidas-dueno.json`, 22-11-2026, versión 3b740b22fe).
-- Ninguna de la versión de hoy (huella 8d38fb247d, con dificultad elegida, rarezas de pasivas y topes ×2).
+**Datos:** tu historial exportado el 09-12-2026. Son 21 partidas en el PC, del 21-11 al 09-12, de 10 versiones distintas. Hay 17 en solitario y 1 en grupo; 3 son tan cortas (menos de 30 s) que no cuentan. Todas tienen mejoras. Has jugado sobre todo con Garchomp (11), luego Darkrai (5), Golisopod (4) y Dialga (1). De la versión de hoy (8d38fb247d) sólo hay 1 partida, así que esto son pistas, no conclusiones.
 
 **Lo que se ve:**
-- **Duración.** Con todo al máximo caías entre el minuto 9 y el 20 (mediana unos 17), y ninguna pasó del 20,1. Después se suavizó el final. La partida exportada llegó al 18:03 (nivel 48).
-- **Qué te hace daño.** Sobre todo los disparos de enemigos normales (30-84 %), luego zonas en el suelo (5-51 %) y legendarios de grieta (5-46 %). Los toques hacen poco. En la partida exportada, el 80 % del daño vino de la horda, el 11 % de legendarios y el 9 % de jefes. Te tumbó un jefe (Kommo-o, con Fragor Escamas).
-- **Con qué juegas.** Sobre todo Tapu Lele (Beso Drenaje) y Darkrai (regeneración y comida). Te curas sobre todo con cascabel y comida.
-- **Ataques.** En la partida exportada, Psíquico hizo el 51 % del daño, Infortunio el 32 % y Rayo Hielo el 16 %, los tres evolucionados. Brecha Negra hizo el 1 %, y Mordisco y Fortaleza, 0.
-- **Cartas.** Eliges mucho Potencia, Imán y mejorar los ataques que ya llevas. Ataques nuevos como Vozarrón, Meteoros o Tajo Umbrío salen a menudo y no los coges nunca (0 %).
+- **Duración.** La media es 14:48 y la mediana 12:50.
+  - Con Garchomp en Normal llegaste a la Sentencia 2 veces (30:24 y 30:33), y otra vez al 29:12.
+  - Las 2 partidas en Difícil acabaron pronto: 10:06 y 12:24.
+  - Muchas partidas terminan por salida (4) o caen antes del 15.
+- **Qué te hace daño.** La horda hace el 78 % (84 % en las 3 más nuevas), los legendarios el 10 %, los jefes el 9 % y la Sentencia el 1 %.
+  - Lo que más vida te quita son enemigos normales de tramo alto: Meowscarada, Colagrito, Talonflame, Steelix.
+  - Te tumban cosas muy distintas. Phione (Danza Lluvia) y Dragapult van 2 veces cada uno. Varias muertes son por **toque** (Arctibax, Glalie, Staraptor, Arcanine).
+- **Jefes.** Casi todos caen siempre en 20-60 s. Los que más cuestan:
+  - Dragapult: lo ganas 1 de cada 3.
+  - Kommo-o: 71 %.
+  - Koraidon y Deoxys: 67 %.
+- **Curación.** Viene casi toda de la comida (unos 2.400 por partida; 4.900 en las nuevas) y de la regeneración. Las cartas de curar casi no cuentan.
+- **Ataques que llevan la partida.**
+  - Enfado: 49 % del daño, evoluciona en el 9,4.
+  - Magnitud: 24 %.
+  - Terratemblor: 40 % cuando lo llevas.
+  - Psíquico e Infortunio: 46 % cada uno, en las de Darkrai.
+  - Contra jefes, todos pegan poco (2-7 % de su daño). Sólo el Movimiento Z llega al 15 %.
+- **Cartas.** Coges siempre las evoluciones, Danza Dragón y la pasiva Monedas (sale 21 veces y la coges siempre). Nunca coges:
+  - Púas, Bomba Fango, Ciclón, Ataque Rápido, Golpe Cuerpo, Furia Dragón, Pulso Umbrío, Paliza (salen 5-17 veces cada una).
+  - Coraza (15 veces) y la mejora de Fiebre Dorada.
+- **Encuentros.** Aceptas todas las maldiciones (2,4 por partida, nivel mediano 2). En la tienda de partida gastas unas 2.500 monedas, sobre todo en vitaminas y suerte. Smeargle y la máquina salen poco.
+- **Rendimiento.** 59 FPS de media en el PC (el peor 10 %, 57), con calidad máxima.
 
 **Lo que supongo (sin confirmar):**
-- El juego es más de esquivar balas que de evitar choques. El bot no esquiva como tú, así que mide peor tu dificultad real.
-- Algunos ataques de apoyo (Fortaleza, Brecha Negra) no aportan nada visible, y por eso los evitas.
-- Una vez tienes 4 ataques buenos, muchas cartas sobran.
+- Normal con todo al máximo ya se puede acabar con un buen Pokémon (Garchomp). Difícil castiga mucho: tus 2 partidas no pasan del 12:30.
+- El peligro es la horda de tramo alto y sus balas, no los jefes. Por eso los jefes duran poco y no asustan.
+- Hay muchas cartas de ataque que nunca te sirven. Coraza no te compensa frente a Monedas o Potencia.
+- Con 1 sola partida de la versión de hoy no se puede juzgar aún lo de los topes ×2.
 
-1. ¿Cuánto llegas ahora, con la versión de hoy, en Normal y con todo al máximo? ¿Y en Difícil?
-
-   **Respuesta:** 
-
-2. ¿Te parece bien que lo que más daño hace sean los disparos de la horda, o prefieres que el peligro venga de jefes y legendarios?
+1. Con Garchomp llegas a la Sentencia en Normal. ¿Normal debería poder pasarse así, o te parece demasiado fácil o demasiado difícil? ¿Y con Pokémon más flojos?
 
    **Respuesta:** 
 
-3. Los ataques de apoyo (Fortaleza, Brecha Negra…), ¿los quieres más fuertes, o que se vea mejor lo que hacen, o te da igual?
+2. En Difícil caes hacia el 10-12. ¿Hasta qué minuto debería llegar alguien bueno en Difícil?
 
    **Respuesta:** 
 
-4. Cuando tienes los 4 ataques llenos y salen cartas de ataques nuevos que no quieres, ¿qué preferirías? A) Que no salgan. B) Que se cambien por monedas o curación. C) Como ahora.
+3. Los jefes caen en menos de un minuto y casi nunca te matan. ¿Quieres que sean más peligrosos (A), que duren más (B) o así está bien (C)?
+
+   **Respuesta:** 
+
+4. Casi toda tu curación viene de la comida. ¿Te parece bien, o quieres más formas de curarte (cartas, habilidades, objetos)?
+
+   **Respuesta:** 
+
+5. Hay ataques que nunca coges (Púas, Golpe Cuerpo, Paliza, Pulso Umbrío…). ¿Prefieres A) mejorarlos, B) que salgan menos o C) que con 4 ataques llenos esas cartas se cambien por otra cosa?
+
+   **Respuesta:** 
+
+6. Coges siempre Monedas y nunca Coraza. ¿Coraza debería ser más fuerte, o te da igual?
 
    **Respuesta:** 
 
 ### Ideas propuestas
 
-- [ ] Exportar tu historial en cada aparato (Misiones › Perfil › Historial de partidas › Exportar) tras unas partidas con la versión de hoy. Así se analiza con datos actuales.
-- [ ] Con 4 ataques llenos, cambiar las cartas de ataque nuevo por algo útil. Ahora son cartas perdidas.
-- [ ] Revisar Fortaleza y Brecha Negra, con número visible de lo que protegen o duermen.
-- [ ] Que el bot de medir esquive disparos. Así sus medidas se parecerían más a cómo juegas tú.
+- [ ] Con 4 ataques llenos, cambiar las cartas de ataque nuevo por algo útil (monedas, curar, reroll). Ahora son cartas perdidas.
+- [ ] Repasar los ataques que nadie coge (Púas, Golpe Cuerpo, Paliza, Pulso Umbrío, Bomba Fango, Ciclón) con `/medir-equilibrio`.
+- [ ] Revisar Coraza: hoy pierde siempre contra Monedas y Potencia.
+- [ ] Jefes con más «momento de peligro» (más fases o ataques firma), sin subir el daño de la horda.
+- [ ] Revisar Dragapult y Phione (Danza Lluvia): son los que más te tumban.
+- [ ] Jugar 5-10 partidas con la versión de hoy (Normal y Difícil) y volver a exportar, para juzgar los topes ×2 con datos.
 
 ---
 
