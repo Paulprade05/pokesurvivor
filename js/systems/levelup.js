@@ -15,22 +15,27 @@ G.LevelUp = (() => {
    * `add(k, id, key)`: multiplica pl[key] para que, con n cartas, quede ×(1 + k·n);
    * statsTaken se suma después de apply, así que aquí n = las que ya llevabas.
    */
-  const add = (k, id, key) => pl => { const n = (pl.statsTaken && pl.statsTaken[id]) || 0; pl[key] *= (1 + k * (n + 1)) / (1 + k * n); };
+  // (1.5, rarezas en pasivas, 08-12-2026) Las pasivas también salen con rareza (lo pidió el dueño): cada carta suma x «cartas
+  // de valor» (×1 / ×1,2 / ×1,5 / ×2, G.CardRarity.MULT) en vez de 1. pl.statsVal[id] lleva ese valor; pl.statsTaken sigue
+  // contando cartas (el nivel de la pasiva y lo que piden las evoluciones). El valor tiene el tope de siempre (max): con
+  // suerte se llega antes, nunca más alto (el presupuesto de daño ×2,7 no cambia). apply(pl, x): x = valor de la carta (1 por defecto).
+  const vOf = (pl, id) => { const v = pl && pl.statsVal && pl.statsVal[id]; return v != null ? v : ((pl && pl.statsTaken && pl.statsTaken[id]) || 0); };
+  const add = (k, id, key) => (pl, x = 1) => { const n = vOf(pl, id); pl[key] *= (1 + k * (n + x)) / (1 + k * n); };
   /** Techo de la reducción de daño con cartas y mejoras (los potenciadores llegan a 0,8: Player.reduction). */
   const DEF_CAP = 0.6;
   const STATS = [
     { id: 'hp',   icon: 'hpup', title: 'Vigor',        desc: '+20 de vida máxima (y la recupera).',
-      apply: pl => pl.addMaxHp(20), max: 10 },
+      apply: (pl, x = 1) => pl.addMaxHp(Math.round(20 * x)), max: 10 },
     { id: 'atk',  icon: 'fist', title: 'Potencia',     desc: '+10% de daño con todos los movimientos.',
       apply: add(0.10, 'atk', 'atkMul'), max: 10 },
     { id: 'spd',  icon: 'boot', title: 'Carrera',      desc: '+7% de velocidad de movimiento.',
       apply: add(0.07, 'spd', 'spdMul'), max: 10 },
     { id: 'cd',   icon: 'clock', title: 'Reflejos',     desc: '-8% de recarga en todos los movimientos.',
-      apply: pl => pl.cdMul *= 0.92, max: 10 },
+      apply: (pl, x = 1) => pl.cdMul *= Math.pow(0.92, x), max: 10 },
     { id: 'def',  icon: 'shield', title: 'Coraza',       desc: '+6% de reducción de daño recibido.',
-      apply: pl => pl.dmgReduce = Math.min(DEF_CAP, pl.dmgReduce + 0.06), max: 10 },
+      apply: (pl, x = 1) => pl.dmgReduce = Math.min(DEF_CAP, pl.dmgReduce + 0.06 * x), max: 10 },
     { id: 'rgn',  icon: 'sprout', title: 'Síntesis',     desc: '+0.9 de vida regenerada por segundo.',
-      apply: pl => pl.regenFlat += 0.9, max: 10 },
+      apply: (pl, x = 1) => pl.regenFlat += 0.9 * x, max: 10 },
     { id: 'mag',  icon: 'magnet', title: 'Imán',         desc: '+30% de radio de recogida de experiencia.',
       apply: add(0.30, 'mag', 'magnet'), max: 10 },
     { id: 'xp',   icon: 'exp', title: 'Aprendizaje',  desc: '+12% de experiencia ganada.',
@@ -66,20 +71,20 @@ G.LevelUp = (() => {
   const r2 = v => Math.round(v * 100) / 100;
   const PASSIVES = [
     { id: 'area', icon: 'area', title: 'Amplitud', desc: '+10% de área en todos los ataques: radio, grosor y tamaño.',
-      apply: pl => { pl.pass.area = r2(pl.pass.area + 0.10); }, max: 10 },
+      apply: (pl, x = 1) => { pl.pass.area = r2(pl.pass.area + 0.10 * x); }, max: 10 },
     { id: 'dur', icon: 'duration', title: 'Persistencia', desc: '+12% de duración: charcos, aliados, aves, rayos que giran, minas, torretas, potenciadores y aturdir.',
-      apply: pl => { pl.pass.dur = r2(pl.pass.dur + 0.12); }, max: 10 },
+      apply: (pl, x = 1) => { pl.pass.dur = r2(pl.pass.dur + 0.12 * x); }, max: 10 },
     // Réplica (23-10-2026): +1 en todas las familias (antes +2 en las ráfagas radiales y
     // los abanicos y +3 en las lluvias) y hasta 4 cartas (3 hasta el 6-11-2026): como mucho 4 más de lo normal
     // de cada ataque, contando lo que suma su evolución (el tope, G.Moves.EXTRA_MAX).
     { id: 'amt', icon: 'loaded-dice', title: 'Réplica', desc: '+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +4 por ataque, con la evolución.',
-      apply: pl => { pl.pass.amt += 1; }, max: 4 },
+      apply: (pl, x = 1) => { pl.pass.amt = r2(pl.pass.amt + x); }, max: 4 },
     { id: 'pspd', icon: 'zoom-lens', title: 'Propulsión', desc: '+10% de velocidad de los proyectiles y de todo lo que gira.',
-      apply: pl => { pl.pass.pspd = r2(pl.pass.pspd + 0.10); }, max: 10 },
+      apply: (pl, x = 1) => { pl.pass.pspd = r2(pl.pass.pspd + 0.10 * x); }, max: 10 },
     // Puntería (23-10-2026): con +4 % de críticos daba un +2 % de daño por carta (Potencia, +10 %);
     // ahora +5 % de críticos y +10 % al daño de cada crítico (pl.critDmg): un +5 % por carta.
     { id: 'luck', icon: 'scope-lens', title: 'Puntería', desc: '+5% de probabilidad de golpe crítico y +10% de daño de los críticos.',
-      apply: pl => { pl.critChance += 0.05; pl.critDmg = r2((pl.critDmg || 0) + 0.10); }, max: 10 }
+      apply: (pl, x = 1) => { pl.critChance += 0.05 * x; pl.critDmg = r2((pl.critDmg || 0) + 0.10 * x); }, max: 10 }
   ];
   STATS.push(...PASSIVES);
 
@@ -123,6 +128,16 @@ G.LevelUp = (() => {
   const evoLvl = (id, pl) => { const max = statMax(id, pl); return max ? evoLvlFor(max) : 1; };
   /** ¿Llega ya la pasiva `id` (cogida `taken[id]` veces) al nivel que pide la evolución? */
   const evoHas = (id, taken, pl) => ((taken && taken[id]) || 0) >= evoLvl(id, pl);
+  /** Valor que le queda a la pasiva id hasta su tope (en cartas de valor; Infinity sin tope). */
+  function valRoom(id, pl) {
+    const s = STATS.find(x => x.id === id);
+    if (!s || !s.max) return Infinity;
+    return id === 'amt' ? Math.max(0, s.max - ((pl.pass && pl.pass.amt) || 0)) : Math.max(0, s.max - vOf(pl, id));
+  }
+  /** Lo que suma de verdad una carta de la pasiva id con rareza r (su multiplicador, recortado al tope). */
+  const gainOf = (id, pl, r) => Math.min(G.CardRarity ? G.CardRarity.MULT[r | 0] : 1, valRoom(id, pl));
+  /** ¿La pasiva id ya está al tope (por cartas o por valor)? Para la pausa: «Máx.». */
+  const isFull = (id, pl) => { const c = statMax(id, pl); return !!c && (((pl.statsTaken && pl.statsTaken[id]) || 0) >= c || valRoom(id, pl) < 1e-6); };
 
   /*
    * Repertorio sorteado por partida (2.0, bloque 1): de los ataques que puede aprender tu
@@ -329,7 +344,7 @@ G.LevelUp = (() => {
     // (Réplica cuenta también la permanente de Mejoras, que ya va en pl.pass.amt: con ella, la última carta no sumaba nada.)
     // (Coraza, en su techo DEF_CAP con las Mejoras o el objeto: la carta ya no sumaría nada; sólo sale si la pide una evolución.)
     // (Una pasiva descartada en esta partida, pl.bannedStats, ya no sale.)
-    const room = s => (s.id === 'amt' ? ((pl.pass && pl.pass.amt) || 0) < s.max : !s.max || (pl.statsTaken[s.id] || 0) < s.max) && canTake(pl, s.id) &&
+    const room = s => (s.id === 'amt' ? ((pl.pass && pl.pass.amt) || 0) < s.max - 1e-6 : !s.max || ((pl.statsTaken[s.id] || 0) < s.max && valRoom(s.id, pl) > 1e-6)) && canTake(pl, s.id) &&
                       !(s.id === 'def' && pl.dmgReduce >= DEF_CAP && !must(s)) &&
                       !(pl.bannedStats && pl.bannedStats.has(s.id));
     // Las pasivas que piden tus ataques para evolucionar (aunque aún no estén al máximo) y que
@@ -346,12 +361,23 @@ G.LevelUp = (() => {
       // cuerpo a cuerpo...) sale la mitad. Con huecos libres no: aún puede servir.
       const idle = !evoFor && s.id !== 'luck' && PASSIVES.includes(s) && !canLearn(pl) &&
                    !pl.moves.some(m => G.Moves.passiveAffects(m.kind, s.id));
+      // (1.5) Las pasivas salen con rareza, como las mejoras de ataque (la misma tabla con tu suerte); la Baya Zidra no.
+      const CR = G.CardRarity, pas = isPassive(s.id), r = pas && CR ? CR.roll(pl) : 0, x = pas ? gainOf(s.id, pl, r) : 1;
       out.push({
         w: evoFor ? 14 : needed[s.id] ? 11 : (canLearn(pl) ? 4 : 7) * (idle ? 0.5 : 1),
-        type: 'stat', key: 'stat:' + s.id,
+        type: 'stat', key: 'stat:' + s.id, r, x, rx: CR && x > 1 + 1e-6 ? CR.textMul(x) : '',
         icon: s.icon, color: done ? '#ffd23f' : '#8fa3c4', tag: done ? 'Evoluciona ' + evoFor.map(m => G.T(m.name)).join(', ') : 'Mejora',
         title: s.title, desc: s.desc, evolves: evolvesWith(s.id, pl),
-        apply: p => { s.apply(p); p.statsTaken[s.id] = (p.statsTaken[s.id] || 0) + 1; }
+        apply: p => {
+          if (!pas) { s.apply(p); return; }
+          const g = gainOf(s.id, p, r), v = vOf(p, s.id);
+          s.apply(p, g);
+          if (!p.statsVal) p.statsVal = {};
+          p.statsVal[s.id] = r2(v + g);
+          p.statsTaken[s.id] = (p.statsTaken[s.id] || 0) + 1;
+          if (!p.statsRc) p.statsRc = {};
+          (p.statsRc[s.id] = p.statsRc[s.id] || [0, 0, 0, 0])[r]++;
+        }
       });
     }
 
@@ -411,5 +437,5 @@ G.LevelUp = (() => {
   }
 
   return { offer, auto, fullGain, maxPick, fullCoins, FULL_HEAL, STATS, FULL_CARDS, DEF_CAP, runPool, discard, discardsLeft, canDiscard, DISCARDS, evoNeed, evolvesWith, neededPassives, wouldBlock, MAX_PASSIVES, isPassive, passivesOf, canTake,
-           statMax, evoLvl, evoLvlFor, evoHas };
+           statMax, evoLvl, evoLvlFor, evoHas, valRoom, gainOf, isFull };
 })();

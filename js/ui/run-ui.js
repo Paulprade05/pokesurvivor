@@ -114,7 +114,7 @@ G.RunUI = (() => {
       const p = mine[i];
       if (!p) { pas.push(free); continue; }
       // (2.0: con su tope, «3/10» o «Máx.»; statMax: Réplica de Mejoras ya pone uno de los 4.)
-      const cap = G.LevelUp.statMax(p.id, pl), lv = cap && p.n >= cap ? G.T('Máx.') : cap ? p.n + '/' + cap : p.n;
+      const cap = G.LevelUp.statMax(p.id, pl), lv = cap && G.LevelUp.isFull(p.id, pl) ? G.T('Máx.') : cap ? p.n + '/' + cap : p.n;
       pas.push(`<span class="sl ico-tile ${PASSIVE.has(p.id) ? 't-purple' : 't-blue'}" title="${p.def.title}">`
         + G.Icons.html(p.def.icon, SZ) + (mini ? '' : `<i class="sl-lv${cap && p.n >= cap ? ' max' : ''}">${lv}</i>`) + '</span>');
     }
@@ -397,13 +397,15 @@ G.RunUI = (() => {
     const lost = slot && !n ? G.LevelUp.wouldBlock(pl, id) : [];
     const warn = lost.length ? `<span class="pc-warn">${G.I18n.f('Te quedarás sin la evolución de {x}',
       lost.slice(0, 2).map(m => G.T(m.name)).join(', ') + (lost.length > 2 ? '…' : ''))}</span>` : '';
+    // (1.5) Las pasivas, con rareza como las mejoras de ataque: su chapa arriba, el marco de su color y lo que agranda.
+    const rar = slot && c.r != null, r = c.r | 0;
     return {
-      cls: 'is-stat' + (unlocks ? ' unlocks' : ''), icon: c.icon, tile: unlocks ? 't-gold' : passive ? 't-purple' : 't-blue',
+      cls: 'is-stat' + (unlocks ? ' unlocks' : '') + (rar ? ' rar-on r' + r : ''), rc: rar ? G.Rarity.color(r) : '', icon: c.icon, tile: unlocks ? 't-gold' : passive ? 't-purple' : 't-blue',
       badge: slot && n > 0 ? lvBadge(n, true, passive ? 'purple' : 'ghost') : passive ? badge('Pasivo', 'purple') : badge('Mejora', 'ghost'),
-      eyebrow: slot && !n ? lastSlot('pas', G.LevelUp.passivesOf(pl).length, G.LevelUp.MAX_PASSIVES) : '',
-      title: c.title, chips: '', desc: c.desc,
+      eyebrow: (rar && r > 0 ? atkRar(r) : '') + (slot && !n ? lastSlot('pas', G.LevelUp.passivesOf(pl).length, G.LevelUp.MAX_PASSIVES) : ''),
+      title: c.title, chips: '', desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''),
       // (1.5, bloque E) Lo que sube en número clásico: «At. Esp. 211 → 230» (Vigor, Potencia, Carrera, Coraza).
-      cl: pl ? G.Classic.box(G.Classic.cardDelta(pl, id)) : '',
+      cl: pl ? G.Classic.box(G.Classic.cardDelta(pl, id, c.x || 1)) : '',
       evo: (c.evolves ? evolvesHtml(c.evolves, true) : unlocks ? `<span class="evo-hint">${c.tag}</span>` : '') + warn
     };
   }
@@ -876,7 +878,7 @@ G.RunUI = (() => {
   function pzPassives(pl, used) {
     const L = G.LevelUp, mine = L.passivesOf(pl), MAX = L.MAX_PASSIVES, out = [];
     for (const p of mine) {
-      const cap = L.statMax(p.id, pl), full = cap && p.n >= cap, e = L.evolvesWith(p.id, pl);
+      const cap = L.statMax(p.id, pl), full = cap && L.isFull(p.id, pl), e = L.evolvesWith(p.id, pl);
       const what = e.mine.length ? G.I18n.f('Evoluciona: {x}', e.mine.map(x => G.T(x.name)).join(', '))
         : e.more.length ? G.I18n.f(e.more.length > 1 ? 'Puede evolucionar {x} ataques que no llevas' : 'Puede evolucionar {x} ataque que no llevas', e.more.length)
         : G.T('No evoluciona ninguno de tus ataques');
