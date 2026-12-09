@@ -84,7 +84,7 @@ test('la suerte sube las rarezas de las pasivas', () => {
 
 test('la carta enseña la rareza como las de ataque (con rombos para el modo daltónico) y en inglés', () => {
   const ui = source('js/ui/run-ui.js');
-  assert.match(ui, /eyebrow: \(rar \? atkRar\(r\) : ''\)/);
+  assert.match(ui, /eyebrow: \(rar && r > 0 \? atkRar\(r\) : ''\)/);     // (con pulir-mando: la común no lleva chapa)
   assert.match(ui, /cardDelta\(pl, id, c\.x \|\| 1\)/);
   assert.match(source('js/data/lang-en.js'), /'Mejora ×\{x\}': 'Upgrade ×\{x\}'/);
 });
