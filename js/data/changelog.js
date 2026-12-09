@@ -6,6 +6,11 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-09', title: ["Topes más altos para las rarezas", "Higher caps for rarities"], chg: [
+    ["Las pasivas y mejoras de la partida ya aprovechan su rareza entera: cada una sigue teniendo 10 cartas (Réplica 4), pero lo que suman puede llegar al doble (por ejemplo, Potencia hasta +200 % con cartas legendarias). Réplica llega a +8 por ataque, la reducción de daño de Coraza a 75 % (85 % con potenciadores).",
+     "Passives and run upgrades now make full use of their rarity: each still has 10 cards (Replica 4), but what they add can reach double (for example, Power up to +200% with legendary cards). Replica goes up to +8 per move, Armor's damage reduction to 75% (85% with boosts)."],
+    ["Modo sin fin: sin ningún tope. Las pasivas no tienen máximo de cartas ni de valor, y tampoco hay tope en la reducción de daño, la cantidad de los ataques ni las estadísticas de los objetos.",
+     "Endless mode: no caps at all. Passives have no card or value limit, and there's no cap on damage reduction, move amount or item stats either."]] },
   { d: '2026-12-08', title: ["Tienda Kecleon nueva y mando más fino", "New Kecleon Shop and smoother controller"], new: [
     ["Tienda Kecleon renovada en el ordenador: el puesto a la izquierda con tu Mochila debajo (lo que llevas mientras compras) y a la derecha las pestañas fijas y la lista, con el texto entero de cada cosa y cuántas tienes en su chapa.",
      "Revamped Kecleon Shop on PC: the stall on the left with your Bag under it (what you carry while you shop) and, on the right, fixed tabs and the list, with each item's full text and how many you have on a badge."],

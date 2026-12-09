@@ -1794,8 +1794,10 @@
    * orbes, minas, aliados... a lo que lanza a su nivel. Es el único sitio: lo
    * aplica applyPassives (por donde pasan rebake y los ataques de los
    * compañeros) y combat.js lo lee para las zonas de aturdir y la red.
+   * (topes-rarezas, 09-12-2026) 8: Réplica con rareza vale hasta ×2 (4 cartas legendarias). En el modo sin fin, sin tope (extraMax).
    */
-  const EXTRA_MAX = 4;
+  const EXTRA_MAX = 8;
+  const extraMax = () => G.LevelUp && G.LevelUp.noCap() ? Infinity : EXTRA_MAX;
 
   /** Cantidad (count) que lanza la instancia s sólo con su nivel (sin evolución ni pasivos; con la rareza de sus cartas, s.rr). */
   function levelCount(s) {
@@ -1821,7 +1823,7 @@
       if (r.n && n > 0) m.count = (m.count || 0) + r.n * n;
     }
     // Tope: como mucho EXTRA_MAX más de lo que lanza a su nivel (evolución y Réplica juntas).
-    if (typeof m.count === 'number') m.count = Math.min(m.count, levelCount(m) + EXTRA_MAX);
+    if (typeof m.count === 'number') m.count = Math.min(m.count, levelCount(m) + extraMax());
     m.pk = P || NO_PASS;
     return m;
   }
@@ -2026,6 +2028,6 @@
 
   G.Moves = { ALL: RAW, BY_ID, POOL, poolFor, instance, levelUp, nextUpText, buffRows, startFor, MULT, ADD, FIXED, scaleUp, upMods, preview,
               EVO, NEED_NAME, evoInfo, evolve,
-              PASSIVE_RULES, NO_PASS, EXTRA_MAX, levelCount, applyPassives, rebake, rebakeAll, passiveAffects, passiveKeys, nonAttacking,
+              PASSIVE_RULES, NO_PASS, EXTRA_MAX, extraMax, levelCount, applyPassives, rebake, rebakeAll, passiveAffects, passiveKeys, nonAttacking,
               Z: Z_BY_TYPE, Z_BY_ID, Z_DUR, Z_CD, zPower, zInstance, get };
 })();
