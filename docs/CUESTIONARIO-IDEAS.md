@@ -11,6 +11,50 @@ Los apartados "Cómo está ahora" salen de leer el código. Si algo no es como l
 
 ---
 
+## 0. Lo que dicen tus partidas
+
+**Datos que hay:** pocos y de versiones viejas, así que son pistas, no conclusiones.
+- 82 partidas de la nube (`stats`), leídas el 17-11-2026, antes de bajar la dificultad del final. De ellas, 16 tenían todas las mejoras.
+- 1 partida exportada en tu PC (`partidas-dueno.json`, 22-11-2026, versión 3b740b22fe).
+- Ninguna de la versión de hoy (huella 8d38fb247d, con dificultad elegida, rarezas de pasivas y topes ×2).
+
+**Lo que se ve:**
+- **Duración.** Con todo al máximo caías entre el minuto 9 y el 20 (mediana unos 17), y ninguna pasó del 20,1. Después se suavizó el final. La partida exportada llegó al 18:03 (nivel 48).
+- **Qué te hace daño.** Sobre todo los disparos de enemigos normales (30-84 %), luego zonas en el suelo (5-51 %) y legendarios de grieta (5-46 %). Los toques hacen poco. En la partida exportada, el 80 % del daño vino de la horda, el 11 % de legendarios y el 9 % de jefes. Te tumbó un jefe (Kommo-o, con Fragor Escamas).
+- **Con qué juegas.** Sobre todo Tapu Lele (Beso Drenaje) y Darkrai (regeneración y comida). Te curas sobre todo con cascabel y comida.
+- **Ataques.** En la partida exportada, Psíquico hizo el 51 % del daño, Infortunio el 32 % y Rayo Hielo el 16 %, los tres evolucionados. Brecha Negra hizo el 1 %, y Mordisco y Fortaleza, 0.
+- **Cartas.** Eliges mucho Potencia, Imán y mejorar los ataques que ya llevas. Ataques nuevos como Vozarrón, Rapidez o Tajo Umbrío salen a menudo y no los coges nunca (0 %).
+
+**Lo que supongo (sin confirmar):**
+- El juego es más de esquivar balas que de evitar choques. El bot no esquiva como tú, así que mide peor tu dificultad real.
+- Algunos ataques de apoyo (Fortaleza, Brecha Negra) no aportan nada visible, y por eso los evitas.
+- Una vez tienes 4 ataques buenos, muchas cartas sobran.
+
+1. ¿Cuánto llegas ahora, con la versión de hoy, en Normal y con todo al máximo? ¿Y en Difícil?
+
+   **Respuesta:** 
+
+2. ¿Te parece bien que lo que más daño hace sean los disparos de la horda, o prefieres que el peligro venga de jefes y legendarios?
+
+   **Respuesta:** 
+
+3. Los ataques de apoyo (Fortaleza, Brecha Negra…), ¿los quieres más fuertes, o que se vea mejor lo que hacen, o te da igual?
+
+   **Respuesta:** 
+
+4. Cuando tienes los 4 ataques llenos y salen cartas de ataques nuevos que no quieres, ¿qué preferirías? A) Que no salgan. B) Que se cambien por monedas o curación. C) Como ahora.
+
+   **Respuesta:** 
+
+### Ideas propuestas
+
+- [ ] Exportar tu historial en cada aparato (Misiones › Perfil › Historial de partidas › Exportar) tras unas partidas con la versión de hoy. Así se analiza con datos actuales.
+- [ ] Con 4 ataques llenos, cambiar las cartas de ataque nuevo por algo útil. Ahora son cartas perdidas.
+- [ ] Revisar Fortaleza y Brecha Negra, con número visible de lo que protegen o duermen.
+- [ ] Que el bot de medir esquive disparos. Así sus medidas se parecerían más a cómo juegas tú.
+
+---
+
 ## 1. UI y menús
 
 **Cómo está ahora:** el menú es una aldea 3D por la que caminas, y se entra a la partida por el Altar Portal. El menú clásico (`menu.js`) sigue existiendo. Jugar abre una ventana con dificultad (Fácil, Normal, Difícil) y modo. La pausa tiene páginas (Ataques, Mapa, Compendio) y al morir hay un "Repaso". Hay mando completo, modo daltónico y ajustes por secciones.
