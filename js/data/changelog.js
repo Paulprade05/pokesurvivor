@@ -7,6 +7,8 @@
  */
 G.CHANGELOG = [
   { d: '2026-12-10', title: ["Versión al día y textos revisados", "Up-to-date version and reviewed texts"], chg: [
+    ["Cada enemigo usa su personalidad: los curanderos se ponen detrás del tanque más cercano para curarle; los que disparan huyen un momento si te les echas encima (desde el minuto 2) y, con poca vida, se quedan más lejos; los de tipo Agua se meten en el agua al alejarse, y los Fantasma se esconden en la pared más cercana cuando les quitas mucha vida de golpe.",
+     "Every enemy plays to its personality: healers stand behind the nearest tank to heal it; shooters briefly run away if you rush them (from minute 2) and keep farther back when low on HP; Water types retreat into water, and Ghost types hide in the nearest wall when you take a big chunk of their HP at once."],
     ["Menos ataques a distancia en la horda: como mucho 3 enemigos a la vez disparan o dejan avisos en el suelo al principio y unos 9 al final (antes era 1 de cada 4 de la horda). Si ya están todos, sale uno que pelea cuerpo a cuerpo.",
      "Fewer ranged attacks in the horde: at most 3 enemies at a time shoot or leave ground warnings at the start and about 9 at the end (it used to be 1 in 4 of the horde). If they're all out, one that fights up close comes instead."],
     ["Jefes más peligrosos: una fase más (hasta el minuto 5, una; hasta el 12, dos; desde el 12, tres) y, al pasar la primera, estrenan una segunda firma de uno de sus tipos y la alternan con la suya, cada fase un poco más a menudo. Las firmas no cambian: Surf y las ondas con hueco, igual.",
