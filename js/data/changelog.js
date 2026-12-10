@@ -7,6 +7,12 @@
  */
 G.CHANGELOG = [
   { d: '2026-12-10', title: ["Versión al día y textos revisados", "Up-to-date version and reviewed texts"], chg: [
+    ["Menos ataques a distancia en la horda: como mucho 3 enemigos a la vez disparan o dejan avisos en el suelo al principio y unos 9 al final (antes era 1 de cada 4 de la horda). Si ya están todos, sale uno que pelea cuerpo a cuerpo.",
+     "Fewer ranged attacks in the horde: at most 3 enemies at a time shoot or leave ground warnings at the start and about 9 at the end (it used to be 1 in 4 of the horde). If they're all out, one that fights up close comes instead."],
+    ["Jefes más peligrosos: una fase más (hasta el minuto 5, una; hasta el 12, dos; desde el 12, tres) y, al pasar la primera, estrenan una segunda firma de uno de sus tipos y la alternan con la suya, cada fase un poco más a menudo. Las firmas no cambian: Surf y las ondas con hueco, igual.",
+     "More dangerous bosses: one more phase (one until minute 5, two until 12, three from 12 on) and, after the first, they unleash a second signature move from one of their types and alternate it with their own, a bit more often each phase. Signature moves themselves don't change: Surf and the gapped waves stay the same."],
+    ["Dragapult y Phione, más justos: las Dracoflechas giran menos y pegan un 30 % menos (podían darte dos veces cada una), y las burbujas de Danza Lluvia son 7 (antes 9) y duran 6 s (antes 8).",
+     "Dragapult and Phione are fairer: Dragon Darts turn less and hit 30% softer (each could hit you twice), and Rain Dance has 7 bubbles (was 9) that last 6 s (was 8)."],
     ["Réplica, con tope otra vez: como mucho +4 a la cantidad de cada ataque en partida normal y +6 en Sin fin (contando la evolución). Antes llegaba a +8 y en Sin fin no tenía límite, y llenaba la pantalla de proyectiles. La carta y Mejoras ya dicen el tope de verdad.",
      "Replica is capped again: at most +4 to each move's amount in a normal run and +6 in Endless (counting its evolution). It used to reach +8 and had no limit in Endless, filling the screen with projectiles. The card and Upgrades now show the real cap."],
     ["Ajustes › Acerca de: la versión ya cambia sola con cada actualización (fecha de las últimas novedades y número de compilación). Antes se quedaba en «2.1 · 2026-11-01».",
