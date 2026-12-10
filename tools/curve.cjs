@@ -23,7 +23,7 @@
  * 8-15; y los minutos 20-30 son los más duros. Se decide con «primera» además de con el muro (29-10-2026): con todas las
  * mejoras, la primera caída en el minuto 15 o más tarde en la mayoría de partidas (el resumen del final da la mediana).
  *
- * Medidas de la 2.0 (bloque 0 de docs/PROMPT-2.0.md, 30-10-2026), detrás de «caídas=N» en cada línea de minuto: bajas,
+ * Medidas de la 2.0 (bloque 0 de docs/archivo/PROMPT-2.0.md, 30-10-2026), detrás de «caídas=N» en cada línea de minuto: bajas,
  * daño hecho, tiempo mediano para tumbar a un enemigo normal (ttk), DPS a un objetivo (sdps), director (dir), tickets
  * (tk=t1/t10), ataques al 5 (m5), evolucionados (ev) y cartas cogidas. En RESULT, cada jefe y legendario (ttk, ataques,
  * firmas, daño hecho mientras vivía) y cada grieta (ganada, ttk, nº de legendarios). El informe da sus medianas.

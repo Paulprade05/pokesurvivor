@@ -1,11 +1,19 @@
 # Publicar el juego gratis en GitHub Pages
 
+> **Cómo se publica hoy (10-12-2026).** Se edita `dev.html` y `js/`; se compila con
+> `node tools/build.js && node tools/export_data.js && python3 tools/make_seo_pages.py`
+> (genera `index.html`, `js/app.min.js`, `en/` y **`version.json`**, la huella de la
+> versión); se hace commit y push a `main` sólo cuando el dueño lo pide (skill `publicar`).
+> Los jugadores pasan solos a la versión nueva (`js/core/updater.js`). Cada publicación
+> saca también versión de escritorio (`win-vX.Y.Z`, ver `desktop-rust/LEEME.md`). Lo de
+> abajo es la configuración inicial, que ya está hecha.
+
 El juego es una web estática: GitHub Pages la sirve gratis en
 `https://paulprade05.github.io/pokesurvivor/`.
 
 ## 1. Crear el repositorio (una vez)
 
-1. Entra en <https://github.com/new> con la cuenta **JPTER78**.
+1. Entra en <https://github.com/new> con la cuenta del dueño (aquí, **Paulprade05**).
 2. Nombre: `pokesurvivor` · **Public** · **sin** README, .gitignore ni licencia
    (ya vienen en el proyecto).
 3. Crear repositorio.
@@ -16,7 +24,7 @@ Desde la carpeta del proyecto (el repositorio local ya está creado y con el
 primer commit hecho):
 
 ```
-git remote add origin https://github.com/JPTER78/pokesurvivor.git
+git remote add origin https://github.com/Paulprade05/pokesurvivor.git
 git push -u origin main
 ```
 
@@ -55,15 +63,9 @@ busca el nombre exacto.
 
 ## Actualizar el juego más adelante
 
-Cada vez que cambies algo:
-
-```
-git add -A
-git commit -m "Qué has cambiado"
-git push
-```
-
-GitHub Pages se actualiza solo en uno o dos minutos.
+Ver el cuadro de arriba: compilar antes de subir (`index.html` y `js/app.min.js` no
+se editan a mano). GitHub Pages se actualiza solo en uno o dos minutos y los jugadores
+reciben el aviso de versión nueva.
 
 ## Recordatorios
 

@@ -18,7 +18,7 @@ pared suelta de cada tileset (assets/tiles-pmd) y lo demás se pinta en código 
 
 Uso:  py -I tools/fetch_objects.py            (descarga lo que falte)
       py -I tools/fetch_objects.py --force    (todo otra vez)
-Sin licencia: extracciones del juego (ver CREDITS.md y docs/PROMPT-2.0.md §11.2). Para retirarlos basta con borrar
+Sin licencia: extracciones del juego (ver CREDITS.md y docs/archivo/PROMPT-2.0.md §11.2). Para retirarlos basta con borrar
 assets/objects-pmd/ (y, si se quiere, js/data/objects-pmd.js con su línea de dev.html): el juego vuelve a su dibujo.
 """
 import colorsys, io, json, os, sys, urllib.request

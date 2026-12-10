@@ -3,9 +3,17 @@
 Bullet-heaven con Pokémon al estilo de Survivor.io y Megabonk, con sprites de
 *Pokémon Mundo Misterioso*, capa roguelike, **974 Pokémon de las 9 generaciones**,
 shinies y gacha por región. Música y efectos compuestos para el juego.
+Está en **español e inglés**. Se juega en el navegador (ordenador, móvil y tablet),
+con teclado, pantalla táctil o mando, y hay **app para Windows**.
 
-HTML + CSS + JavaScript vanilla sobre Canvas 2D. Sin build, sin dependencias y
-**todo local**: no necesita internet para jugar.
+HTML + CSS + JavaScript vanilla sobre Canvas 2D, sin librerías ni frameworks. El
+juego se edita en `dev.html` y `js/`, y un script (`tools/build.js`) genera el
+`index.html` y `js/app.min.js` que se publican. Jugar no necesita internet (la
+cuenta, el cooperativo y el ranking sí).
+
+**Jugar ahora:** <https://paulprade05.github.io/pokesurvivor/> · **Versión actual:**
+la que sale en Ajustes › Acerca de (cambia sola con cada publicación) · **Novedades:**
+botón «Novedades» del juego (`js/data/changelog.js`).
 
 > **Autoría / Authorship**
 >
@@ -32,8 +40,15 @@ HTML + CSS + JavaScript vanilla sobre Canvas 2D. Sin build, sin dependencias y
 
 ## Jugar
 
-Doble clic en `index.html`. Crea una cuenta o entra como invitado, haz el test
-de personalidad y a la mazmorra.
+Abre la web (o `index.html` en local, con `node tools/serve.cjs` si el navegador
+bloquea algo). Crea una cuenta o entra como invitado, haz el test de personalidad
+y a la mazmorra.
+
+Al pulsar **Jugar** eliges, en una sola ventana, la **dificultad** (Fácil, Normal,
+Difícil) y el **modo**: **Normal** (30 min hasta la Sentencia de Arceus), **Sin fin**
+(sin Sentencia, sin ningún tope, récord aparte) o **Desafío del día** (la misma
+partida para todos ese día, con un giro, siempre en Normal). Sin fin y desafío no
+cuentan para el ranking.
 
 | Tecla | Acción |
 |---|---|
@@ -41,6 +56,11 @@ de personalidad y a la mazmorra.
 | `1` `2` `3` `4` | Elegir el movimiento activo |
 | `Q` / `E` | Ciclar movimientos |
 | `Esc` / `P` | Pausa |
+| `M` | Mapa grande (con zoom) |
+
+**Con mando** (Xbox, PlayStation…): todos los menús, la partida, el mapa grande, la
+tienda y el gacha se llevan con el mando (A aceptar, B volver, Y «ver todos» / mapa,
+LB / RB cambian de pestaña). Los botones que se muestran son los del mando conectado.
 
 **En móvil o tablet** (en horizontal): pon el dedo en cualquier sitio y arrastra
 para moverte (el joystick aparece donde tocas), toca un ataque de abajo para
@@ -78,11 +98,20 @@ ganan jugando (1 cada 100 s de partida y 1 por jefe, hasta 30 por partida; tambi
 con misiones y logros), y se tira
 en una tragaperras pixel art.
 
-**Próximamente, megaevoluciones:** cómo funcionarían dentro y fuera de la
-partida (Mega-Aro, megapiedras, interfaz, equilibrio y cooperativo), la lista
-de las 97 megas (y las 2 regresiones primigenias) con su megapiedra y si tienen
-sprite de Mundo Misterioso, y el plan por fases, en
+**Megaevoluciones:** dentro de la partida con Mega-Aro y megapiedras; el diseño, la lista
+de las 97 megas (y las 2 regresiones primigenias) y el equilibrio, en
 [docs/MEGAEVOLUCIONES.md](docs/MEGAEVOLUCIONES.md).
+
+**Más cosas del juego:**
+- **Rareza** en los ataques, las pasivas y los objetos (común, rara, épica, legendaria; con
+  **suerte** y **maldición**). La rareza agranda la mejora y sube el tope de cada pasiva
+  (en Sin fin no hay topes). **Modo daltónico** en Ajustes › Accesibilidad.
+- **Encuentros y lugares por todo el mapa** (250 × 250): templos, santuarios, Kecleon con su
+  **tienda**, huevos… Hay **mapa grande** a pantalla completa y mapa en la pausa.
+- **Repaso de la partida** en el resumen y en el historial: daño por minuto, nivel, vida y
+  momentos clave.
+- **Ajustes por apartados** (Juego, Sonido, Gráficos, Interfaz, Controles, Accesibilidad,
+  Cuenta, Acerca de), menús animados y pensados para pantalla y mando.
 
 Cada enemigo tiene 1/4096 de salir **shiny**: brilla, una flecha en el borde de
 la pantalla te dice dónde está, y si lo derrotas te lo quedas. En el gacha sale
@@ -94,9 +123,6 @@ antes). Volumen y silencio: botón del altavoz arriba a la derecha, o en la paus
 
 El guardado vive en el `localStorage` del navegador: si borras los datos del
 sitio, se pierde.
-
-En `videos/` hay grabaciones del juego (con su música): un combate contra un
-jefe, la captura de un shiny salvaje y un shiny en el gacha.
 
 ## Guardado en la nube y publicación
 
@@ -110,7 +136,11 @@ jefe, la captura de un shiny salvaje y un shiny en el gacha.
 - **Jugar con amigos (hasta 4) y ranking:** con cuenta en la nube, menú
   **Amigos** (añadir por apodo, invitar a tu sala) y **Ranking** (tiempo
   aguantado: solo o grupo, de hoy a histórico, amigos, por Pokémon).
-- **Publicar gratis en GitHub Pages:** [docs/PUBLICAR.md](docs/PUBLICAR.md).
+- **Publicar gratis en GitHub Pages:** [docs/PUBLICAR.md](docs/PUBLICAR.md). Todos
+  los jugadores pasan solos a la versión nueva sin perder nada (`js/core/updater.js`
+  mira `version.json`; en partida espera a que acabe).
+- **App de Windows** (Rust + WebView2, se actualiza sola): [desktop-rust/LEEME.md](desktop-rust/LEEME.md).
+  Cada publicación de la web saca versión de escritorio (`win-vX.Y.Z`).
 - Si se juega en dos ordenadores a la vez o sin conexión, las partidas se
   **fusionan**: las colecciones se unen (nunca se pierde un Pokémon ni un
   shiny), mejoras y estadísticas se quedan con el máximo, y monedas y
@@ -133,28 +163,41 @@ juego es y será gratis: si alguien te pide pagar, no somos nosotros.
 ## Estructura
 
 ```
-index.html              pantallas + orden de carga
+dev.html                fuente de la página (se edita ésta)
+index.html *            página publicada, generada por tools/build.js
+version.json *          huella de la versión (la mira js/core/updater.js)
 css/style.css           interfaz estilo Mundo Misterioso
-assets/pokemon/{dex}/   hojas de sprites PMD (Idle, Walk, Attack, Shoot, Charge, Hurt, Faint)
-assets/pokemon/{dex}/s/ las mismas en versión shiny
-assets/fonts/           Pixelify Sans (OFL) y su versión con números redibujados (tools/make_font.py)
+assets/                 pokemon/ (hojas PMD, normal y shiny en s/), tiles-pmd/, objects-*, items/,
+                        vfx/, ui/, fonts/ (Pixelify Sans, OFL), splash/, icons/
 js/
-  net/      social (apodo, amigos, salas), net (WebRTC + relé),
-            coop (partida en grupo), ranking
-  core/     util, db (guardado), audio (sintetizador + efectos), input,
-            sprites (animador PMD), camera
-  data/     pokedex*, sprites-meta*, moves, starters (+ test), enemies,
-            upgrades, music (partituras)
-  world/    tiles (pixel art en código), world (terreno, objetos, colisiones)
-  entities/ player, enemy, projectile, pickup, fx
-  systems/  combat, spawner, levelup, gacha
-  ui/       icons (pixel art), ui, hud, login, test, menu, gacha-ui, run-ui,
-            social-ui, ranking-ui
-  game.js   flujo y bucle principal
-tools/      scripts que regeneran los ficheros marcados con *
+  main.js, boot.js, game.js   arranque, pantalla de carga, flujo y bucle principal
+  app.min.js *                todo el JS junto (lo genera tools/build.js)
+  core/     util, db (guardado), audio, input, gamepad, touch, settings, i18n/locales,
+            updater (actualización automática), sprites, camera, gl2d (modo gráfico)
+  data/     pokedex, moves, upgrades, items, enemies, megas, changelog, lang-en (inglés), music…
+  world/    terreno, tiles, tilesets PMD, objetos y colisiones
+  entities/ player, enemy, projectile, pickup, fx, vfx
+  systems/  combat, spawner, levelup, gacha, rift (grietas), tickets, weather, encuentros…
+  net/      social, net (WebRTC), coop (partida en grupo), ranking
+  ui/       menú, hud, partida y resumen, gacha, tienda, mejoras, ajustes, mapa…
+en/ pokedex/ movimientos/ objetos/ tipos/ ... *   páginas para buscadores y en inglés
+                        (tools/make_seo_pages.py y tools/export_data.js)
+tests/                  node --test "tests/*.test.cjs"
+tools/                  build, datos, medidas de equilibrio, capturas, arte (pxl)
+desktop-rust/           app de Windows (Rust + WebView2)
+infra/                  restos del servidor TURN (no se usa: el cooperativo va directo)
+docs/                   documentación (índice en docs/README.md)
+.claude/skills/         publicar, probar-partida, medir-equilibrio, analizar-partidas
 ```
 
-`*` = generado. Para rehacerlos (necesita Python 3 + Pillow e internet, sólo esa vez):
+`*` = generado: nunca se edita a mano. Para compilar y probar:
+
+```
+node tools/build.js && node tools/export_data.js && python3 tools/make_seo_pages.py
+node --test "tests/*.test.cjs"
+```
+
+Datos descargados una sola vez (necesita Python 3 + Pillow e internet):
 
 ```
 python tools/fetch_sprites.py    # sprites normal y shiny + js/data/sprites-meta.js
@@ -162,6 +205,12 @@ python tools/fetch_sprites.py    # sprites normal y shiny + js/data/sprites-meta
 python tools/fetch_pokedex.py    # js/data/pokedex.js
 python tools/fetch_credits.py    # CREDITS.md
 ```
+
+## Documentación
+
+Índice en [docs/README.md](docs/README.md). Las normas de trabajo y publicación están
+en [CLAUDE.md](CLAUDE.md); el diseño del juego, en [GDD.md](GDD.md); el estado de la
+versión 2.0 y los bloques posteriores, en [docs/2.0-ESTADO.md](docs/2.0-ESTADO.md).
 
 ## Notas de implementación
 
