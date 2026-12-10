@@ -6,7 +6,7 @@ Parte del primer equilibrio (rama `equilibrio-ataques`, 84823c4a, ya en `main`).
 
 ## 1. Estudio
 
-Tabla entera en [`ESTUDIO-ATAQUES.md`](ESTUDIO-ATAQUES.md) (140 ataques): qué hace cada uno, su familia, con qué pasiva
+Tabla entera en [`ESTUDIO-ATAQUES.md`](../ESTUDIO-ATAQUES.md) (140 ataques): qué hace cada uno, su familia, con qué pasiva
 evoluciona y en qué, qué gana, qué número cambia cada pasiva (Amplitud, Persistencia, Réplica, Propulsión), cuánto sube
 su DPS con todas las cartas de cada una (también Puntería), y por etapa (nivel máximo y evolucionado) su DPS contra un jefe
 y contra una horda, su valor (1 = lo normal), cuánto mejor es la evolución (evo/máx, antes y después) y su **utilidad**:
