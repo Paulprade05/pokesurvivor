@@ -6,6 +6,7 @@
  *   aldea      el menú con la aldea 3D
  *   tranquila  partida al principio, sin oleadas
  *   jefe       un jefe del calendario delante
+ *   sinfin30   modo Sin fin al minuto 30, Réplica +12, 4 ataques evolucionados y horda al tope
  *   horda      minuto 14 con 4 ataques evolucionados y fusionados (muchos proyectiles) y oleadas seguidas
  *   grieta     entrar en una grieta: el viaje y la llegada (aquí se miran los tirones)
  *   arena      la arena de los legendarios, ya dentro
@@ -190,7 +191,7 @@ const HELPERS = () => {
   window.__play = async (seed) => {
     clearInterval(window.__rainI);
     if (G.Game.state === 'playing' || G.Game.player) return;
-    document.querySelector('#scr-menu [data-go="play"]').click(); { const nm = document.querySelector('#scr-mode:not(.hidden) [data-mode="normal"]'); if (nm) nm.click(); }   // (bloque W: el modo, normal)
+    document.querySelector('#scr-menu [data-go="play"]').click(); { const nm = document.querySelector('#scr-mode:not(.hidden) [data-mode="' + (window.__mode || 'normal') + '"]'); if (nm) nm.click(); }   // (bloque W: el modo, normal)
     for (let i = 0; i < 60 && G.Game.state !== 'playing'; i++) await sleep(200);
     await sleep(1500);
     G.World.reset(seed); await sleep(500);
@@ -282,6 +283,19 @@ const HELPERS = () => {
       G.Game.debugTime(14 * 60); G.Spawner.debugBossesFrom(15 * 60);
       __heavy();
       for (const w of ['surge', 'ring', 'swarm', 'stampede', 'surge']) { G.Spawner.debugWave(w); await sleep(500); }
+      await sleep(2500); return;
+    }
+    // (Bloque 1 del plan del cuestionario, 10-12-2026) Sin fin al minuto 30: modo sin fin de verdad (la dificultad sube sin parar),
+    // mucha Réplica (+12, sin tope en el sin fin), 4 ataques evolucionados y fusionados, y la horda al tope de enemigos.
+    if (k === 'sinfin30') {
+      if (!(G.Mode && G.Mode.endless())) throw new Error('no es modo sin fin');
+      P.pass.amt = 12;
+      G.Game.debugTime(30 * 60); G.Spawner.debugBossesFrom(30 * 60);
+      G.EnemyMgr.clear(); G.Projectiles.clear();
+      __heavy();
+      const top = G.Spawner.capAt(G.Game.st.time) + 20;
+      for (let i = 0; i < 16 && G.EnemyMgr.count < top; i++) { G.Spawner.debugWave(['surge', 'ring', 'swarm', 'stampede'][i % 4]); await sleep(350); }
+      for (const e of G.EnemyMgr.all()) e.maxHp = e.hp = 1e9;
       await sleep(2500); return;
     }
     if (k === 'hordamax') {      // (fps-tecnologia) la horda con todo lo que cabe: el tope de enemigos y de proyectiles
@@ -486,6 +500,7 @@ function topSelf(profile, k = 25, win = null, t0 = 0) {
     for (const S of SCENES) {
       try {
         if (S !== 'aldea') {
+          await p.evaluate(m => { window.__mode = m; }, S === 'sinfin30' ? 'endless' : 'normal');
           await p.evaluate(s => __play(s), SEED);
           if (process.env.PERF_DEBUG) console.log('play', await p.evaluate(() => G.Game.state + ' pl ' + !!G.Game.player + ' ' + [...document.querySelectorAll('.scr:not(.hidden)')].map(e => e.id).join(',')));
           await p.evaluate(s => __scene(s), S);
