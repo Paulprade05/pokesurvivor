@@ -7,6 +7,7 @@
  *   tranquila  partida al principio, sin oleadas
  *   jefe       un jefe del calendario delante
  *   sinfin30   modo Sin fin al minuto 30, Réplica +12, 4 ataques evolucionados y horda al tope
+ *   sinfinlluvia  como sinfin30 pero con 4 ráfagas radiales (las que más proyectiles lanzan) y recarga ×0,3
  *   horda      minuto 14 con 4 ataques evolucionados y fusionados (muchos proyectiles) y oleadas seguidas
  *   grieta     entrar en una grieta: el viaje y la llegada (aquí se miran los tirones)
  *   arena      la arena de los legendarios, ya dentro
@@ -242,9 +243,8 @@ const HELPERS = () => {
       w.__w = true; o[fn] = w;
     }
   };
-  window.__heavy = () => {
+  window.__heavy = (ids = ['bullet-seed', 'flamethrower', 'ice-shard', 'swift']) => {
     const P = G.Game.player;
-    const ids = ['bullet-seed', 'flamethrower', 'ice-shard', 'swift'];
     P.moves = []; P.slots = []; P.active = 0;
     for (const id of ids) {
       const m = G.Moves.instance(id, G.Moves.BY_ID[id].maxLvl || 8);
@@ -286,13 +286,26 @@ const HELPERS = () => {
       await sleep(2500); return;
     }
     // (Bloque 1 del plan del cuestionario, 10-12-2026) Sin fin al minuto 30: modo sin fin de verdad (la dificultad sube sin parar),
-    // mucha Réplica (+12, sin tope en el sin fin), 4 ataques evolucionados y fusionados, y la horda al tope de enemigos.
+    // mucha Réplica (+12; desde el bloque 2 se queda en el tope del sin fin, +6), 4 ataques evolucionados y fusionados, y la horda al tope de enemigos.
     if (k === 'sinfin30') {
       if (!(G.Mode && G.Mode.endless())) throw new Error('no es modo sin fin');
       P.pass.amt = 12;
       G.Game.debugTime(30 * 60); G.Spawner.debugBossesFrom(30 * 60);
       G.EnemyMgr.clear(); G.Projectiles.clear();
       __heavy();
+      const top = G.Spawner.capAt(G.Game.st.time) + 20;
+      for (let i = 0; i < 16 && G.EnemyMgr.count < top; i++) { G.Spawner.debugWave(['surge', 'ring', 'swarm', 'stampede'][i % 4]); await sleep(350); }
+      for (const e of G.EnemyMgr.all()) e.maxHp = e.hp = 1e9;
+      await sleep(2500); return;
+    }
+    // (Bloque 2, 10-12-2026) El peor caso de Réplica: Sin fin al minuto 30 con las 4 ráfagas radiales que más lanzan
+    // (18-20 proyectiles evolucionadas), Réplica +12 (con el tope del sin fin) y recarga ×0,3: la pantalla llena de proyectiles.
+    if (k === 'sinfinlluvia') {
+      if (!(G.Mode && G.Mode.endless())) throw new Error('no es modo sin fin');
+      P.pass.amt = 12; P.cdMul = 0.3;
+      G.Game.debugTime(30 * 60); G.Spawner.debugBossesFrom(30 * 60);
+      G.EnemyMgr.clear(); G.Projectiles.clear();
+      __heavy(['fairy-wind', 'dark-pulse', 'heat-wave', 'mud-shot']);
       const top = G.Spawner.capAt(G.Game.st.time) + 20;
       for (let i = 0; i < 16 && G.EnemyMgr.count < top; i++) { G.Spawner.debugWave(['surge', 'ring', 'swarm', 'stampede'][i % 4]); await sleep(350); }
       for (const e of G.EnemyMgr.all()) e.maxHp = e.hp = 1e9;
@@ -500,7 +513,7 @@ function topSelf(profile, k = 25, win = null, t0 = 0) {
     for (const S of SCENES) {
       try {
         if (S !== 'aldea') {
-          await p.evaluate(m => { window.__mode = m; }, S === 'sinfin30' ? 'endless' : 'normal');
+          await p.evaluate(m => { window.__mode = m; }, S.startsWith('sinfin') ? 'endless' : 'normal');
           await p.evaluate(s => __play(s), SEED);
           if (process.env.PERF_DEBUG) console.log('play', await p.evaluate(() => G.Game.state + ' pl ' + !!G.Game.player + ' ' + [...document.querySelectorAll('.scr:not(.hidden)')].map(e => e.id).join(',')));
           await p.evaluate(s => __scene(s), S);

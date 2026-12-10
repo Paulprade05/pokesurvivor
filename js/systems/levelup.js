@@ -82,8 +82,8 @@ G.LevelUp = (() => {
       apply: (pl, x = 1) => { pl.pass.dur = r2(pl.pass.dur + 0.12 * x); }, max: 10 },
     // Réplica (23-10-2026): +1 en todas las familias (antes +2 en las ráfagas radiales y
     // los abanicos y +3 en las lluvias) y hasta 4 cartas (3 hasta el 6-11-2026): como mucho 4 más de lo normal
-    // de cada ataque, contando lo que suma su evolución (el tope, G.Moves.EXTRA_MAX).
-    { id: 'amt', icon: 'loaded-dice', title: 'Réplica', desc: '+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +8 por ataque, con la evolución.',
+    // de cada ataque, contando lo que suma su evolución (el tope, G.Moves.EXTRA_MAX: +4; +6 en el sin fin desde el 10-12-2026).
+    { id: 'amt', icon: 'loaded-dice', title: 'Réplica', desc: '+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +4 por ataque, contando la evolución (+6 en Sin fin).',
       apply: (pl, x = 1) => { pl.pass.amt = r2(pl.pass.amt + x); }, max: 4 },
     { id: 'pspd', icon: 'zoom-lens', title: 'Propulsión', desc: '+10% de velocidad de los proyectiles y de todo lo que gira.',
       apply: (pl, x = 1) => { pl.pass.pspd = r2(pl.pass.pspd + 0.10 * x); }, max: 10 },
@@ -139,6 +139,8 @@ G.LevelUp = (() => {
   /** Valor que le queda a la pasiva id hasta su tope (en cartas de valor; Infinity sin tope). */
   function valRoom(id, pl) {
     const s = STATS.find(x => x.id === id);
+    // (Bloque 2, 10-12-2026) Réplica: su valor llega como mucho al tope de cantidad (+4; +6 en el sin fin), también en el sin fin.
+    if (id === 'amt' && s && G.Moves && G.Moves.extraMax) return Math.max(0, G.Moves.extraMax() - ((pl.pass && pl.pass.amt) || 0));
     if (!s || !s.max || noCap()) return Infinity;
     const top = s.max * VAL_K;
     return id === 'amt' ? Math.max(0, top - ((pl.pass && pl.pass.amt) || 0)) : Math.max(0, top - vOf(pl, id));
@@ -146,7 +148,7 @@ G.LevelUp = (() => {
   /** Lo que suma de verdad una carta de la pasiva id con rareza r (su multiplicador, recortado al tope). */
   const gainOf = (id, pl, r) => Math.min(G.CardRarity ? G.CardRarity.MULT[r | 0] : 1, valRoom(id, pl));
   /** ¿La pasiva id ya está al tope (por cartas o por valor)? Para la pausa: «Máx.». */
-  const isFull = (id, pl) => { const c = statMax(id, pl); return !!c && (((pl.statsTaken && pl.statsTaken[id]) || 0) >= c || valRoom(id, pl) < 1e-6); };
+  const isFull = (id, pl) => { const c = statMax(id, pl); return (!!c && ((pl.statsTaken && pl.statsTaken[id]) || 0) >= c) || valRoom(id, pl) < 1e-6; };
 
   /*
    * Repertorio sorteado por partida (2.0, bloque 1): de los ataques que puede aprender tu

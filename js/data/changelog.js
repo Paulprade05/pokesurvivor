@@ -7,6 +7,8 @@
  */
 G.CHANGELOG = [
   { d: '2026-12-10', title: ["Versión al día y textos revisados", "Up-to-date version and reviewed texts"], chg: [
+    ["Réplica, con tope otra vez: como mucho +4 a la cantidad de cada ataque en partida normal y +6 en Sin fin (contando la evolución). Antes llegaba a +8 y en Sin fin no tenía límite, y llenaba la pantalla de proyectiles. La carta y Mejoras ya dicen el tope de verdad.",
+     "Replica is capped again: at most +4 to each move's amount in a normal run and +6 in Endless (counting its evolution). It used to reach +8 and had no limit in Endless, filling the screen with projectiles. The card and Upgrades now show the real cap."],
     ["Ajustes › Acerca de: la versión ya cambia sola con cada actualización (fecha de las últimas novedades y número de compilación). Antes se quedaba en «2.1 · 2026-11-01».",
      "Settings › About: the version now changes by itself with each update (date of the latest news and build number). It used to stay at «2.1 · 2026-11-01»."],
     ["Textos al día con los topes nuevos: Réplica en Mejoras dice «como mucho 8 más por ataque» (decía 3) y el modo Sin fin avisa de que tampoco tiene topes.",

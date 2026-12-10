@@ -1488,7 +1488,7 @@ G.I18n.add({
   // ---------------- Menú: tocar el compañero (23-10-2026) ----------------
   "Ver en la colección": "View in the collection",
   // ---------------- Movimientos Z, jefes, iconos y equilibrio (24-10-2026) ----------------
-  "+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +8 por ataque, con la evolución.": "+1 amount for all moves: projectiles, orbs, mines, allies... Up to +8 per move, counting its evolution.",
+  "+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +4 por ataque, contando la evolución (+6 en Sin fin).": "+1 amount for all moves: projectiles, orbs, mines, allies... Up to +4 per move, counting its evolution (+6 in Endless).",
   "+5% de probabilidad de golpe crítico y +10% de daño de los críticos.": "+5% critical chance and +10% critical damage.",
   "×1,6 daño, +2 proyectiles, +2 perforación y más grandes": "×1.6 damage, +2 projectiles, +2 pierce and bigger",
   "×1,7 daño, más alcance y golpea en 360°": "×1.7 damage, more range and hits in 360°",
@@ -1995,7 +1995,7 @@ G.I18n.add({
   "+1 proyectil en todos los ataques": "+1 projectile on all moves",
   "Charcos, estelas, minas, torretas, aliados, aves, columnas, rayos que giran, potenciadores y aturdir": "Puddles, trails, mines, turrets, allies, birds, columns, sweeping beams, boosts and stuns",
   "Proyectiles, bumeranes, orbes que giran, aves, aliados y todo lo que se mueve": "Projectiles, boomerangs, orbiting orbs, birds, allies and everything that moves",
-  "Proyectiles, orbes, minas, aliados… Como mucho 8 más por ataque, con la evolución y las cartas (sin tope en el modo sin fin)": "Projectiles, orbs, mines, allies… Up to 8 more per move, counting its evolution and cards (no cap in Endless mode)",
+  "Proyectiles, orbes, minas, aliados… Como mucho 4 más por ataque, con la evolución y las cartas (6 en el modo sin fin)": "Projectiles, orbs, mines, allies… Up to 4 more per move, counting its evolution and cards (6 in Endless mode)",
   "Un nivel cada vez": "One level at a time",
   "Todos los niveles que puedes pagar": "All the levels you can afford",
   "Estruendo Escama": "Clangorous Soul",
