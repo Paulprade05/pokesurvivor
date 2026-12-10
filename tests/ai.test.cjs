@@ -340,3 +340,51 @@ test('co-op: the new enemy bits (32 underground, 64 swimming, 128 inside a wall)
   assert.ok(S.G.EnemyAI.hidden({ remote: true, net: { st: 32 } }));
   assert.ok(!S.G.EnemyAI.hidden({ remote: true, net: { st: 64 | 128 | 16 } }));
 });
+
+// ---------------- personalidades (10-12-2026, bloque 4 del cuestionario) ----------------
+
+test('ai personality: a healer gets behind the nearest tank (on the line you → tank), not in front of you', () => {
+  const S = sim(() => FLOOR);
+  const tank = S.enemy(160, 0, { behavior: 'tank', r: 16, spd: 1 });   // (casi quieto: aquí nadie choca contigo)
+  const h = S.enemy(-40, 320, { behavior: 'healer', range: 230, shotCd: 2, r: 12 });
+  let covered = 0;
+  S.run(8, t => {
+    if (t < 5) return;
+    const at = Math.atan2(tank.y, tank.x), ah = Math.atan2(h.y, h.x);
+    const da = Math.abs(Math.atan2(Math.sin(at - ah), Math.cos(at - ah)));
+    if (da < 0.45 && Math.hypot(h.x, h.y) > Math.hypot(tank.x, tank.y)) covered++;
+  });
+  assert.ok(covered > 60, `detrás del tanque ${covered} de 90 pasos`);
+  // Sin tanque (ni nadie de cuerpo a cuerpo), como siempre: guarda su distancia.
+  const S2 = sim(() => FLOOR);
+  const h2 = S2.enemy(-40, 320, { behavior: 'healer', range: 230, shotCd: 2, r: 12 });
+  S2.run(3);
+  assert.ok(Math.hypot(h2.x, h2.y) > 230 * 0.82 * 0.7, 'sin tanque, a ' + Math.hypot(h2.x, h2.y).toFixed(0));
+});
+
+test('ai personality: a shooter you rush flees faster for 1 s (from minute 2 on, not at minute 1)', () => {
+  const gain = time => {
+    const S = sim(() => FLOOR, { time });
+    const e = S.enemy(110, 0, { behavior: 'ranged', range: 300, shotCd: 9, r: 14 });
+    S.run(0.9);
+    return Math.hypot(e.x, e.y) - 110;
+  };
+  const early = gain(60), late = gain(1200);
+  assert.ok(late > early * 1.4, `huye ${late.toFixed(0)} px (minuto 20) frente a ${early.toFixed(0)} (minuto 1)`);
+});
+
+test('ai personality: a hurt Ghost hides in the nearest wall; a Water shooter backs off into the water', () => {
+  const S = sim((tx, ty) => (tx === 4 && Math.abs(ty) <= 3 ? WALL : FLOOR));
+  const g = S.enemy(3.5 * TS, 0.5 * TS, { types: ['ghost'], r: 12, spd: 60 });
+  assert.equal(g.mv, 'ghost');
+  g.aiHit = 30;
+  let inside = false;
+  S.run(1, () => { if (g.inWall) inside = true; });
+  assert.ok(inside, 'se mete en la pared');
+  // Agua que guarda distancia, con un lago detrás: se mete en el agua al alejarse.
+  const S2 = sim((tx, ty) => (tx >= 6 && tx <= 12 && Math.abs(ty) <= 8 ? LIQUID : FLOOR), { time: 60 });
+  const w = S2.enemy(4.5 * TS, 0.5 * TS, { types: ['water'], behavior: 'ranged', range: 400, shotCd: 9, r: 14 });
+  let wet = false;
+  S2.run(3, () => { if (w.swimming || S2.W.isLiquid(w.x, w.y)) wet = true; });
+  assert.ok(wet, 'se mete en el agua');
+});
