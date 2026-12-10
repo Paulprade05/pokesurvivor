@@ -210,7 +210,7 @@ python tools/fetch_credits.py    # CREDITS.md
 
 Índice en [docs/README.md](docs/README.md). Las normas de trabajo y publicación están
 en [CLAUDE.md](CLAUDE.md); el diseño del juego, en [GDD.md](GDD.md); el estado de la
-versión 2.0 y los bloques posteriores, en [docs/2.0-ESTADO.md](docs/2.0-ESTADO.md).
+versión 2.0 y los bloques posteriores, en [docs/2.0-ESTADO.md](docs/2.0-ESTADO.md) (índice; el diario largo está en el vault).
 
 ## Notas de implementación
 

@@ -1,5 +1,7 @@
 # Estudio de partidas con bot: los 140 ataques (2026-11-05)
 
+> **Estado:** archivado (ya no se mantiene) · **Archivado:** 2026-12-10. Estudio de partidas del bot.
+
 Partidas de verdad en local, sin cuenta: Chrome sin ventana, invitado, Mew con todas las mejoras, un solo ataque, 14 minutos y vida infinita. Todo lo medido es la rama de [PR #10](https://github.com/Paulprade05/pokesurvivor/pull/10), no lo publicado.
 
 - **Herramienta:** `tools/laboratorio.cjs` (lanza las partidas y saca el informe) y `tools/curve.cjs` (el bot).

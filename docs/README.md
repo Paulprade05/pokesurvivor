@@ -1,6 +1,6 @@
 # Documentación de PokéSurvivor
 
-Actualizado el 10-12-2026. Las normas fijas de trabajo y publicación están en [../CLAUDE.md](../CLAUDE.md).
+**Estado:** vivo · **Actualizado: 2026-12-10**. Cada documento lleva arriba su estado (vigente, referencia, foto de una fecha, en pausa o archivado) y su fecha. Las normas fijas de trabajo y publicación están en [../CLAUDE.md](../CLAUDE.md).
 Lo que cambia cara al jugador va en `js/data/changelog.js`; el «porqué» y las notas largas, en el vault de
 Obsidian (repo privado `pokesurvivor-vault`).
 
@@ -8,8 +8,9 @@ Obsidian (repo privado `pokesurvivor-vault`).
 | Documento | Qué es |
 |---|---|
 | [../README.md](../README.md) | Qué es el juego, cómo se juega, estructura del repo y cómo compilar |
-| [../GDD.md](../GDD.md) | Diseño del juego (estado actual y registro de decisiones) |
-| [2.0-ESTADO.md](2.0-ESTADO.md) | Registro vivo de todo lo hecho desde la 2.0 (el resumen actual está arriba) |
+| [../GDD.md](../GDD.md) | Diseño detallado del juego (reescrito el 10-12-2026 con las respuestas del cuestionario) y registro de decisiones |
+| [2.0-ESTADO.md](2.0-ESTADO.md) | Estado actual en una página (índice). El diario largo de la 2.0 está en el vault |
+| [IDEAS.md](IDEAS.md) | Lista de ideas y pendientes por prioridad (incluye el bloque 10: versión nativa de Windows) |
 | [PUBLICAR.md](PUBLICAR.md) | Publicar en GitHub Pages y actualizar |
 | [LOCALIZATION.md](LOCALIZATION.md) | Idiomas (sólo español e inglés) y textos nuevos |
 
@@ -29,7 +30,7 @@ Obsidian (repo privado `pokesurvivor-vault`).
 Son fotos de una fecha: para medir de nuevo, skill `medir-equilibrio` (`tools/balance.cjs`, `tools/curve.cjs`).
 
 ## Archivo (histórico, ya no se mantiene)
-En [archivo/](archivo/): [1.0-MEDIDA-ANTES](archivo/1.0-MEDIDA-ANTES.md), [1.5-MEDIDA-ANTES](archivo/1.5-MEDIDA-ANTES.md),
+En [archivo/](archivo/): [CUESTIONARIO-IDEAS](archivo/CUESTIONARIO-IDEAS.md) (respondido el 10-12-2026; capturas en `archivo/cuestionario/`), [1.0-MEDIDA-ANTES](archivo/1.0-MEDIDA-ANTES.md), [1.5-MEDIDA-ANTES](archivo/1.5-MEDIDA-ANTES.md),
 [PROMPT-2.0](archivo/PROMPT-2.0.md), [ESTUDIO-PARTIDAS-BOT](archivo/ESTUDIO-PARTIDAS-BOT.md),
 [REVISION-ATAQUES](archivo/REVISION-ATAQUES.md), [EQUILIBRIO-ATAQUES](archivo/EQUILIBRIO-ATAQUES.md).
 Los comentarios de `js/` que citan estas rutas (`docs/PROMPT-2.0.md`, `docs/1.5-MEDIDA-ANTES.md`,

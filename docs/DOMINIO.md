@@ -1,5 +1,7 @@
 # Poner pokesurvivor.com en marcha
 
+> **Estado:** en pausa · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Esta copia no tiene dominio propio (GitHub Pages); sólo sirve si algún día se compra uno.
+
 El dominio está comprado en **Cloudflare** y todavía no apunta a ningún sitio.
 Todo lo del código ya está preparado: sólo faltan los pasos marcados como **TÚ**
 (los que necesitan tu cuenta) y el paso final, que hago yo cuando me digas.

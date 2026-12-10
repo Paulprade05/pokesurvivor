@@ -1,4 +1,6 @@
 | Ataque | Paso | Promete | Número | Solo | Masa | Horda | Resultado |
+
+> **Estado:** foto de una fecha · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Tabla generada por `tools/auditoria-ataques.cjs`; no se edita a mano.
 |---|---|---|---|---|---|---|---|
 | Placaje | 1→2 | +47% daño | dmg ×1,47 | ×1,47 | ×1,47 | ×1,54 | ✓ |
 | Placaje | 2→3 | +25% alcance | radius | = | enemigos tocados ×1,42 | = | ✓ |

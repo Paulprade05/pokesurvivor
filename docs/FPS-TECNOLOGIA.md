@@ -1,5 +1,7 @@
 # FPS estables: dónde se va el tiempo y qué tecnología usar (14-11-2026, rama `fps-tecnologia`)
 
+> **Estado:** referencia · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Medidas y decisiones de rendimiento de una fecha; el motor actual es WebGL2 (`gl2d.js`).
+
 Pedido del dueño: «haz lo que sea necesario para que el juego vaya lo mejor posible de fps, si hace falta migra todo el código
 a otra tecnología [...] que se vea lo más parecido a lo actual pero con fps estables a 60 o 120».
 

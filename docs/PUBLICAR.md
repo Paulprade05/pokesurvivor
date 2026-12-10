@@ -1,5 +1,7 @@
 # Publicar el juego gratis en GitHub Pages
 
+> **Estado:** vigente · **Contenido de:** 2026-12-10 · **Revisado:** 2026-12-10. Cómo publicar; la skill `publicar` manda.
+
 > **Cómo se publica hoy (10-12-2026).** Se edita `dev.html` y `js/`; se compila con
 > `node tools/build.js && node tools/export_data.js && python3 tools/make_seo_pages.py`
 > (genera `index.html`, `js/app.min.js`, `en/` y **`version.json`**, la huella de la

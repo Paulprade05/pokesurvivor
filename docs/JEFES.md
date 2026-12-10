@@ -1,5 +1,7 @@
 # Jefes: firmas y llegadas (26-10-2026; cada una única, 28-10-2026)
 
+> **Estado:** referencia · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Diseño de jefes; los valores vivos están en `js/data/enemies.js`.
+
 Generado desde el código (`G.BossSig` en `js/entities/enemy.js` y la tabla `APPEAR` de `js/systems/rift.js`).
 
 Cada jefe usa su **firma** a los ~5 s de salir y luego cada ~14 s (enfurecido, cada ~10), con su nombre encima
