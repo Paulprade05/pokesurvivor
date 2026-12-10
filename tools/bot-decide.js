@@ -14,7 +14,7 @@
  *   curse        aceptar o no la maldición (F)                  egg      llevar compañero o no (G)
  *
  * 1.5, bloque B (02-12-2026): lo nuevo de la 1.5, detrás de INTERRUPTORES (V15). Apagados = el bot de la 1.0 (así se midió
- * docs/1.5-MEDIDA-ANTES.md). Cada bloque enciende el suyo en V15 al implementarlo (o se fuerzan con --v15 en curve.cjs).
+ * docs/archivo/1.5-MEDIDA-ANTES.md). Cada bloque enciende el suyo en V15 al implementarlo (o se fuerzan con --v15 en curve.cjs).
  * Contrato (lo que el bot espera del juego) en la cabecera de curve.cjs, «1.5».
  *   rareza     (F) la rareza multiplica la mejora del nivel ×1/1,15/1,3/1,6: cardRarity(r, true)
  *   decimales  (F) cantidad de proyectiles con decimales: curve.cjs apunta q= (suma de cantidades) y la sigue

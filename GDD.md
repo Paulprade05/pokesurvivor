@@ -1,18 +1,50 @@
 # GDD — PokéSurvivor · Mundo Misterioso
 
-> Documento de diseño vivo. Refleja el estado **actual** del juego; al final hay
-> un registro de decisiones con fecha.
+> Documento de diseño vivo; al final hay un registro de decisiones con fecha.
+> **Actualizado el 10-12-2026** con un resumen de lo nuevo (más abajo, «0. Estado actual»).
+> Las secciones 1 a 11 son el diseño base (octubre) y siguen valiendo salvo donde el
+> resumen diga otra cosa. El detalle exacto de cada cambio está en `js/data/changelog.js`
+> y en [docs/2.0-ESTADO.md](docs/2.0-ESTADO.md).
+
+## 0. Estado actual (10-12-2026)
+
+- **Pokémon:** 974 de las 9 generaciones, con megaevoluciones (Mega-Aro y megapiedras;
+  [docs/MEGAEVOLUCIONES.md](docs/MEGAEVOLUCIONES.md)). Sólo **español e inglés**.
+- **Plataformas:** navegador (PC, móvil, tablet), **mando** en toda la interfaz y la partida,
+  y **app de Windows** (Rust + WebView2, escritorio 1.12.0, se actualiza sola). Los jugadores
+  pasan solos a cada versión nueva sin perder nada (`updater.js` + `version.json`).
+- **Antes de jugar:** dificultad **Fácil / Normal / Difícil** y modo **Normal** (30 min hasta la
+  Sentencia de Arceus), **Sin fin** (sin Sentencia, dificultad creciente, jefes cada vez más fuertes,
+  **sin topes** de pasivas ni de reducción de daño; récord aparte) o **Desafío del día** (misma
+  partida para todos, mismo mapa, inicial y suerte, con un giro; siempre Normal, sin Mejoras; +300
+  monedas la primera vez al día que aguantas 10 min). Fácil, Sin fin y desafío no cuentan para el ranking.
+- **Cartas y rareza:** ataques, pasivas y objetos tienen rareza (común, rara, épica, legendaria).
+  La rareza multiplica lo que da la carta (rara ×1,2, épica ×1,5, legendaria ×2) y sube el tope de
+  cada pasiva al doble; **suerte** mejora las probabilidades y **maldición** las empeora. Como
+  mucho 4 ataques; Danza Dragón y demás potenciadores más justos. Cartas de nivel sencillas: tipo,
+  hueco sólo si es el último, rareza sólo si no es común. Vitaminas con el doble de tope.
+- **Mapa:** 250 × 250 con **lugares fijos desde el minuto 0** y **encuentros** por todo el mapa
+  (templos y santuarios en 3D en Ultra, Kecleon con su **tienda**, huevos…), niebla del mapa,
+  **mapa grande** a pantalla completa con zoom (M / Y) y mapa en la pausa. Viaje de la grieta nuevo.
+- **Resumen de la partida:** página **Repaso** (daño por minuto por ataque, nivel, vida y
+  momentos clave), también en el historial.
+- **Accesibilidad e interfaz:** modo **daltónico**, Ajustes por apartados (Juego, Sonido, Gráficos,
+  Interfaz, Controles, Accesibilidad, Cuenta, Acerca de), menús animados, pantallas a medida de
+  cada tamaño, estadísticas «como en los juegos», filtros por cualquier cosa.
+- **Cooperativo:** hasta 4, sólo conexión directa (sin TURN ni Worker); la dificultad la elige el
+  anfitrión; la partida se pausa mientras se elige una carta.
+- **Servidores:** Firebase `pokesurvivor-paul` en plan Spark (gratis) y GitHub Pages. Nada de pago.
 
 ## 1. Concepto
 
-- **Plataforma:** navegador. Se abre con doble clic en `index.html`, sin servidor.
+- **Plataforma:** navegador (web en GitHub Pages) y app de Windows.
 - **Género:** bullet-heaven / horde survival + **roguelike** + **gacha de personajes**.
 - **Referencias:** Survivor.io, Megabonk, Vampire Survivors.
 - **Estética:** **Pokémon Mundo Misterioso** (sprites de PMD, cajas de diálogo
   azules, iconos pixel art, música de aldea).
-- **El jugador es un Pokémon.** Hay **966 Pokémon** de las 9 generaciones.
-- **Todo es local:** sprites, datos, fuente, música y guardado. El juego no hace
-  ninguna petición a internet.
+- **El jugador es un Pokémon.** Hay **974 Pokémon** de las 9 generaciones.
+- **Todo es local:** sprites, datos, fuente, música y guardado. Sólo hacen peticiones la
+  cuenta en la nube, el cooperativo, el ranking y la comprobación de versión nueva.
 
 ## 2. Flujo de pantallas
 
@@ -212,7 +244,7 @@ primero, para ir aprendiendo). Los ataques "con aviso" se ven antes en el suelo.
 - **Gacha:** 1 de cada 100 tiradas sale shiny. Shiny repetido = triple de monedas.
 - **Colección:** en la ficha de un Pokémon cuyo shiny tienes hay un selector
   **Normal / Shiny**; eliges compañero en la versión que quieras.
-- 958 de los 966 Pokémon tienen sprite shiny auténtico de SpriteCollab.
+- 958 de los 966 Pokémon con sprite (en el juego hay 974, con megas y formas) tienen sprite shiny auténtico de SpriteCollab.
 
 ## 7. Progresión
 
@@ -308,7 +340,8 @@ guitarra punteada, bajo, pad, lead y batería, con reverb). Cero ficheros.
 
 ## 10. Técnica
 
-- HTML + CSS + JavaScript vanilla sobre Canvas 2D. Sin build, sin dependencias.
+- HTML + CSS + JavaScript vanilla sobre Canvas 2D, sin dependencias en el juego. Se edita `dev.html`
+  y `js/`; `tools/build.js` genera `index.html`, `js/app.min.js` y `version.json`.
 - **Sprites:** [SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 966
   Pokémon × 7 animaciones × 8 direcciones, normal y shiny, en `assets/pokemon/`
   (76 MB, PNG con paleta sin pérdida). **CC BY-NC 4.0: uso no comercial y
@@ -319,10 +352,10 @@ guitarra punteada, bajo, pad, lead y batería, con reverb). Cero ficheros.
 
 ## 11. Pendiente
 
-- [ ] Efectividades de tipo en el daño
+- [x] Efectividades de tipo en el daño (hechas)
 - [ ] Gráficos propios para los proyectiles (ahora son orbes de color)
 - [ ] Movimientos propios por Pokémon (ahora salen de sus tipos)
-- [ ] Controles táctiles / mando
+- [x] Controles táctiles / mando (hechos)
 - [ ] 59 Pokémon sin sprite en SpriteCollab (sobre todo gen 5, 8 y 9)
 
 ---
