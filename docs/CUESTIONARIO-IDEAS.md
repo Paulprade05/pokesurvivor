@@ -294,26 +294,26 @@ Comentario:
 
 3. El texto de Réplica dice "máximo 3 más" pero el código permite 8. ¿Cuál es lo correcto?
 
-   **Respuesta:** ma
+   **Respuesta:** maximo 4 en partidas normales y maximo 6 en partidas infinitas
 
 4. ¿Son pocas 4 pasivas distintas? ¿Y 4 ataques?
    - A) Subir a 5 en pasivas.
    - B) Dejar 4 y 4.
    - C) Otra idea.
 
-   **Respuesta:** 
+   **Respuesta:** B
 
 5. ¿Quieres que la carta avise de sinergias ("evoluciona el ataque X") para planificar mejor?
 
-   **Respuesta:** 
+   **Respuesta:** Si
 
 ### Ideas propuestas
 
-- [ ] Medir otra vez el equilibrio tras los topes x2 — se confirma que no se rompió nada.
-- [ ] Tope o fusión visual de proyectiles en Sin fin — protege el rendimiento.
-- [ ] Mostrar en la carta qué ataque evoluciona o con qué sinergia — decisiones más claras.
+- [x] Medir otra vez el equilibrio tras los topes x2 — se confirma que no se rompió nada.
+- [x] Tope o fusión visual de proyectiles en Sin fin — protege el rendimiento.
+- [x] Mostrar en la carta qué ataque evoluciona o con qué sinergia — decisiones más claras.
 - [ ] Carta maldita opcional con riesgo y premio usando la maldición — más apuestas.
-- [ ] Corregir el texto de Réplica para que coincida con el código — evita confusión.
+- [x] Corregir el texto de Réplica para que coincida con el código — evita confusión.
 
 Comentario: 
 
@@ -335,26 +335,26 @@ Comentario:
 
 1. Las entradas del gacha se cambiaron por monedas (25 por entrada) pero no se ha medido contra los precios. ¿Quieres una tabla de ingresos contra precios hecha con el bot?
 
-   **Respuesta:** 
+   **Respuesta:** deja que solo sean por tickets
 
 2. Las Mejoras por Pokémon multiplican el trabajo de subir. ¿Es lo que quieres?
    - A) Sí, cada Pokémon es una inversión.
    - B) Compartir parte de las Mejoras en toda la cuenta.
    - C) Descuento en el segundo Pokémon.
 
-   **Respuesta:** 
+   **Respuesta:** A
 
 3. El Kecleon dentro de la partida cuesta lo que te llevarías a casa. ¿Te resulta confuso? ¿Lo cambiamos?
 
-   **Respuesta:** 
+   **Respuesta:** No me parece bien asi
 
 4. Las misiones no se han revisado con los jefes nuevos. ¿Quieres que las revise y te proponga cambios?
 
-   **Respuesta:** 
+   **Respuesta:**  Si
 
 5. ¿Qué logros o metas largas echas de menos?
 
-   **Respuesta:** 
+   **Respuesta:** No se me ocurre ninguna
 
 ### Ideas propuestas
 
@@ -362,7 +362,7 @@ Comentario:
 - [ ] Parte de las Mejoras compartidas por cuenta o descuento al segundo Pokémon — menos grind.
 - [ ] Logros por niveles, separados por modo — más metas.
 - [ ] Racha semanal con premio en el Desafío del día — razón para volver.
-- [ ] Mostrar el coste real del Kecleon en partida ("te llevarás X menos") — menos confusión.
+- [x] Mostrar el coste real del Kecleon en partida ("te llevarás X menos") — menos confusión.
 
 Comentario: 
 
@@ -376,19 +376,19 @@ _(Sin captura: como invitado sólo sale el aviso de crear cuenta, y el cooperati
 
 1. Sin TURN ni relevo, las redes con NAT simétrico y los datos móviles no conectan. ¿Aceptas esa limitación si el juego lo explica bien?
 
-   **Respuesta:** 
+   **Respuesta:** Si la acepto
 
 2. El cooperativo de 2 jugadores casi no está probado. ¿Puedes probarlo con alguien o preparo una lista guiada?
 
-   **Respuesta:** 
+   **Respuesta:** Lo voy probando de vez en cuando
 
 3. Si el anfitrión se va, la partida acaba para todos. ¿Merece pasar el mando a otro jugador o lo dejamos?
 
-   **Respuesta:** 
+   **Respuesta:** Si pasalo al otro jugador
 
 4. ¿Quieres que Sin fin, Desafío del día o Fácil entren en cooperativo? ¿Cuál primero?
 
-   **Respuesta:** 
+   **Respuesta:** No, por ahora no lo tengo pensado
 
 5. ¿Quieres un ranking del Desafío del día (una entrada por fecha en Firestore)?
 
@@ -396,7 +396,7 @@ _(Sin captura: como invitado sólo sale el aviso de crear cuenta, y el cooperati
 
 ### Ideas propuestas
 
-- [ ] Mensaje claro "tu red no permite conexión directa" con consejos — se entiende por qué falla.
+- [x] Mensaje claro "tu red no permite conexión directa" con consejos — se entiende por qué falla.
 - [ ] Ranking del Desafío del día, una entrada por fecha — competición diaria barata.
 - [ ] Modo local de 2 jugadores en la misma pantalla con dos mandos — cooperativo sin red.
 - [ ] Lista guiada para probar el cooperativo — se cubre lo que falta.
@@ -412,34 +412,34 @@ Comentario:
 
 1. El arte extraído de juegos es un riesgo legal y está previsto quitarlo. ¿Cuánto quieres priorizar sustituirlo?
 
-   **Respuesta:** 
+   **Respuesta:** Por ahora no quiero quitarlo
 
 2. ¿Te basta la música sintetizada o quieres más variedad?
    - A) Basta, como está.
    - B) Más variación dentro de la partida.
    - C) Otra idea.
 
-   **Respuesta:** 
+   **Respuesta:** A
 
 3. Hay tres estéticas mezcladas (pixel, interfaz vectorial y 3D). ¿Te molesta o la unificamos?
 
-   **Respuesta:** 
+   **Respuesta:** Me gusta asi
 
 4. Los números de daño pueden saturar la pantalla. ¿Siempre, opcionales o más discretos?
 
-   **Respuesta:** 
+   **Respuesta:** opcionales
 
 5. ¿Quieres un aviso (sonido y marca) cuando aparece un encuentro cerca (Kecleon, templo, altar)?
 
-   **Respuesta:** 
+   **Respuesta:** Si, quiero una marca y un sonido comun
 
 ### Ideas propuestas
 
 - [ ] Variación musical cada 5 minutos o durante la Sentencia — la partida larga no cansa.
-- [ ] Ampliar el modo calma con intensidad de efectos ajustable — comodidad y accesibilidad.
+- [x] Ampliar el modo calma con intensidad de efectos ajustable — comodidad y accesibilidad.
 - [ ] Aviso claro cuando sube el director o la maldición — se entiende el peligro.
-- [ ] Sonido y marca para encuentros cercanos — no te pierdes nada.
-- [ ] Números de daño con tamaño y densidad ajustables — menos saturación.
+- [x] Sonido y marca para encuentros cercanos — no te pierdes nada.
+- [x] Números de daño con tamaño y densidad ajustables — menos saturación.
 
 Comentario: 
 
@@ -451,31 +451,31 @@ Comentario:
 
 1. No se ha probado en iPhone real ni en Windows con mando. ¿Puedes probar o preparo una lista de pasos?
 
-   **Respuesta:** 
+   **Respuesta:** Lo probare en el futuro
 
 2. No hay app nativa de Android, sólo PWA. ¿Es suficiente?
    - A) Sí, la PWA basta.
    - B) Quiero algo más, aunque sea después.
 
-   **Respuesta:** 
+   **Respuesta:** A
 
 3. La primera carga en móvil es pesada. ¿Te preocupa o es aceptable?
 
-   **Respuesta:** 
+   **Respuesta:** Es aceptable
 
 4. El rendimiento de Sin fin con muchos proyectiles no se ha medido. ¿Lo medimos antes de tocar nada?
 
-   **Respuesta:** 
+   **Respuesta:** Si
 
 5. ¿La app de Windows sigue siendo una meta, la dejamos en pausa o la quitamos?
 
-   **Respuesta:** 
+   **Respuesta:** Quiero empezar a hacerla
 
 ### Ideas propuestas
 
 - [ ] Precarga progresiva (sólo los sprites del reparto de la partida, aldea ligera en móvil) — carga inicial más rápida.
-- [ ] Escena de prueba "sinfin-30min" para medir rendimiento — se detectan tirones antes de publicar.
-- [ ] Aviso visible "calidad bajada automáticamente" — el jugador sabe por qué cambia el aspecto.
+- [x] Escena de prueba "sinfin-30min" para medir rendimiento — se detectan tirones antes de publicar.
+- [x] Aviso visible "calidad bajada automáticamente" — el jugador sabe por qué cambia el aspecto.
 - [ ] Contador de FPS en la pausa para informar de fallos — datos reales de los jugadores.
 - [ ] Reducir el peso de sprites con carga bajo demanda — menos datos en móvil.
 
@@ -491,15 +491,15 @@ Comentario:
    - A) Corto (resumen de una o dos páginas).
    - B) Detallado, todo el juego.
 
-   **Respuesta:** 
+   **Respuesta:** B
 
 2. ¿Dejamos `2.0-ESTADO.md` como índice corto y movemos el diario al vault?
 
-   **Respuesta:** 
+   **Respuesta:** Si
 
 3. ¿Qué documentos de `docs/` sientes que están viejos o te sobran?
 
-   **Respuesta:** 
+   **Respuesta:** Analizalos tu y haz lo que mejor pienses que es
 
 4. **Ordena los 5 cambios que quieres primero** (del 1 al 5, puedes mezclar apartados):
 
@@ -509,7 +509,7 @@ Comentario:
    4.
    5.
 
-   **Respuesta:** 
+   **Respuesta:** Haz tu esto teniendo en cuenta todo
 
 5. ¿Hay algo que NO quieres que se toque nunca?
 
@@ -517,11 +517,11 @@ Comentario:
 
 ### Ideas propuestas
 
-- [ ] Reescribir `GDD.md` con las respuestas de este cuestionario — la fuente de verdad vuelve a ser real.
-- [ ] Reducir `2.0-ESTADO.md` a un índice corto y pasar el diario al vault — se encuentra todo más rápido.
-- [ ] Marcar en cada documento su fecha y estado (vigente o antiguo) — se evita confusión.
-- [ ] Revisión periódica de `docs/` para archivar lo viejo — orden.
-- [ ] Lista de ideas pendientes con prioridad — no se pierde nada.
+- [x] Reescribir `GDD.md` con las respuestas de este cuestionario — la fuente de verdad vuelve a ser real.
+- [x] Reducir `2.0-ESTADO.md` a un índice corto y pasar el diario al vault — se encuentra todo más rápido.
+- [x] Marcar en cada documento su fecha y estado (vigente o antiguo) — se evita confusión.
+- [x] Revisión periódica de `docs/` para archivar lo viejo — orden.
+- [x] Lista de ideas pendientes con prioridad — no se pierde nada.
 
 Comentario: 
 
@@ -530,4 +530,7 @@ Comentario:
 ## Ideas libres
 
 Escribe aquí cualquier idea, queja o sueño que no cupiera arriba. Sin orden ni formato.
+
+
+
 
