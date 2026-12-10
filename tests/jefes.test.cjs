@@ -700,3 +700,19 @@ test('rift: in co-op the legendaries get ×N hp and damage (N = 1, 2, 4), with b
     assert.equal(e.coopN, n);
   }
 });
+
+test('second signature (10-12-2026): map bosses get one after their first phase, use it on the shift and then alternate; legendaries do not', () => {
+  const { w, e } = realBoss();
+  e.armBoss({ phases: [0.75, 0.5, 0.25], ttk: 30 });
+  w.G.BossSig.init(e);
+  assert.ok(e.sig2 && e.sig2.p !== e.sig.p, 'otra firma, distinta de la suya');
+  assert.equal(w.G.BossSig.which(e), e.sig, 'antes de la primera fase, sólo la suya');
+  e.dmgCap.pool = e.dmgCap.max = 1e9;
+  e.hurt(3000);
+  assert.equal(e.phaseI, 1);
+  assert.equal(w.G.BossSig.which(e), e.sig2, 'la estrena al cambiar de fase');
+  assert.equal(w.G.BossSig.which(e), e.sig);
+  assert.equal(w.G.BossSig.which(e), e.sig2);
+  const l = realBoss().e; l.legend = true; w.G.BossSig.init(l);
+  assert.equal(l.sig2, null);
+});

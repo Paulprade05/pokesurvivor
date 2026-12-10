@@ -317,6 +317,7 @@
       const last = this.phaseI >= this.phases.length;
       if (G.BossSig.phase) G.BossSig.phase(this, 2.1);
       this.ai.sigT = 0; this.ai.cd = 0;
+      if (this.sig2) this.sigNew = true;      // (estrena su segunda firma: G.BossSig.which)
       if (last && !this.ai.fury) {
         this.enrage();
         if (this.legend && G.Spawner.minions) G.Spawner.minions(this.x, this.y, G.U.randInt(3, 4));
@@ -1664,7 +1665,7 @@ G.BossSig = (() => {
     486: ['quake', 'Agarrón', { st: 'normal', braille: 1, big: 1, grip: 1 }],                       // Regigigas: te arrastra hacia él
     487: ['shadow', 'Golpe Umbrío', { st: 'shadow', puddle: 1 }],                                   // Giratina: deja su sombra
     488: ['spin', 'Danza Lunar', { st: 'moon', arms: 3, heal: 0.06 }],                             // Cresselia: brazos de lunas y se cura
-    489: ['bubbles', 'Danza Lluvia', { st: 'water', w: 'rain', n: 9 }],                             // Phione: burbujas y se cura con la lluvia
+    489: ['bubbles', 'Danza Lluvia', { st: 'water', w: 'rain', n: 7, dur: 6 }],                     // Phione: burbujas y se cura con la lluvia
     490: ['swap', 'Cambiaalmas', { st: 'heart', n: 4 }],                                            // Manaphy: se cambia de sitio contigo
     491: ['dark', 'Brecha Negra', { st: 'dream', n: 4, sleep: 1 }],                                 // Darkrai: te duermes en sus charcos
     492: ['bloom', 'Fulgor Semilla', { st: 'grass', kind: 'flare' }],                               // Shaymin
@@ -1753,7 +1754,7 @@ G.BossSig = (() => {
     658: ['volley', 'Shuriken de Agua', { st: 'shuriken' }],                                        // Greninja
     681: ['barrier', 'Escudo Real', { st: 'steel', armor: 0.9, dur: 2.5, blade: 1 }],              // Aegislash: y forma filo
     784: ['wave', 'Fragor Escamas', { st: 'sound', n: 3, gaps: 2, soft: 1 }],                       // Kommo-o: y baja su defensa
-    887: ['orbs', 'Dracoflechas', { st: 'dart', n: 2, fast: 1, back: 1 }],                          // Dragapult: van y vuelven
+    887: ['orbs', 'Dracoflechas', { st: 'dart', n: 2, fast: 1, back: 1, turn: 1.9, k: 0.7 }],       // Dragapult: van y vuelven (giran menos, 10-12-2026)
     998: ['dashes', 'Asalto Espadón', { st: 'ice', n: 1, big: 1, exposed: 1 }]                      // Baxcalibur: y queda expuesto
   };
 
@@ -1825,9 +1826,27 @@ G.BossSig = (() => {
 
   // ---------------- inicio, ritmo y lanzamiento (sólo quien manda) ----------------
 
+  /*
+   * (2.0, curva de dificultad, 10-12-2026; el dueño: «jefes más peligrosos, más fases o ataques firma») Los jefes del
+   * mapa ganan una SEGUNDA firma al pasar su primera fase: la estrenan al cambiar de fase y desde ahí alternan las dos,
+   * cada vez más a menudo (cada fase, un 12 % antes). La segunda sale de BY_TYPE: la de uno de sus tipos distinta de la
+   * suya o, si no hay, la de un tipo afín (FIRMA2). Las firmas no cambian (Surf y las ondas con hueco, igual).
+   */
+  const FIRMA2 = { normal: 'fighting', fire: 'ground', water: 'electric', grass: 'poison', electric: 'psychic', ice: 'flying',
+                   fighting: 'rock', poison: 'dark', ground: 'rock', flying: 'normal', psychic: 'fairy', bug: 'grass',
+                   rock: 'ground', ghost: 'dark', dragon: 'fire', dark: 'ghost', steel: 'electric', fairy: 'psychic' };
+  function second(e) {
+    const T = e.types && e.types.length ? e.types : ['normal'], p0 = e.sig && e.sig.p;
+    const opts = T.concat(T.map(t => FIRMA2[t])).filter(t => BY_TYPE[t] && BY_TYPE[t][0] !== p0);
+    const pick = BY_TYPE[opts[0] || 'normal'];
+    if (!pick || pick[0] === p0) return null;
+    return { p: pick[0], name: pick[1], o: Object.assign({}, pick[2], { fl: flavorOf(e.dex) }) };
+  }
   /** Al crear la IA de un jefe (bossInit): su firma y cuándo la usa la primera vez. */
   function init(e) {
     e.sig = forDex(e.dex, e.types);
+    e.sig2 = e.boss && !e.legend && !e.judge ? second(e) : null;
+    e.sigFlip = false;
     e.sigK = 1;
     // (2.0, bloque 3: los legendarios, antes, y uno tras otro.)
     e.ai.sigT = e.legend ? G.U.rand(2.5, 3.5) + (e.legI != null ? e.legI : e.id % 3) * 1.2 : G.U.rand(4.5, 6);
@@ -1840,8 +1859,15 @@ G.BossSig = (() => {
     G.FX.ring(e.x, e.y, e.r, e.r * 5, col, 0.6, 5);
   }
   function interval(e) {
-    const F = e.ai && e.ai.fury;
-    return (F ? G.U.rand(9.5, 11.5) : G.U.rand(13, 16)) * (1 + (e.legend ? 0.2 : 0.45) * (e.crowd() - 1));
+    const F = e.ai && e.ai.fury, ph = e.sig2 ? Math.min(3, e.phaseI || 0) : 0;
+    return (F ? G.U.rand(9.5, 11.5) : G.U.rand(13, 16)) * (1 - 0.12 * ph) * (1 + (e.legend ? 0.2 : 0.45) * (e.crowd() - 1));
+  }
+  /** Qué firma toca: la suya hasta pasar la primera fase; después, la segunda al cambiar de fase y luego alternando. */
+  function which(e) {
+    if (!e.sig2 || !(e.phaseI > 0)) return e.sig;
+    if (e.sigNew) { e.sigNew = false; e.sigFlip = true; return e.sig2; }
+    e.sigFlip = !e.sigFlip;
+    return e.sigFlip ? e.sig2 : e.sig;
   }
   /** ¿Le toca ya? (lo llama bossMove con su ritmo k). */
   function due(e, dt, k, dist) {
@@ -1859,13 +1885,14 @@ G.BossSig = (() => {
 
   /** Empieza la firma (s: otra, para Metrónomo). */
   function start(e, pl, s = null) {
-    const ai = e.ai, sig = s || e.sig;
+    const ai = e.ai, sig = s || which(e);
     const [col, col2] = colOf(sig.o.st, e.atkType);
     const c = ai.cast = { id: 'sig', t: 0, end: 1.6, q: [], mv: null, s: sig, F: !!ai.fury, col, col2,
                           less: [1, 1, 0.85, 0.7][Math.min(3, e.crowd())] };
     ai.last = 'sig';
     label(e, sig.name, col);
-    if (!s && !e.sigSaid) { e.sigSaid = true; G.Spawner.say('¡' + e.name + ' usó ' + sig.name + '!', 2.4, false, { col }); }
+    if (!s && sig === e.sig2 && !e.sig2Said) { e.sig2Said = true; G.Spawner.say('¡' + e.name + ' usó ' + sig.name + '!', 2.4, false, { col }); }
+    if (!s && sig === e.sig && !e.sigSaid) { e.sigSaid = true; G.Spawner.say('¡' + e.name + ' usó ' + sig.name + '!', 2.4, false, { col }); }
     if (sig.o.w) weather(sig.o.w);
     try { (P[sig.p] || P.strikes)(e, pl, c, sig.o); } catch (err) { console.warn('[BossSig]', sig.p, err); c.end = 0.5; }
     if (sig.o.fl) flavor(e, pl, c, sig.o.fl);
@@ -2559,7 +2586,7 @@ G.BossSig = (() => {
       for (let i = 0; i < n; i++) {
         const a = i / n * TAU + (o.big ? ang(e, pl) : 0), tg = ps2[i % ps2.length];
         emit({ k: 'orb', x: R(e.x + Math.cos(a) * e.r * 1.6), y: R(e.y - e.bodyH * 0.4 + Math.sin(a) * e.r), vx: R(Math.cos(a) * 120), vy: R(Math.sin(a) * 120),
-               spd: o.big ? 128 : o.fast ? 150 : 100, turn: o.big ? 2.8 : o.fast ? 3 : 2.2, tg: uidOf(tg), dur: o.big ? 6.5 : 5.5, dmg: R(sd(e) * (o.big ? 1.9 : 0.95)), r: o.big ? 16 : 9,
+               spd: o.big ? 128 : o.fast ? 150 : 100, turn: o.turn || (o.big ? 2.8 : o.fast ? 3 : 2.2), tg: uidOf(tg), dur: o.big ? 6.5 : 5.5, dmg: R(sd(e) * (o.big ? 1.9 : 0.95) * (o.k || 1)), r: o.big ? 16 : 9,
                eff: o.conf ? 'conf' : '', ret: o.back ? 1 : 0, st: o.st, col: c.col, col2: c.col2, type: e.atkType, cat: e.cat });
       }
     });
@@ -2593,7 +2620,7 @@ G.BossSig = (() => {
       const ps2 = living();
       for (let i = 0; i < n; i++) { const a = i / n * TAU, tg = ps2[i % ps2.length];
         emit({ k: 'orb', x: R(e.x + Math.cos(a) * 30), y: R(e.y - 20 + Math.sin(a) * 20), vx: R(Math.cos(a) * 70), vy: R(Math.sin(a) * 70), spd: 52 + (i % 3) * 8, turn: 1.1,
-               tg: uidOf(tg), dur: 8, dmg: R(sd(e) * 0.8), r: 11, st: 'bubble', col: c.col, col2: c.col2, type: e.atkType, cat: e.cat }); }
+               tg: uidOf(tg), dur: o.dur || 8, dmg: R(sd(e) * 0.8), r: 11, st: 'bubble', col: c.col, col2: c.col2, type: e.atkType, cat: e.cat }); }
     });
     for (let i = 1; i <= 5; i++) job(e, i * 1.2, () => { const w = G.Weather.current; if (w && w.kind === 'rain') heal(e, 0.012); });
     c.end = 1.0;
@@ -3478,7 +3505,7 @@ G.BossSig = (() => {
     return out;
   }
 
-  return { init, phase, due, start, cast, tickBoss, update, clear, onNet, cut, abort, drawables, hidden, drawOn, botFields, forDex, flavorOf, SIG, BY_TYPE,
+  return { init, which, phase, due, start, cast, tickBoss, update, clear, onNet, cut, abort, drawables, hidden, drawOn, botFields, forDex, flavorOf, SIG, BY_TYPE,
            /** Para las pruebas: lo que le pasa a tu Pokémon. */
            get status() { return ps; },
            get fields() { return fields; }, get marks() { return marks; } };
