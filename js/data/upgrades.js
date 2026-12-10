@@ -21,13 +21,13 @@ G.Upgrades = (() => {
     // ---- mejoras de los ataques (26-10-2026) ----
     // Empiezas la partida con los pasivos de las cartas Persistencia, Propulsión y Réplica
     // ya subidos (pl.pass, ver G.Player y G.Moves.applyPassives): las cartas suman encima.
-    // La cantidad sigue con su tope (G.Moves.EXTRA_MAX: como mucho 4 más por ataque).
+    // La cantidad sigue con su tope (G.Moves.EXTRA_MAX: como mucho 8 más por ataque desde el 09-12-2026; sin tope en el sin fin).
     { id: 'dur',    grp: 'atk',   icon: 'duration', name: 'Persistencia', unit: '+4% duración de los efectos', max: 8, base: 90, grow: 1.42,
       desc: 'Charcos, estelas, minas, torretas, aliados, aves, columnas, rayos que giran, potenciadores y aturdir' },
     { id: 'pspd',   grp: 'atk',   icon: 'zoom-lens', name: 'Propulsión',  unit: '+3% velocidad de proyectiles', max: 8, base: 70, grow: 1.4,
       desc: 'Proyectiles, bumeranes, orbes que giran, aves, aliados y todo lo que se mueve' },
     { id: 'amt',    grp: 'atk',   icon: 'loaded-dice', name: 'Réplica',   unit: '+1 proyectil en todos los ataques', max: 1, base: 2500, grow: 1,
-      desc: 'Proyectiles, orbes, minas, aliados… Como mucho 3 más por ataque, con la evolución y las cartas' },
+      desc: 'Proyectiles, orbes, minas, aliados… Como mucho 8 más por ataque, con la evolución y las cartas (sin tope en el modo sin fin)' },
     { id: 'magnet', grp: 'run',   icon: 'magnet', name: 'Imán',           unit: '+12% recogida',      max: 6,  base: 50,  grow: 1.4 },
     { id: 'xp',     grp: 'run',   icon: 'exp', name: 'Sabiduría',      unit: '+5% experiencia',    max: 8,  base: 100, grow: 1.42 },
     { id: 'coins',  grp: 'run',   icon: 'coin', name: 'Fortuna',        unit: '+8% Pokémonedas',    max: 8,  base: 120, grow: 1.45 },

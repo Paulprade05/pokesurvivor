@@ -6,6 +6,11 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-10', title: ["Versión al día y textos revisados", "Up-to-date version and reviewed texts"], chg: [
+    ["Ajustes › Acerca de: la versión ya cambia sola con cada actualización (fecha de las últimas novedades y número de compilación). Antes se quedaba en «2.1 · 2026-11-01».",
+     "Settings › About: the version now changes by itself with each update (date of the latest news and build number). It used to stay at «2.1 · 2026-11-01»."],
+    ["Textos al día con los topes nuevos: Réplica en Mejoras dice «como mucho 8 más por ataque» (decía 3) y el modo Sin fin avisa de que tampoco tiene topes.",
+     "Texts updated to the new caps: Replica in Upgrades says «up to 8 more per move» (it said 3) and Endless mode now says it has no caps either."]] },
   { d: '2026-12-09', title: ["Topes más altos para las rarezas", "Higher caps for rarities"], chg: [
     ["Las pasivas y mejoras de la partida ya aprovechan su rareza entera: cada una sigue teniendo 10 cartas (Réplica 4), pero lo que suman puede llegar al doble (por ejemplo, Potencia hasta +200 % con cartas legendarias). Réplica llega a +8 por ataque, la reducción de daño de Coraza a 75 % (85 % con potenciadores).",
      "Passives and run upgrades now make full use of their rarity: each still has 10 cards (Replica 4), but what they add can reach double (for example, Power up to +200% with legendary cards). Replica goes up to +8 per move, Armor's damage reduction to 75% (85% with boosts)."],
