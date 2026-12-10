@@ -13,7 +13,14 @@
 G.SettingsUI = (() => {
   const $ = G.UI.$;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const VERSION = '2.1 · 2026-11-01';
+  // (10-12-2026, lo pidió el dueño) La versión cambia sola en cada publicación, sin tocar nada a mano: la fecha de la
+  // última entrada de las Novedades (data/changelog.js, que lleva todo cambio de juego) y la huella de esta compilación
+  // (la de app.min.js?v=…, la misma que tools/build.js escribe en version.json y mira G.Updater). En dev.html, «dev».
+  const VERSION = () => {
+    const d = (G.CHANGELOG && G.CHANGELOG[0] && G.CHANGELOG[0].d) || '';
+    const h = G.Updater && G.Updater.version;
+    return [d, h ? h.slice(0, 7) : 'dev'].filter(Boolean).join(' · ');
+  };
   const REPO = G.UI.REPO;
   let tab = 'game';
 
@@ -369,7 +376,7 @@ G.SettingsUI = (() => {
     const ext = G.UI.svg('external', 18);
     const link = (href, txt, attrs) => `<a class="btn small ghost ic" href="${href}" target="_blank"${attrs || ''}><span>${txt}</span>${ext}</a>`;
     return `<div class="about-hero"><img src="assets/icons/icon-192.png" width="64" height="64" alt="">`
-      + `<div class="wordmark" translate="no">PokéSurvivor</div><span class="badge ghost">Versión ${esc(VERSION)}</span>`
+      + `<div class="wordmark" translate="no">PokéSurvivor</div><span class="badge ghost">Versión ${esc(VERSION())}</span>`
       + `<p>Juego de fans <b>gratuito y sin ánimo de lucro</b>: sin anuncios ni compras. Pokémon y sus personajes son propiedad de Nintendo, Creatures y GAME FREAK; este proyecto no está afiliado a ellos.</p></div>`
       // Instalar como app (install-ui.js abre los pasos; abierto ya como app no sale).
       + (G.InstallUI && G.InstallUI.can() ? list(action('Instalar como app', 'Pantalla completa y sin las barras del navegador, abriéndolo desde su icono.',

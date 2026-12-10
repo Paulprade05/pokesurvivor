@@ -59,7 +59,7 @@ G.ModeUI = (() => {
       <small class="mode-diff-d">${esc(G.T(D.LV[dn].d))} · ${esc(G.T(D.LV[dn].r))}</small></div>` : '';
     $('mode-list').innerHTML = diff + [
       row('normal', 'ball', 't-blue', G.T('Normal'), [G.T('Tu compañero y tus Mejoras. A los 30 min llega Arceus.')]),
-      row('endless', 'clock', 't-purple', G.T('Sin fin'), [G.T('Sin Sentencia: la dificultad no deja de subir. ¿Cuánto aguantas?'),
+      row('endless', 'clock', 't-purple', G.T('Sin fin'), [G.T('Sin Sentencia ni topes: la dificultad no deja de subir y tus pasivas, tampoco. ¿Cuánto aguantas?'),
         R.endless && R.endless.t ? G.I18n.f('Tu récord: {x}', G.U.mmss(R.endless.t)) : G.T('Aún sin récord')]),
       row('daily', 'medal3', 't-gold', G.T('Desafío del día'), [
         G.I18n.f('Hoy, para todos: {x}', name) + ' · ' + esc(G.T(day.twist.name)) + ' (' + esc(G.T(day.twist.desc)) + ')',
