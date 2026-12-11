@@ -1917,6 +1917,26 @@ mod tests {
     }
 
     #[test]
+    fn modo_prueba() {
+        let mut w = mundo_con("tackle");
+        w.set_moves(vec!["thunderbolt".into(), "no-existe".into(), "spikes".into()]);
+        assert_eq!(w.player.moves.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), vec!["thunderbolt", "spikes"]);
+        w.god = true;
+        w.player.hp_max = 50.0;
+        w.player.hp = 50.0;
+        let f = w.datos.cast[0].list[0].clone();
+        let mut e = w.make_enemy(&f, V2::new(5.0, 0.0), 1.0, 1.0, 0.0, 1.0);
+        e.dmg = 500.0;
+        e.hp = 1e6;
+        w.enemies.push(e);
+        for _ in 0..120 {
+            w.step(Input::default());
+        }
+        assert_eq!(w.player.hp, 50.0);
+        assert!(!w.over);
+    }
+
+    #[test]
     fn la_cadena_salta_entre_enemigos() {
         let mut w = mundo_con("thunderbolt");
         for k in 0..4 {

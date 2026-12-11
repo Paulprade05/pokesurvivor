@@ -378,6 +378,10 @@ pub struct World {
     pub datos: Rc<Datos>,
     pub map: Map,
     pub dir: Director,
+    /// Modo prueba (`--prueba`): no le entra daño al jugador.
+    pub god: bool,
+    /// Ataques con los que empieza (`--ataques a,b`; vacío: el suyo).
+    pub start_moves: Vec<String>,
 }
 
 /// Lo que dice el aviso grande.
@@ -464,6 +468,8 @@ impl World {
             spawn_off: false,
             next_id: 1,
             dir: Director::default(),
+            god: false,
+            start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
             seed,
@@ -475,7 +481,10 @@ impl World {
     pub fn step(&mut self, input: Input) {
         if self.over {
             if input.confirm {
+                let (god, moves) = (self.god, self.start_moves.clone());
                 *self = World::new(self.seed.wrapping_add(1), self.datos.clone(), self.player.dex);
+                self.god = god;
+                self.set_moves(moves);
             }
             return;
         }
@@ -527,6 +536,15 @@ impl World {
         p.iframe = (p.iframe - DT).max(0.0);
         p.tick_buffs();
         p.hp = (p.hp + p.regen() * DT).min(p.hp_max);
+    }
+
+    /// Empieza con estos ataques (los que existan, hasta 4); vacío: deja el suyo.
+    pub fn set_moves(&mut self, ids: Vec<String>) {
+        let ok: Vec<String> = ids.into_iter().filter(|id| self.datos.mv(id).is_some_and(|m| !m.lvls.is_empty())).take(MAX_MOVES).collect();
+        if !ok.is_empty() {
+            self.player.moves = ok.iter().map(|id| OwnedMove { id: id.clone(), lvl: 1, cd: 0.0, charges: 0 }).collect();
+        }
+        self.start_moves = ok;
     }
 
     pub fn boss_alive(&self) -> bool {
@@ -755,7 +773,7 @@ impl World {
         }
         self.foe_shots.retain(|s| s.life > 0.0);
         // El golpe más fuerte y luego invulnerable 0,45 s (Player.hurt de la web).
-        if hit > 0.0 && !self.ward_block() {
+        if hit > 0.0 && !self.god && !self.ward_block() {
             self.player.hp -= (hit * (1.0 - self.player.dmg_reduce())).max(1.0);
             self.player.hurt = 0.2;
             self.player.iframe = 0.45;

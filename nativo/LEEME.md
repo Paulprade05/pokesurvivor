@@ -15,6 +15,7 @@ Rattata y Pidgey cada vez más rápido y le persiguen, dispara solo al más cerc
 ## Cómo se juega (fase 2a)
 - Mover: WASD, flechas, stick o cruceta. Los ataques salen solos hacia el enemigo más cercano.
 - Al subir de nivel salen hasta 3 cartas: arriba/abajo para elegir e Intro, Espacio, A o Start para coger. Hasta 4 ataques.
+- Para probar: `--prueba` (no te entra daño) y `--ataques thunderbolt,bonemerang,spikes,fire-spin` (empiezas con esos, hasta 4).
 - `--en` para jugar en inglés (o Windows en inglés); `--es` para forzar español.
 
 ## Partes

@@ -307,11 +307,24 @@ impl App {
             // Disparos del jugador (color de su tipo) y de los enemigos (morado).
             let lift = 12.0 * zoom;
             for sh in &w.shots {
+                // Estela, cuerpo del color del tipo y centro claro (la web los dibuja con sprites de VFX, más grandes).
                 let (r, g, b) = tcol(&w.datos, &sh.c.typ);
-                br.SetColor(&color(r, g, b, 1.0));
                 let s = to_screen(sh.pos);
-                let rr = sh.r * zoom * 0.7;
+                let rr = sh.r.max(5.0) * zoom * 1.1;
+                if sh.orb.is_none() {
+                    let back = sh.vel.scale(-0.05 * zoom);
+                    br.SetColor(&color(r, g, b, 0.35));
+                    for k in 1..=3 {
+                        let q = s.add_scaled(back, k as f32 / 3.0);
+                        let r2 = rr * (1.0 - k as f32 * 0.2);
+                        rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(q.x - r2, q.y - lift - r2, q.x + r2, q.y - lift + r2), radiusX: r2, radiusY: r2 }, br);
+                    }
+                }
+                br.SetColor(&color(r, g, b, 1.0));
                 rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - rr, s.y - lift - rr, s.x + rr, s.y - lift + rr), radiusX: rr, radiusY: rr }, br);
+                let c = rr * 0.45;
+                br.SetColor(&color(1.0, 1.0, 1.0, 0.85));
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - c, s.y - lift - c, s.x + c, s.y - lift + c), radiusX: c, radiusY: c }, br);
             }
             br.SetColor(&color(0.75, 0.35, 0.95, 1.0));
             for sh in &w.foe_shots {
@@ -591,6 +604,14 @@ pub fn run() -> Result<()> {
             app.ensure_sprite(dex);
         }
         let mut world = World::new(1, Rc::new(datos), START);
+        // Para probar: `--prueba` (no le entra daño) y `--ataques id1,id2` (empieza con esos, hasta 4).
+        let args: Vec<String> = std::env::args().collect();
+        world.god = args.iter().any(|a| a == "--prueba");
+        if let Some(i) = args.iter().position(|a| a == "--ataques") {
+            if let Some(list) = args.get(i + 1) {
+                world.set_moves(list.split(',').map(|x| x.trim().to_string()).collect());
+            }
+        }
         let mut held = Held::default();
         let mut acc = 0.0f32;
         let mut last = Instant::now();
