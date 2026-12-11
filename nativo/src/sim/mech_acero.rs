@@ -418,7 +418,7 @@ impl World {
     }
 
     /// Un enemigo te toca (touch3, mxTouched).
-    pub(super) fn mech_touched(&mut self, ei: usize) {
+    pub(super) fn acero_touched(&mut self, ei: usize) {
         let Some(c) = self.gyro_anchor() else { return };
         let e = &mut self.enemies[ei];
         if e.hp <= 0.0 {

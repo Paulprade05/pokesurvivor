@@ -42,6 +42,8 @@ pub struct MxF {
     pub a: f32,
     pub b: f32,
     pub k: i32,
+    /// Cuándo golpeó a cada uno (id, t).
+    pub log: Vec<(u32, f32)>,
     pub done: bool,
     pub done2: bool,
     pub tick: f32,
@@ -71,7 +73,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)).or_else(|| self.cast_siniestro(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)).or_else(|| self.cast_siniestro(c, target)).or_else(|| self.cast_normal(c, target)),
         }
     }
 
@@ -146,6 +148,7 @@ impl World {
             "tw" => self.twister_upd(p),
             "pk" => self.pk_upd(p),
             "coin" => self.coin_upd(p),
+            "swift" => self.normal_shot_upd(p),
             "dpk" => {
                 if mx.a == 0.0 {
                     mx.a = self.uq_val("dp_g");
@@ -210,7 +213,7 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei) && !self.dragon_shot_hit(p, ei) && !self.hada_shot_hit(p, ei) && !self.siniestro_shot_hit(p, ei);
+                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei) && !self.dragon_shot_hit(p, ei) && !self.hada_shot_hit(p, ei) && !self.siniestro_shot_hit(p, ei) && !self.normal_shot_hit(p, ei);
             }
         }
     }
@@ -219,7 +222,7 @@ impl World {
     pub(super) fn mech_k(&self, c: &Cast, ei: usize, _base: f32) -> f32 {
         match c.id.as_str() {
             "twister" if World::flies(&self.enemies[ei]) => 1.5,
-            _ => self.hada_k(c, ei) * self.acero_k(c) * self.siniestro_k(c, ei),
+            _ => self.hada_k(c, ei) * self.acero_k(c) * self.siniestro_k(c, ei) * self.normal_k(c, ei),
         }
     }
 
@@ -244,6 +247,15 @@ impl World {
         let mut mx = std::mem::take(mx);
         let out = match mx.tag {
             "later" => false,
+            "swords" => self.swords_upd(f, &mut mx),
+            "slam" => self.slam_upd(f, &mut mx),
+            "voice" => self.voice_upd(f, &mut mx),
+            "uproar" => self.uproar_upd(f, &mut mx),
+            "doll" => self.doll_upd(f, &mut mx),
+            "team" => self.team_upd(f, &mut mx),
+            "hbeam" => self.hbeam_upd(f, &mut mx),
+            "rspin" => self.rspin_upd(f, &mut mx),
+            "perish" => self.perish_upd(f, &mut mx),
             "eye" => self.eye_upd(f, &mut mx),
             "tk" => self.tk_upd(f, &mut mx),
             "wave" => self.esp_wave_upd(f, &mut mx),
@@ -359,6 +371,19 @@ impl World {
             "psychic-terrain" => self.terrain_upd(f),
             "mud-bomb" => self.mudbomb_upd(f),
             _ => {}
+        }
+    }
+
+    /// Lo de cada paso de un ataque (M.tick / M.idle).
+    pub(super) fn mech_tick(&mut self, c: &Cast) {
+        self.normal_tick(c);
+    }
+
+    /// Un enemigo te toca (mxTouched: Cuerpo Pesado, Fortaleza...).
+    pub(super) fn mech_touched(&mut self, ei: usize) {
+        self.acero_touched(ei);
+        if ei < self.enemies.len() {
+            self.harden_touched(ei);
         }
     }
 
@@ -542,6 +567,7 @@ impl World {
                     self.hada_looks(f, mx, out);
                     self.acero_looks(f, mx, out);
                     self.siniestro_looks(f, mx, out);
+                    self.normal_looks(f, mx, fade, out);
                 }
             }
         }

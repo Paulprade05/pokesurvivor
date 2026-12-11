@@ -20,6 +20,7 @@ impl World {
     /// Lo de tu Pokémon cada paso (tickPl3): KO recientes, el escudo de Luz Lunar se gasta, la niebla se acaba.
     pub(super) fn tick_pl3(&mut self) {
         self.tick_kos();
+        self.tick_toss();
         let pp = self.player.pos;
         self.pl_v = pp.sub(self.pl_prev).len() / DT;
         self.pl_prev = pp;

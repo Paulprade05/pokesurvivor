@@ -221,9 +221,10 @@ impl World {
         if self.god || self.player.hp <= 0.0 {
             return 0.0;
         }
-        if self.ward_block() {
+        if self.mx_dodge() || self.ward_block() {
             return 0.0;
         }
+        self.uq.insert("hurt_at", self.time);
         let d = self.incoming(amount, typ, physical);
         let d = self.pl3_guard(d, typ);
         self.dmg_taken += d.min(self.player.hp.max(0.0));

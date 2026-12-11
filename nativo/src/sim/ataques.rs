@@ -52,8 +52,8 @@ impl Cast {
 /// Distancia entre ondas de un terremoto (QSTEP).
 const QSTEP: f32 = 34.0;
 /// Caja de «una pantalla» del barrido (WIPE_W × WIPE_H) y de la lluvia (RAIN_W × RAIN_H).
-const WIPE_W: f32 = 400.0;
-const WIPE_H: f32 = 260.0;
+pub(super) const WIPE_W: f32 = 400.0;
+pub(super) const WIPE_H: f32 = 260.0;
 const RAIN_W: f32 = 300.0;
 const RAIN_H: f32 = 260.0;
 /// Los que buscan un enemigo a tiro para lanzarse (TARGETED).
@@ -249,7 +249,7 @@ fn damp(a: f32, b: f32, rate: f32, dt: f32) -> f32 {
 }
 
 /// ¿Está el ángulo de (p → q) a menos de `half` de `aim`?
-fn in_arc(p: V2, q: V2, aim: f32, half: f32) -> bool {
+pub(super) fn in_arc(p: V2, q: V2, aim: f32, half: f32) -> bool {
     let a = q.sub(p).angle();
     ((a - aim + PI * 3.0).rem_euclid(TAU) - PI).abs() <= half
 }
@@ -444,6 +444,9 @@ impl World {
             self.st_end(ei, super::estados::K::MarkX);
         }
         self.last_hit = Some(self.enemies[ei].id);
+        // Cambio de Marcha y el crítico seguro de Maquinación.
+        k *= self.gear_k();
+        crit = crit || self.plan_crit(c);
         if !c.sub {
             k *= self.mech_k(c, ei, base * k);
             let x = self.mech_crit(c, ei);
@@ -533,6 +536,7 @@ impl World {
         };
         for i in 0..self.player.moves.len() {
             let Some(c) = self.baked(i) else { continue };
+            self.mech_tick(&c);
             if c.kind == "orbit" {
                 let c = self.mech_orbit(c);
                 self.orbit(&c);

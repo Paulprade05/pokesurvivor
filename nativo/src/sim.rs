@@ -43,6 +43,7 @@ mod mech_dragon;
 mod mech_hada;
 mod mech_acero;
 mod mech_siniestro;
+mod mech_normal;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -565,6 +566,9 @@ pub struct World {
     pub shade: (f32, f32),
     pub hide_t: f32,
     pub dream: std::collections::HashMap<u32, (f32, f32)>,
+    /// Enemigos lanzados como bolos (Placaje) y cuántos anillos de Alboroto ha oído cada uno.
+    pub tossed: Vec<mech_normal::Toss>,
+    pub voice_cnt: std::collections::HashMap<u32, u32>,
 }
 
 /// Lo que dice el aviso grande.
@@ -701,6 +705,8 @@ impl World {
             shade: (0.0, 0.0),
             hide_t: 0.0,
             dream: Default::default(),
+            tossed: vec![],
+            voice_cnt: Default::default(),
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
