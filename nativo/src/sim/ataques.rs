@@ -1683,10 +1683,15 @@ impl World {
             self.shot_hits(p);
         }
         shots.append(&mut self.shots);
-        // Las plumas de Aerochorro que acaban (cada 8, un rayo).
-        let ended: Vec<Rc<Cast>> = shots.iter().filter(|s| s.life < 0.0 && s.mx.as_ref().is_some_and(|m| m.tag == "fd")).map(|s| s.c.clone()).collect();
-        for c in ended {
-            self.feather_end(&c);
+        // Los disparos con mecánica que acaban (plumas de Aerochorro, aspas de Tajo Cruzado, Onda Certera).
+        let ended: Vec<Shot> = shots.iter().filter(|s| s.life < 0.0 && s.mx.as_ref().is_some_and(|m| matches!(m.tag, "fd" | "mill" | "focus"))).cloned().collect();
+        for s in ended {
+            let mx = s.mx.clone().unwrap_or_default();
+            match mx.tag {
+                "fd" => self.feather_end(&s.c),
+                "mill" => self.mill_at(&s.c, s.pos, s.r, s.dmg, s.vel),
+                _ => self.focus_boom(&s.c, s.pos, s.dmg, &mx),
+            }
         }
         shots.retain(|s| s.life >= 0.0);
         self.shots = shots;

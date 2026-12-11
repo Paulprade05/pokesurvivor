@@ -36,6 +36,7 @@ mod mech_veneno;
 mod mech_tierra;
 mod mech_volador;
 mod mech_bicho;
+mod mech_lucha;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -535,6 +536,8 @@ pub struct World {
     pub last_hit: Option<u32>,
     pub uq_pass: u32,
     pub bite: (f32, f32),
+    /// Contadores de los ataques únicos (los m.uqX de la web: cadena de Golpe Kárate, espadas de Tajo Cruzado...).
+    pub uq: std::collections::HashMap<&'static str, f32>,
 }
 
 /// Lo que dice el aviso grande.
@@ -656,6 +659,7 @@ impl World {
             last_hit: None,
             uq_pass: 0,
             bite: (0.0, 0.0),
+            uq: Default::default(),
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),

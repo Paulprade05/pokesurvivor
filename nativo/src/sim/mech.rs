@@ -69,7 +69,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)),
         }
     }
 
@@ -85,6 +85,8 @@ impl World {
             "bone-club" => Some(MxShot { tag: "plant", ..Default::default() }),
             "gust" | "air-slash" | "signal-beam" | "pin-missile" => Some(MxShot { tag: "hit", ..Default::default() }),
             "feather-dance" => Some(MxShot { tag: "fd", ..Default::default() }),
+            "aura-sphere" if !c.evolved => Some(MxShot { tag: "trav", ..Default::default() }),
+            "cross-chop" => Some(MxShot { tag: "mill", ..Default::default() }),
             _ => None,
         }
     }
@@ -108,6 +110,7 @@ impl World {
             "bone" => self.bone_upd(p),
             "plant" => self.plant_upd(p),
             "seek" => self.seek_upd(p),
+            "trav" | "focus" => self.trav_upd(p),
             _ => false,
         }
     }
@@ -117,6 +120,7 @@ impl World {
         let e = &self.enemies[ei];
         match p.c.id.as_str() {
             "psycho-cut" if p.c.evolved && e.fa.shield > 0.0 => 1.5,
+            "aura-sphere" => p.mx.as_ref().map(World::trav_k).unwrap_or(1.0),
             _ => 1.0,
         }
     }
@@ -149,7 +153,7 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei);
+                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei);
             }
         }
     }
@@ -165,8 +169,9 @@ impl World {
     }
 
     /// Tras un golpe directo suyo (M.after).
-    pub(super) fn mech_after(&mut self, c: &Cast, ei: usize, _d: f32, _crit: bool) {
+    pub(super) fn mech_after(&mut self, c: &Cast, ei: usize, _d: f32, crit: bool) {
         self.bicho_after(c, ei);
+        self.lucha_after(c, ei, crit);
     }
 
     /// Un paso de un campo propio → true: se acaba.
@@ -206,6 +211,17 @@ impl World {
             "horn" => self.horn_upd(f, &mut mx),
             "back" => self.back_upd(f, &mut mx),
             "hive" => self.hive_upd(f, &mut mx),
+            "cc" => self.cc_upd(f, &mut mx),
+            "roll" => self.roll_upd(f, &mut mx),
+            "hjkw" => self.hjkw_upd(f, &mut mx),
+            "hjk" => self.hjk_upd(f, &mut mx),
+            "vac" => self.vac_upd(f, &mut mx),
+            "dp" => self.dp_upd(f, &mut mx),
+            "crater" => self.crater_upd(f, &mut mx),
+            "mill" => self.mill_upd(f, &mut mx),
+            "holy" => self.holy_upd(f, &mut mx),
+            "jug" => self.jug_upd(f, &mut mx),
+            "focus" => self.focus_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
@@ -365,6 +381,43 @@ impl World {
                 }
                 "horn" => out.push((Look::Rect { pos: f.pos, hw: 6.0, hh: 1.5 }, "electric".into(), 0.4)),
                 "hive" => out.push((Look::Disc { pos: V2::new(f.pos.x, f.pos.y - 10.0), r: 8.0 }, "electric".into(), 0.9 * fade)),
+                "dp" => {
+                    if !mx.done {
+                        let k = (f.t / 0.45).clamp(0.0, 1.0);
+                        out.push((Look::Disc { pos: f.pos, r: f.r * k }, "fire".into(), 0.15 + 0.25 * k));
+                        out.push((Look::Ring { pos: f.pos, r: f.r, w: 2.0 }, "fire".into(), 0.8));
+                        let off = if mx.done2 { 0.0 } else { k * k * 26.0 };
+                        out.push((Look::Disc { pos: V2::new(f.pos.x + off, f.pos.y - 140.0 * (1.0 - k) - 10.0), r: 12.0 }, "fighting".into(), 0.95));
+                    }
+                }
+                "crater" => {
+                    out.push((Look::Disc { pos: f.pos, r: f.r * 0.8 }, "ground".into(), 0.45 * fade));
+                    out.push((Look::Ring { pos: f.pos, r: f.r * 0.85, w: 3.0 }, "rock".into(), 0.7 * fade));
+                }
+                "mill" => {
+                    for i in 0..4 {
+                        let a = mx.a + f.t * 22.0 + i as f32 * PI / 2.0;
+                        let d = V2::from_angle(a).scale(f.r * 0.5);
+                        out.push((Look::Arc { pos: f.pos.add_scaled(d, 1.0), r: 8.0, dir: a, arc: 2.0 }, "fighting".into(), fade));
+                    }
+                }
+                "holy" => {
+                    let a = ((f.life - f.t) * 2.0).min(f.t * 4.0).clamp(0.0, 1.0);
+                    out.push((Look::Disc { pos: f.pos, r: f.r }, "electric".into(), 0.12 * a));
+                    out.push((Look::Ring { pos: f.pos, r: f.r, w: 2.0 }, "electric".into(), 0.6 * a));
+                    let k = (f.t / 0.2).min(1.0);
+                    for (s, _) in &mx.pts {
+                        out.push((Look::Rect { pos: V2::new(s.x, s.y - 14.0 - (1.0 - k) * 120.0), hw: 2.5, hh: 12.0 }, "electric".into(), a));
+                    }
+                }
+                "focus" => {
+                    if !mx.done {
+                        let k = (f.t / 0.7).min(1.0);
+                        out.push((Look::Ring { pos: f.pos, r: PLAYER_R * (3.0 - 1.8 * k), w: 2.0 }, "normal".into(), 0.2 + 0.4 * k));
+                    }
+                }
+                "vac" => out.push((Look::Ring { pos: f.pos, r: f.r * (1.0 - f.t / 0.3).max(0.2), w: 3.0 }, "fighting".into(), 0.5)),
+                "hjk" => out.push((Look::Disc { pos: f.pos, r: 10.0 + mx.a * 0.2 }, String::new(), 0.25)),
                 "xz" => {
                     let a = ((f.life - f.t) * 2.0).min(f.t * 8.0).clamp(0.0, 1.0);
                     for b in [mx.a + 0.785, mx.a - 0.785] {
