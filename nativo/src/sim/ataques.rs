@@ -353,7 +353,7 @@ impl World {
         self.enemies.iter().enumerate().filter(|(_, e)| e.hp > 0.0 && e.pos.sub(p).len() <= r + e.r).map(|(i, _)| i).collect()
     }
 
-    fn rand(&mut self, a: f32, b: f32) -> f32 {
+    pub(super) fn rand(&mut self, a: f32, b: f32) -> f32 {
         a + (b - a) * self.rng.next_f32()
     }
 
@@ -1795,6 +1795,7 @@ mod tests {
         e.hp_max = 1e6;
         e.dmg = 0.0;
         e.speed = 0.0;
+        e.fa.behavior = "chase".into();
         // Sin tipo: que ninguna tabla deje un ataque a ×0.
         e.types.clear();
         let id = e.id;

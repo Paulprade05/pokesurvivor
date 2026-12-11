@@ -47,6 +47,10 @@ pub struct Foe {
     pub shot_dmg: f32,
     pub shot_cd: f32,
     pub range: f32,
+    /// Disparos del abanico (fan), zonas como mucho (zoner) y a quién llama (summoner).
+    pub fan_n: u32,
+    pub zones: u32,
+    pub minion: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -254,6 +258,9 @@ fn foe(v: &Value) -> Foe {
         shot_dmg: f(v, "shotDmg"),
         shot_cd: f(v, "shotCd"),
         range: f(v, "range"),
+        fan_n: f(v, "fanN") as u32,
+        zones: f(v, "zones") as u32,
+        minion: f(v, "minion") as u32,
     }
 }
 
