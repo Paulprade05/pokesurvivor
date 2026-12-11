@@ -824,27 +824,30 @@ impl World {
     pub fn hazard_looks(&self) -> Vec<(Look, String, f32)> {
         let mut out = vec![];
         for h in &self.hazards {
+            // Como la web: el suelo se oscurece, dentro crece el relleno de su color hasta el borde (cuando llega,
+            // golpea) y el borde parpadea en blanco al final.
             let fill = (h.t / h.delay.max(0.01)).min(1.0);
-            let flash = h.hit;
+            let edge = if !h.hit && h.delay - h.t < 0.25 && ((h.t * 20.0) as i32) % 2 == 0 { "blanco".to_string() } else { h.typ.clone() };
             match h.kind {
                 HzKind::Zone { r } => {
                     let rr = r + PLAYER_R * 0.6;
-                    if flash {
-                        out.push((Look::Disc { pos: h.pos, r: rr }, h.typ.clone(), 0.33));
+                    if h.hit {
+                        out.push((Look::Disc { pos: h.pos, r: rr }, h.typ.clone(), 0.55 * (1.0 - (h.t - h.delay) / 0.3).max(0.0)));
                     } else {
-                        out.push((Look::Disc { pos: h.pos, r: rr }, h.typ.clone(), 0.12));
-                        out.push((Look::Disc { pos: h.pos, r: rr * fill }, h.typ.clone(), 0.22));
-                        out.push((Look::Ring { pos: h.pos, r: rr, w: 2.0 }, h.typ.clone(), 0.32));
+                        out.push((Look::Disc { pos: h.pos, r: rr }, String::new(), 0.28));
+                        out.push((Look::Disc { pos: h.pos, r: rr * fill }, h.typ.clone(), 0.45));
+                        out.push((Look::Ring { pos: h.pos, r: rr, w: 3.0 }, edge, 0.9));
                     }
                 }
                 HzKind::Beam { angle, len, w } => {
                     let b = h.pos.add_scaled(V2::from_angle(angle), len);
                     let ww = w + PLAYER_R * 1.2;
-                    if flash {
-                        out.push((Look::Line { a: h.pos, b, w: ww }, h.typ.clone(), 0.33));
+                    if h.hit {
+                        out.push((Look::Line { a: h.pos, b, w: ww }, h.typ.clone(), 0.6 * (1.0 - (h.t - h.delay) / 0.3).max(0.0)));
                     } else {
-                        out.push((Look::Line { a: h.pos, b, w: ww }, h.typ.clone(), 0.12));
-                        out.push((Look::Line { a: h.pos, b, w: ww * fill }, h.typ.clone(), 0.22));
+                        out.push((Look::Line { a: h.pos, b, w: ww + 4.0 }, edge, 0.5));
+                        out.push((Look::Line { a: h.pos, b, w: ww }, String::new(), 0.35));
+                        out.push((Look::Line { a: h.pos, b, w: ww * fill }, h.typ.clone(), 0.5));
                     }
                 }
             }

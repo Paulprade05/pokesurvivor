@@ -820,6 +820,9 @@ impl World {
         let fight = self.boss_alive();
         // --- jefes ---
         if let Some(b) = self.datos.bosses.get(self.boss_idx).cloned() {
+            // (`--jefe`: sale ya, pero con la fuerza de su hora.)
+            let c = if self.boss_now { self.datos.curve_at(b.at) } else { c };
+            let tb = if self.boss_now { b.at.max(t) } else { t };
             if (t >= b.at || (self.boss_now && t > 3.0)) && (self.boss_now || t - self.last_boss >= BOSS_GAP) && (!fight || t - b.at > BOSS_LATE) {
                 self.boss_idx += 1;
                 self.last_boss = t;
@@ -834,13 +837,13 @@ impl World {
                 // solo enemigo (lo mejor de los últimos 120 s) y tu nivel, como mucho al 30 %.
                 let cur = b.foe.hp * c.boss_hp * self.dir.lv_hp();
                 let dps = self.long_dps();
-                let ttk = tab(&BOSS_TTK, t);
+                let ttk = tab(&BOSS_TTK, tb);
                 let hp = if dps > 0.0 { (cur * 0.3).max(cur.min(dps * 0.4 * ttk * self.dir.lv_hp())) } else { cur };
                 e.hp_max = hp.round().max(1.0);
                 e.hp = e.hp_max;
                 let cap = e.hp_max / (0.6 * ttk * 0.25);
                 e.bs = Some(BossState {
-                    phases: boss_phases(t),
+                    phases: boss_phases(tb),
                     ttk,
                     cap_rate: cap,
                     cap_max: e.hp_max * 0.1,
