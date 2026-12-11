@@ -97,18 +97,38 @@ pub struct MoveStats {
     pub knock: f32,
 }
 
+/// Un punto de la curva de la horda (`CURVE` de export_nativo.cjs): multiplicadores por reloj.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CurvePt {
+    pub t: f32,
+    /// Tiempo efectivo (`G.Enemies.eff`): los tramos de la horda van por él.
+    pub eff: f32,
+    pub hp: f32,
+    pub dmg: f32,
+    pub spd: f32,
+    pub xp: f32,
+    /// Enemigos por segundo y tope de vivos.
+    pub rate: f32,
+    pub cap: f32,
+    pub boss_hp: f32,
+    pub boss_dmg: f32,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Datos {
     pub dex: Vec<Poke>,
     pub moves: Vec<Move>,
     pub cast: Vec<CastTier>,
     pub bosses: Vec<Boss>,
+    pub curve: Vec<CurvePt>,
     /// Ataque → defensa → multiplicador (sólo lo que no es ×1).
     pub chart: HashMap<String, HashMap<String, f32>>,
     /// Ataques que pueden salir por tipo (`G.Moves.POOL`).
     pub pool: HashMap<String, Vec<String>>,
     /// Ataque inicial de los iniciales (`G.STARTER_BY`).
     pub start_move: HashMap<u32, String>,
+    /// Carpeta de cada bioma en `assets/tiles-pmd/` (`G.TILESETS[bi].key`).
+    pub tilesets: Vec<String>,
     /// Color de cada tipo (r, g, b de 0 a 1), de `G.U.TYPE_COLOR`.
     pub type_color: HashMap<String, (f32, f32, f32)>,
     /// Español → inglés.
@@ -259,8 +279,18 @@ impl Datos {
             .and_then(Value::as_object)
             .map(|o| o.iter().filter_map(|(k, x)| Some((k.clone(), hex(x.as_str()?)?))).collect())
             .unwrap_or_default();
-        let d = Datos { dex, moves, cast, bosses, chart, pool, start_move, type_color, en };
-        if d.dex.is_empty() || d.cast.is_empty() {
+        let curve = arr(&v, &["CURVE", "rows"])
+            .iter()
+            .filter_map(|r| {
+                let a: Vec<f32> = r.as_array()?.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
+                (a.len() >= 10).then(|| CurvePt { t: a[0], eff: a[1], hp: a[2], dmg: a[3], spd: a[4], xp: a[5], rate: a[6], cap: a[7], boss_hp: a[8], boss_dmg: a[9] })
+            })
+            .collect();
+        let mut ts: Vec<(usize, String)> = arr(&v, &["TILESETS"]).iter().map(|t| (f(t, "bi") as usize, s(t, "key"))).collect();
+        ts.sort();
+        let tilesets = ts.into_iter().map(|(_, k)| k).collect();
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, type_color, en };
+        if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }
         Ok(d)
@@ -301,9 +331,60 @@ impl Datos {
             .cloned()
     }
 
-    /// La lista de enemigos que toca en el segundo `t` (la última cuyo `from` ya pasó).
-    pub fn cast_at(&self, t: f32) -> &[Foe] {
-        self.cast.iter().rev().find(|c| c.from <= t).or(self.cast.first()).map(|c| c.list.as_slice()).unwrap_or(&[])
+    /// La curva de la horda en el segundo `t` (interpolada; pasado el final, el último punto con `eff` al ritmo del reloj).
+    pub fn curve_at(&self, t: f32) -> CurvePt {
+        let c = &self.curve;
+        if c.is_empty() {
+            return CurvePt { hp: 1.0, dmg: 1.0, spd: 1.0, xp: 1.0, rate: 1.0, cap: 50.0, boss_hp: 1.0, boss_dmg: 1.0, ..Default::default() };
+        }
+        if t <= c[0].t {
+            return c[0];
+        }
+        for w in c.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if t <= b.t {
+                let k = (t - a.t) / (b.t - a.t);
+                let l = |x: f32, y: f32| x + (y - x) * k;
+                return CurvePt {
+                    t,
+                    eff: l(a.eff, b.eff),
+                    hp: l(a.hp, b.hp),
+                    dmg: l(a.dmg, b.dmg),
+                    spd: l(a.spd, b.spd),
+                    xp: l(a.xp, b.xp),
+                    rate: l(a.rate, b.rate),
+                    cap: l(a.cap, b.cap),
+                    boss_hp: l(a.boss_hp, b.boss_hp),
+                    boss_dmg: l(a.boss_dmg, b.boss_dmg),
+                };
+            }
+        }
+        let last = *c.last().unwrap();
+        CurvePt { t, eff: last.eff + (t - last.t), ..last }
+    }
+
+    /// Bolsa de enemigos para el tiempo efectivo `eff` (`G.Enemies.bagAt`): todos los tramos ya
+    /// abiertos; los viejos (más de 260 de diferencia) pesan 3 y los recientes 10.
+    pub fn bag_at(&self, eff: f32) -> Vec<(&Foe, u32)> {
+        let mut out = vec![];
+        for tier in &self.cast {
+            if eff < tier.from {
+                continue;
+            }
+            let w = if eff - tier.from > 260.0 { 3 } else { 10 };
+            out.extend(tier.list.iter().map(|f| (f, w)));
+        }
+        if out.is_empty() {
+            if let Some(t) = self.cast.first() {
+                out.extend(t.list.iter().map(|f| (f, 1)));
+            }
+        }
+        out
+    }
+
+    /// La lista del tramo más nuevo ya abierto en el tiempo efectivo `eff`.
+    pub fn cast_at(&self, eff: f32) -> &[Foe] {
+        self.cast.iter().rev().find(|c| c.from <= eff).or(self.cast.first()).map(|c| c.list.as_slice()).unwrap_or(&[])
     }
 
     /// Multiplicador de tipos como `G.Types.mult` (producto sobre los tipos del defensor).
@@ -364,6 +445,23 @@ mod tests {
     }
 
     #[test]
+    fn curva_de_la_horda() {
+        let d = real();
+        let c0 = d.curve_at(0.0);
+        assert_eq!(c0.cap, 28.0);
+        let c = d.curve_at(302.5);
+        let (a, b) = (d.curve_at(300.0), d.curve_at(305.0));
+        assert!((c.rate - (a.rate + b.rate) / 2.0).abs() < 1e-4);
+        assert!(d.curve_at(1200.0).dmg > d.curve_at(60.0).dmg);
+        assert!(d.curve_at(2000.0).eff > d.curve_at(1800.0).eff);
+        // Al principio sólo el primer tramo; luego entran más y los viejos pesan menos.
+        let first = d.bag_at(0.0);
+        assert!(first.iter().all(|(_, w)| *w == 10) && first.len() == d.cast[0].list.len());
+        let late = d.bag_at(1000.0);
+        assert!(late.len() > first.len() && late.iter().any(|(_, w)| *w == 3));
+    }
+
+    #[test]
     fn tabla_de_tipos_como_la_web() {
         let d = real();
         assert_eq!(d.type_mult("fire", &["grass".into()]), 2.0);
@@ -377,6 +475,8 @@ mod tests {
         let d = real();
         assert_eq!(hex("#ff0080"), Some((1.0, 0.0, 128.0 / 255.0)));
         assert!(d.type_color.contains_key("electric") && d.type_color.len() >= 18);
+        assert_eq!(d.tilesets[0], "forest");
+        assert!(d.tilesets.len() >= 21);
     }
 
     #[test]

@@ -8,8 +8,13 @@
 //! - Experiencia con la curva de la web (`Player.xpFor`) y cartas de nivel: ataque nuevo
 //!   (hasta 4) o subir uno que ya tienes, con el texto de su mejora.
 //! - Horda de la web por tiempo; los enemigos «ranged» se quedan a distancia y disparan.
+//!
+//! Fase 2b: la horda sale con la curva de la web (`CURVE`: ritmo, tope de vivos, vida, daño,
+//! velocidad y experiencia por reloj; bolsa por tramos con el tiempo efectivo), élites cuando hay
+//! muchos y jefes a su hora (`G.Enemies.BOSSES`), uno a la vez, con la horda al 25 % mientras.
 
 use crate::datos::{self, Datos, MoveStats};
+use crate::map::Map;
 use std::f32::consts::{PI, TAU};
 use std::rc::Rc;
 
@@ -155,6 +160,10 @@ pub struct Enemy {
     pub physical: bool,
     /// Espera entre toques (en la web, 0,55 s).
     pub touch_cd: f32,
+    pub boss: bool,
+    pub elite: bool,
+    /// Radio del cuerpo.
+    pub r: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -220,18 +229,35 @@ pub struct World {
     /// Cartas de nivel en pantalla: la partida espera.
     pub offer: Option<Offer>,
     pending_levels: u32,
-    spawn_cd: f32,
+    /// Enemigos por salir (acumulado del ritmo, como spawner.js).
+    spawn_acc: f32,
+    boss_idx: usize,
+    last_boss: f32,
+    /// Nombre del último jefe, para el aviso.
+    pub banner: Option<(String, f32)>,
+    /// Sin horda ni jefes (pruebas).
+    pub spawn_off: bool,
     next_id: u32,
     rng: Rng,
     seed: u32,
     pub datos: Rc<Datos>,
+    pub map: Map,
 }
 
 pub const PLAYER_R: f32 = 12.0;
 pub const ENEMY_R: f32 = 12.0;
 pub const PICKUP_R: f32 = 48.0;
-const SPAWN_R: f32 = 420.0;
-const MAX_ENEMIES: usize = 400;
+/// Salen justo fuera de la vista (unas 15 casillas de alto a la vista).
+const SPAWN_R: f32 = 560.0;
+/// Biomas de la partida: los 21 de `G.TILESETS` sin la arena de Arceus (21).
+pub const BIOMES: u32 = 21;
+const BOSS_R: f32 = 22.0;
+/// Jefes: uno a la vez salvo que el siguiente lleve 60 s de retraso; nunca dos con menos de 45 s.
+const BOSS_GAP: f32 = 45.0;
+const BOSS_LATE: f32 = 60.0;
+/// Con jefe vivo, la horda sale al 25 % y da 2,5 veces su experiencia (FIGHT_XP).
+const FIGHT_RATE: f32 = 0.25;
+const FIGHT_XP: f32 = 2.5;
 const FOE_SHOT_SPEED: f32 = 160.0;
 
 /// Experiencia para pasar del nivel `level` al siguiente (`Player.xpFor` de la web).
@@ -279,8 +305,13 @@ impl World {
             over: false,
             offer: None,
             pending_levels: 0,
-            spawn_cd: 0.5,
+            spawn_acc: 0.0,
+            boss_idx: 0,
+            last_boss: -1e9,
+            banner: None,
+            spawn_off: false,
             next_id: 1,
+            map: Map::new(seed as i32, (Rng::new(seed ^ 0x9e37).below(BIOMES as usize)) as usize),
             rng: Rng::new(seed),
             seed,
             datos,
@@ -325,52 +356,132 @@ impl World {
         p.moving = mv.len() > 0.15;
         if p.moving {
             p.face = mv.norm();
-            p.pos = p.pos.add_scaled(mv, p.speed * DT);
+            let d = mv.scale(p.speed * DT);
+            let (x, y) = self.map.slide(p.pos.x, p.pos.y, d.x, d.y, PLAYER_R);
+            p.pos = V2::new(x, y);
         }
         p.hurt = (p.hurt - DT).max(0.0);
         p.iframe = (p.iframe - DT).max(0.0);
     }
 
+    pub fn boss_alive(&self) -> bool {
+        self.enemies.iter().any(|e| e.boss)
+    }
+
     fn spawn(&mut self) {
-        self.spawn_cd -= DT;
-        if self.spawn_cd > 0.0 || self.enemies.len() >= MAX_ENEMIES {
+        if self.spawn_off {
             return;
         }
-        // Cada vez salen más a menudo: 1 s al principio, 0,12 s a los 5 minutos (provisional: la curva de la web en la fase 2b).
-        self.spawn_cd = (1.0 - self.time / 340.0).max(0.12);
-        let a = self.rng.next_f32() * TAU;
-        let list = self.datos.cast_at(self.time);
-        if list.is_empty() {
-            return;
+        let t = self.time;
+        let c = self.datos.curve_at(t);
+        let fight = self.boss_alive();
+        // --- jefes ---
+        if let Some(b) = self.datos.bosses.get(self.boss_idx).cloned() {
+            if t >= b.at && t - self.last_boss >= BOSS_GAP && (!fight || t - b.at > BOSS_LATE) {
+                self.boss_idx += 1;
+                self.last_boss = t;
+                let pos = self.free_point(SPAWN_R * 0.8, BOSS_R);
+                // Vida y daño con bossScale; en la web la vida también se baja según tu daño (bossCap): llega con el director.
+                let mut e = self.make_enemy(&b.foe, pos, c.boss_hp, c.boss_dmg, 1.0, c.xp);
+                e.boss = true;
+                e.r = BOSS_R;
+                e.xp = b.foe.xp;
+                // Todos los jefes disparan (su firma propia llega en otra fase).
+                e.ranged = e.range > 0.0;
+                e.shot_cd = (b.foe.shot_cd * 1.5).max(1.0);
+                self.banner = Some((b.foe.name.clone(), 3.0));
+                self.enemies.push(e);
+            }
         }
-        let f = list[self.rng.below(list.len())].clone();
-        let pos = self.player.pos.add_scaled(V2::from_angle(a), SPAWN_R);
+        // --- goteo normal ---
+        if (self.enemies.len() as f32) < c.cap {
+            self.spawn_acc += c.rate * if fight { FIGHT_RATE } else { 1.0 } * DT;
+        }
+        while self.spawn_acc >= 1.0 {
+            self.spawn_acc -= 1.0;
+            if self.enemies.len() as f32 >= c.cap {
+                self.spawn_acc = 0.0;
+                break;
+            }
+            let bag = self.datos.bag_at(c.eff);
+            let total: u32 = bag.iter().map(|(_, w)| w).sum();
+            if total == 0 {
+                break;
+            }
+            let mut pick = (self.rng.next_f32() * total as f32) as u32;
+            let mut f = bag[0].0.clone();
+            for (foe, w) in &bag {
+                if pick < *w {
+                    f = (*foe).clone();
+                    break;
+                }
+                pick -= w;
+            }
+            let pos = self.free_point(SPAWN_R, ENEMY_R);
+            let xp = (c.xp * if f.behavior == "tank" { 1.3 } else { 1.0 } * if fight { FIGHT_XP } else { 1.0 }).round().max(1.0);
+            let mut e = self.make_enemy(&f, pos, c.hp, c.dmg, c.spd, xp);
+            // Élite: cuando ya hay muchos (85 % del tope), más vida, daño y experiencia.
+            if self.enemies.len() as f32 >= c.cap.max(50.0) * 0.85 {
+                e.elite = true;
+                e.hp_max = (e.hp_max * 1.6).round();
+                e.hp = e.hp_max;
+                e.dmg *= 1.25;
+                e.xp = (e.xp * 1.6).round();
+            }
+            self.enemies.push(e);
+        }
+        if let Some((_, bt)) = self.banner.as_mut() {
+            *bt -= DT;
+            if *bt <= 0.0 {
+                self.banner = None;
+            }
+        }
+    }
+
+    /// Un sitio a `dist` del jugador sin pared (spawner.js freePoint); si no lo hay en 10 intentos, el último.
+    fn free_point(&mut self, dist: f32, r: f32) -> V2 {
+        let mut p = self.player.pos;
+        for _ in 0..10 {
+            let a = self.rng.next_f32() * TAU;
+            p = self.player.pos.add_scaled(V2::from_angle(a), dist);
+            if !self.map.blocked(p.x, p.y, r) {
+                break;
+            }
+        }
+        p
+    }
+
+    fn make_enemy(&mut self, f: &crate::datos::Foe, pos: V2, hp_k: f32, dmg_k: f32, spd_k: f32, xp: f32) -> Enemy {
         let mon = self.datos.poke(f.dex);
         let types = mon.map(|p| p.types.clone()).unwrap_or_default();
         let physical = mon.is_none_or(|p| p.side() == "physical");
         let id = self.next_id;
         self.next_id += 1;
         let shot_cd = f.shot_cd.max(0.5);
-        self.enemies.push(Enemy {
+        let hp = (f.hp * hp_k).round().max(1.0);
+        Enemy {
             id,
             pos,
             face: V2::new(0.0, 1.0),
-            hp: f.hp,
-            hp_max: f.hp,
-            speed: f.spd,
+            hp,
+            hp_max: hp,
+            speed: f.spd * spd_k,
             dex: f.dex,
-            dmg: f.dmg,
-            xp: f.xp,
+            dmg: f.dmg * dmg_k,
+            xp,
             flash: 0.0,
             types,
             ranged: f.behavior == "ranged",
-            shot_dmg: f.shot_dmg,
+            shot_dmg: f.shot_dmg * dmg_k,
             shot_cd,
             range: f.range,
             cd: shot_cd * 0.5,
             physical,
             touch_cd: 0.0,
-        });
+            boss: false,
+            elite: false,
+            r: ENEMY_R,
+        }
     }
 
     fn move_enemies(&mut self) {
@@ -384,7 +495,9 @@ impl World {
             e.face = d.norm();
             // Los de distancia se paran a ~80 % de su alcance y disparan; el resto persigue.
             if !(e.ranged && dist < e.range * 0.8) {
-                e.pos = e.pos.add_scaled(e.face, e.speed * DT);
+                let st = e.face.scale(e.speed * DT);
+                let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
+                e.pos = V2::new(x, y);
             }
             e.flash = (e.flash - DT).max(0.0);
             e.touch_cd = (e.touch_cd - DT).max(0.0);
@@ -393,11 +506,16 @@ impl World {
                 e.cd -= DT;
                 if e.cd <= 0.0 && dist < e.range {
                     e.cd = e.shot_cd;
-                    self.foe_shots.push(FoeShot { pos: e.pos, vel: e.face.scale(FOE_SHOT_SPEED), life: 2.5, dmg: e.shot_dmg * taken });
+                    // Los jefes, un abanico de 3.
+                    let n = if e.boss { 3 } else { 1 };
+                    for k in 0..n {
+                        let a = e.face.angle() + (k as f32 - (n - 1) as f32 / 2.0) * 0.25;
+                        self.foe_shots.push(FoeShot { pos: e.pos, vel: V2::from_angle(a).scale(FOE_SHOT_SPEED), life: 2.5, dmg: e.shot_dmg * taken });
+                    }
                 }
             }
             // Toque: como combat.js, cada enemigo pega como mucho cada 0,55 s.
-            if can_hurt && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + ENEMY_R {
+            if can_hurt && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + e.r {
                 e.touch_cd = 0.55;
                 hit = hit.max(e.dmg * taken);
             }
@@ -405,6 +523,9 @@ impl World {
         for s in &mut self.foe_shots {
             s.pos = s.pos.add_scaled(s.vel, DT);
             s.life -= DT;
+            if self.map.solid_at(s.pos.x, s.pos.y) {
+                s.life = 0.0;
+            }
             if can_hurt && s.life > 0.0 && pp.sub(s.pos).len() < PLAYER_R + 4.0 {
                 hit = hit.max(s.dmg);
                 s.life = 0.0;
@@ -423,9 +544,10 @@ impl World {
             for j in (i + 1)..n {
                 let d = self.enemies[j].pos.sub(self.enemies[i].pos);
                 let l = d.len();
-                if l > 0.0 && l < ENEMY_R * 1.6 {
+                let min = (self.enemies[i].r + self.enemies[j].r) * 0.8;
+                if l > 0.0 && l < min {
                     let push = d.norm();
-                    let k = (ENEMY_R * 1.6 - l) * 0.5;
+                    let k = (min - l) * 0.5;
                     self.enemies[i].pos = self.enemies[i].pos.add_scaled(push, -k);
                     self.enemies[j].pos = self.enemies[j].pos.add_scaled(push, k);
                 }
@@ -500,7 +622,7 @@ impl World {
             let da = dir.angle();
             for e in &mut self.enemies {
                 let d = e.pos.sub(pp);
-                if d.len() > r + ENEMY_R {
+                if d.len() > r + e.r {
                     continue;
                 }
                 let off = (d.angle() - da + PI).rem_euclid(TAU) - PI;
@@ -509,7 +631,7 @@ impl World {
                 }
                 e.hp -= dmg * datos.type_mult(&m.typ, &e.types);
                 e.flash = 0.1;
-                if st.knock > 0.0 {
+                if st.knock > 0.0 && !e.boss {
                     e.pos = e.pos.add_scaled(d.norm(), st.knock * 0.15);
                 }
             }
@@ -526,11 +648,14 @@ impl World {
         for s in &mut self.shots {
             s.pos = s.pos.add_scaled(s.vel, DT);
             s.life -= DT;
+            if self.map.solid_at(s.pos.x, s.pos.y) {
+                s.life = 0.0;
+            }
             for e in &mut self.enemies {
                 if s.life <= 0.0 {
                     break;
                 }
-                if e.hp > 0.0 && !s.hit.contains(&e.id) && s.pos.sub(e.pos).len() < s.r + ENEMY_R {
+                if e.hp > 0.0 && !s.hit.contains(&e.id) && s.pos.sub(e.pos).len() < s.r + e.r {
                     e.hp -= s.dmg * datos.type_mult(&s.typ, &e.types);
                     e.flash = 0.1;
                     s.hit.push(e.id);
@@ -670,6 +795,9 @@ mod tests {
             cd: 0.0,
             physical: true,
             touch_cd: 0.0,
+            boss: false,
+            elite: false,
+            r: ENEMY_R,
         }
     }
 
@@ -722,7 +850,7 @@ mod tests {
     #[test]
     fn el_ataque_mata_y_da_experiencia() {
         let mut w = nueva(3);
-        w.spawn_cd = 999.0;
+        w.spawn_off = true;
         w.enemies.push(foe(100.0, 10.0, 0.0));
         for _ in 0..60 {
             w.step(quieto());
@@ -739,7 +867,7 @@ mod tests {
     fn el_tipo_cuenta() {
         // Impactrueno contra Tierra (×0) no hace nada; contra Agua (×2) el doble.
         let mut w = nueva(4);
-        w.spawn_cd = 999.0;
+        w.spawn_off = true;
         let mut a = foe(100.0, 1000.0, 0.0);
         a.types = vec!["ground".into()];
         w.enemies.push(a);
@@ -762,7 +890,7 @@ mod tests {
     #[test]
     fn sube_de_nivel_y_elige_carta() {
         let mut w = nueva(5);
-        w.spawn_cd = 999.0;
+        w.spawn_off = true;
         w.gems.push(Gem { pos: V2::default(), xp: xp_for(1) });
         w.step(quieto());
         assert_eq!(w.player.level, 2);
@@ -782,7 +910,7 @@ mod tests {
     #[test]
     fn los_de_distancia_disparan() {
         let mut w = nueva(6);
-        w.spawn_cd = 999.0;
+        w.spawn_off = true;
         w.player.moves.clear();
         let mut e = foe(150.0, 100.0, 40.0);
         e.ranged = true;
@@ -835,7 +963,55 @@ mod tests {
         // Sin mejoras ni bot de verdad cae pronto (en la web, sin mejoras, la primera caída es ~2,5 min con el bot).
         assert!(w.time > 45.0, "cayó a los {:.0} s", w.time);
         assert!(w.player.level >= 2, "nivel {}", w.player.level);
-        assert!(w.kills > 30, "{} KO", w.kills);
+        assert!(w.kills > 20, "{} KO", w.kills);
+    }
+
+    #[test]
+    fn ritmo_de_la_horda_como_la_web() {
+        // En los primeros 40 s salen ∫ rate(t) dt enemigos (aún sin llegar al tope de vivos).
+        let mut w = nueva(13);
+        w.player.moves.clear();
+        w.player.hp = 1e9;
+        for _ in 0..60 * 40 {
+            w.step(quieto());
+        }
+        let born = w.next_id - 1;
+        let want: f32 = (0..40).map(|s| w.datos.curve_at(s as f32 + 0.5).rate).sum();
+        assert!((born as f32 - want).abs() <= 2.0, "salieron {born}, la web: {want:.1}");
+        // Y luego no pasa del tope.
+        for _ in 0..60 * 60 {
+            w.step(quieto());
+        }
+        assert!(w.enemies.len() as f32 <= w.datos.curve_at(w.time).cap + 1.0, "{} vivos", w.enemies.len());
+    }
+
+    #[test]
+    fn el_primer_jefe_sale_a_su_hora() {
+        let mut w = nueva(14);
+        w.player.hp = 1e9;
+        w.player.moves.clear();
+        let b0 = w.datos.bosses[0].clone();
+        while w.time < b0.at - 1.0 {
+            w.step(quieto());
+        }
+        assert!(!w.boss_alive());
+        for _ in 0..120 {
+            w.step(quieto());
+        }
+        let b = w.enemies.iter().find(|e| e.boss).expect("no salió el jefe");
+        assert_eq!(b.dex, b0.foe.dex);
+        assert!(b.hp_max >= b0.foe.hp);
+        assert_eq!(w.banner.as_ref().map(|b| b.0.clone()), Some(b0.foe.name.clone()));
+    }
+
+    #[test]
+    fn todas_las_familias_tienen_forma() {
+        let d = datos::real();
+        for m in &d.moves {
+            if m.kind != "buff" {
+                assert!(shape_of(&m.kind).is_some(), "{}", m.kind);
+            }
+        }
     }
 
     #[test]
@@ -844,6 +1020,9 @@ mod tests {
         for i in 0..400 {
             let a = i as f32 * 0.1;
             w.enemies.push(Enemy { id: i, pos: V2::new(a.cos() * 300.0, a.sin() * 300.0), ..foe(0.0, 1e9, 40.0) });
+        }
+        w.spawn_off = true;
+        {
         }
         w.player.hp = 1e9;
         let t = std::time::Instant::now();

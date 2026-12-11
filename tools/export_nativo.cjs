@@ -58,6 +58,29 @@ if (G.Moves && G.Moves.instance) {
     }
   }
 }
+// Curva de la horda por reloj (cada 5 s hasta el minuto 30), para no rehacer las cuentas de enemies.js y spawner.js.
+// Lo de spawner.js es privado: sus fórmulas van copiadas aquí (CAP_*, DENSITY, DMG_K, hpK, lateHp, lateDmg, capAt, rate).
+// Si cambian en spawner.js, hay que cambiarlas también aquí (lo comprueba tests/nativo-curva.test.cjs).
+const E = G.Enemies;
+if (E && E.scale) {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const CAP = 64, CAP_LATE = 78, CAP_EARLY = 50, CAP_START = 28, DENSITY = 0.24, DMG_K = 2.4, LATE_KNEE = 1200, LATE_DMG2 = 0.15;
+  const capAt = t => (t < 360 ? Math.round(CAP_START + (CAP_EARLY - CAP_START) * clamp(t / 360, 0, 1)) :
+                      t < 1080 ? Math.round(CAP_EARLY + (CAP - CAP_EARLY) * clamp((t - 360) / 720, 0, 1))
+                               : CAP + Math.round((CAP_LATE - CAP) * clamp((t - 1080) / 600, 0, 1)));
+  const hpK = t => 3.3 + Math.min(1.7, E.eff(t) / 210);
+  const lateR = t => Math.pow(clamp((t - 900) / 900, 0, 1), 1.5);
+  const lateHp = t => 1 + 0.8 * lateR(t);
+  const lateDmg = t => 1 + 0.55 * lateR(Math.min(t, LATE_KNEE)) + LATE_DMG2 * Math.max(0, lateR(t) - lateR(LATE_KNEE));
+  const rate = t => (1.6 + t * 0.028 + Math.pow(t / 60, 1.6) * 0.5) * DENSITY;
+  const r4 = x => Math.round(x * 1e4) / 1e4;
+  out.CURVE = { cols: ['t', 'eff', 'hp', 'dmg', 'spd', 'xp', 'rate', 'cap', 'bossHp', 'bossDmg'], rows: [] };
+  for (let t = 0; t <= 1800; t += 5) {
+    const sc = E.scale(t), bs = E.bossScale(t);
+    out.CURVE.rows.push([t, E.eff(t), sc.hp * hpK(t) * lateHp(t) * E.earlyHp(t) * E.hpBase(t), sc.dmg * DMG_K * lateDmg(t) * E.earlyK(t),
+      sc.spd, E.xpAt(t), rate(t), capAt(t), bs.hp, bs.dmg * E.earlyK(t)].map(r4));
+  }
+}
 out.TYPE_COLOR = G.U && G.U.TYPE_COLOR; out.TYPE_NAME = G.U && G.U.TYPE_NAME;
 out.EN = EN;
 const dir = path.join(ROOT, 'nativo', 'datos');
