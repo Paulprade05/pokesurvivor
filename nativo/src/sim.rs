@@ -106,6 +106,8 @@ pub struct OwnedMove {
     pub cd: f32,
     /// Escudos guardados (familia ward).
     pub charges: u32,
+    /// Evolucionado (carta de evolución: al máximo y con su pasiva a la mitad de su tope).
+    pub evolved: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -337,6 +339,8 @@ pub struct Gem {
 pub enum Card {
     New(String),
     Up(usize),
+    /// Evoluciona el ataque i.
+    Evo(usize),
     Stat(&'static str),
     Heal,
 }
@@ -443,7 +447,7 @@ impl World {
                 sa: p.as_ref().map(|p| p.sa).unwrap_or(1.0),
                 taken_ph: p.as_ref().map(|p| datos::guard(p.df)).unwrap_or(1.0),
                 taken_sp: p.as_ref().map(|p| datos::guard(p.sd)).unwrap_or(1.0),
-                moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0, charges: 0 }).collect(),
+                moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false }).collect(),
                 pass: vec![],
                 magnet: 78.0,
                 aim: PI / 2.0,
@@ -542,7 +546,7 @@ impl World {
     pub fn set_moves(&mut self, ids: Vec<String>) {
         let ok: Vec<String> = ids.into_iter().filter(|id| self.datos.mv(id).is_some_and(|m| !m.lvls.is_empty())).take(MAX_MOVES).collect();
         if !ok.is_empty() {
-            self.player.moves = ok.iter().map(|id| OwnedMove { id: id.clone(), lvl: 1, cd: 0.0, charges: 0 }).collect();
+            self.player.moves = ok.iter().map(|id| OwnedMove { id: id.clone(), lvl: 1, cd: 0.0, charges: 0, evolved: false }).collect();
         }
         self.start_moves = ok;
     }
@@ -881,6 +885,12 @@ impl World {
                 all.push((Card::Up(i), 8.0));
             }
         }
+        // Evoluciones: al máximo y con la pasiva que pide a la mitad de su tope (levelup.js evoLvl), peso 40.
+        for i in 0..self.player.moves.len() {
+            if self.can_evolve(i) {
+                all.push((Card::Evo(i), 40.0));
+            }
+        }
         let full = self.player.pass.len() >= MAX_PASSIVES;
         for p in &PASSIVES {
             let n = self.player.n(p.id) as u32;
@@ -924,8 +934,9 @@ impl World {
         let card = o.cards[o.sel].clone();
         self.offer = None;
         match card {
-            Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0, charges: 0 }),
+            Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false }),
             Card::Up(i) => self.player.moves[i].lvl += 1,
+            Card::Evo(i) => self.player.moves[i].evolved = true,
             Card::Stat(id) => {
                 let p = &mut self.player;
                 match p.pass.iter_mut().find(|(k, _)| *k == id) {
@@ -937,11 +948,31 @@ impl World {
                     p.hp = (p.hp + 20.0).min(p.hp_max);
                 }
             }
-            Card::Heal => self.player.hp = (self.player.hp + self.player.hp_max * 0.3).min(self.player.hp_max),
+            Card::Heal => self.player.hp = (self.player.hp + self.player.hp_max * 0.2).min(self.player.hp_max),
         }
     }
 
     /// Título y texto de una carta (`en` = en inglés si hay traducción).
+    /// ¿Puede evolucionar ya el ataque i? Al máximo, sin evolucionar y con su pasiva a la mitad de su tope.
+    pub fn can_evolve(&self, i: usize) -> bool {
+        let Some(o) = self.player.moves.get(i) else { return false };
+        let Some(m) = self.datos.mv(&o.id) else { return false };
+        let Some(e) = m.evo.as_ref() else { return false };
+        let need = passive(&e.needs).map(|p| p.max.div_ceil(2)).unwrap_or(1);
+        !o.evolved && o.lvl >= m.max_lvl && self.player.n(&e.needs) as u32 >= need
+    }
+
+    /// Nombre del ataque i (el de su evolución si ya ha evolucionado).
+    pub fn move_name(&self, i: usize, en: bool) -> String {
+        let o = &self.player.moves[i];
+        let Some(m) = self.datos.mv(&o.id) else { return o.id.clone() };
+        let n = match (&m.evo, o.evolved) {
+            (Some(e), true) => &e.name,
+            _ => &m.name,
+        };
+        self.datos.tr(n, en).to_string()
+    }
+
     pub fn card_text(&self, c: &Card, en: bool) -> (String, String) {
         let d = &self.datos;
         match c {
@@ -960,7 +991,13 @@ impl World {
                 let n = self.player.n(id) as u32;
                 (format!("{}  {}/{}", d.tr(p.title, en), n + 1, p.max), d.tr(p.desc, en).to_string())
             }
-            Card::Heal => (if en { "Heal" } else { "Curar" }.into(), if en { "Recover 30% HP" } else { "Recupera un 30 % de vida" }.into()),
+            Card::Evo(i) => {
+                let o = &self.player.moves[*i];
+                let m = d.mv(&o.id).unwrap();
+                let e = m.evo.as_ref().unwrap();
+                (format!("{} → {}", d.tr(&m.name, en), d.tr(&e.name, en)), d.tr(&e.text, en).to_string())
+            }
+            Card::Heal => (d.tr("Curarte un poco", en).to_string(), d.tr("Recupera el 20% de tu vida ahora mismo.", en).to_string()),
         }
     }
 }

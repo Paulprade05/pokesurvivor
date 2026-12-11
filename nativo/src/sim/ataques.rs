@@ -153,7 +153,7 @@ pub enum FieldKind {
     Ally { vel: V2, tgt: Option<u32>, look: f32, wa: f32, log: Vec<(u32, f32)> },
     Wings { birds: Vec<Bird>, bombs: Vec<Bomb> },
     Flask { from: V2, to: V2, fall: f32 },
-    Puddle { tick: f32 },
+    Puddle { tick: f32, r0: f32 },
     Shower { left: i32, k: i32, every: f32, next: f32 },
 }
 
@@ -258,7 +258,10 @@ impl World {
     pub fn baked(&self, i: usize) -> Option<Cast> {
         let om = self.player.moves.get(i)?;
         let m = self.datos.mv(&om.id)?;
-        let base = *m.lvls.get(om.lvl.max(1) as usize - 1)?;
+        let base = match (&m.evo, om.evolved) {
+            (Some(e), true) => e.st,
+            _ => *m.lvls.get(om.lvl.max(1) as usize - 1)?,
+        };
         let mut st = base;
         let p = &self.player;
         let (a, d, s, n) = (p.area(), p.dur_k(), p.pspd_k(), p.n("amt"));
@@ -281,7 +284,8 @@ impl World {
             }
         }
         // Tope: como mucho EXTRA_MAX más de lo que lanza a su nivel.
-        st.count = st.count.min(base.count + self.datos.extra_max);
+        let lvl_count = m.lvls.get(om.lvl.max(1) as usize - 1).map(|l| l.count).unwrap_or(base.count);
+        st.count = st.count.min(lvl_count + self.datos.extra_max);
         let dmg = st.dmg * self.atk_for(&m.cat) * p.atk_mul();
         Some(Cast {
             id: m.id.clone(),
@@ -1399,11 +1403,19 @@ impl World {
                     return false;
                 }
                 let life = if s.dur > 0.0 { s.dur } else { 3.0 };
-                self.fields.push(Field { kind: FieldKind::Puddle { tick: 0.0 }, pos: *to, t: 0.0, life, r: f.r, dmg: f.dmg, c: c.clone(), gone: false });
+                self.fields.push(Field { kind: FieldKind::Puddle { tick: 0.0, r0: f.r }, pos: *to, t: 0.0, life, r: f.r, dmg: f.dmg, c: c.clone(), gone: false });
                 self.trim_old(|k| matches!(k, FieldKind::Puddle { .. }), &c.id, 12);
                 true
             }
-            FieldKind::Puddle { tick } => {
+            FieldKind::Puddle { tick, r0 } => {
+                // Evolucionado: va hacia ti despacio y crece.
+                if s.follow > 0.0 {
+                    let d = pp.sub(f.pos);
+                    if d.len() > 6.0 {
+                        f.pos = f.pos.add_scaled(d.norm(), 45.0 * DT);
+                    }
+                    f.r = *r0 * (1.0 + 0.3 * (f.t / f.life).min(1.0));
+                }
                 *tick -= DT;
                 if *tick <= 0.0 {
                     *tick += 0.33;
@@ -1685,7 +1697,10 @@ impl World {
         for f in &self.fields {
             let t = f.c.typ.clone();
             match &f.kind {
-                FieldKind::Mine { arm } => out.push((Look::Disc { pos: f.pos, r: 6.0 }, t, if f.t < *arm { 0.4 } else { 0.9 })),
+                FieldKind::Mine { arm } => {
+                    out.push((Look::Disc { pos: f.pos, r: 7.5 }, "".into(), 0.7));
+                    out.push((Look::Disc { pos: f.pos, r: 5.5 }, t, if f.t < *arm { 0.4 } else { 0.95 }));
+                }
                 FieldKind::Meteor { fall } => {
                     let k = (f.t / fall).clamp(0.0, 1.0);
                     out.push((Look::Disc { pos: f.pos, r: f.r * (0.3 + 0.7 * k) }, "".into(), 0.25));
@@ -1765,7 +1780,7 @@ mod tests {
     fn mundo_con(id: &str) -> World {
         let mut w = World::new(9, Rc::new(datos::real()), 25);
         w.spawn_off = true;
-        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0 }];
+        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false }];
         w.player.hp_max = 1e9;
         w.player.hp = 1e9;
         w
@@ -1799,8 +1814,15 @@ mod tests {
             assert!(FAMILIES.contains(k), "familia sin hacer: {k}");
         }
         // Cada ataque del juego hace algo con un enemigo delante (los que hacen daño, daño; el resto, su efecto).
-        for m in d.moves.iter().filter(|m| !m.lvls.is_empty()) {
+        for (m, evo) in d.moves.iter().filter(|m| !m.lvls.is_empty()).flat_map(|m| [(m, false), (m, true)]) {
+            if evo && m.evo.is_none() {
+                continue;
+            }
             let mut w = mundo_con(&m.id);
+            if evo {
+                w.player.moves[0].lvl = m.max_lvl;
+                w.player.moves[0].evolved = true;
+            }
             pon_enemigo(&mut w, V2::new(70.0, 0.0));
             pon_enemigo(&mut w, V2::new(90.0, 30.0));
             pon_enemigo(&mut w, V2::new(-60.0, 50.0));
@@ -1813,7 +1835,7 @@ mod tests {
             }
             let p = &w.player;
             let hizo = dano(&w) > 0.0 || !p.buffs.is_empty() || p.moves[0].charges > 0;
-            assert!(hizo, "{} ({}) no hace nada", m.id, m.kind);
+            assert!(hizo, "{} ({}, evolucionado {evo}) no hace nada", m.id, m.kind);
         }
     }
 
@@ -1914,6 +1936,26 @@ mod tests {
         }
         assert!(far > 150.0, "llega lejos ({far})");
         assert!(w.shots.is_empty(), "y vuelve a ti");
+    }
+
+    #[test]
+    fn evoluciona_con_su_pasiva() {
+        let mut w = mundo_con("water-gun");
+        let max = w.datos.mv("water-gun").unwrap().max_lvl;
+        assert!(!w.can_evolve(0));
+        w.player.moves[0].lvl = max;
+        w.player.pass = vec![("pspd", 4)];
+        assert!(!w.can_evolve(0), "Propulsión 4 de 10: aún no");
+        w.player.pass = vec![("pspd", 5)];
+        assert!(w.can_evolve(0));
+        let antes = w.baked(0).unwrap();
+        w.player.moves[0].evolved = true;
+        let despues = w.baked(0).unwrap();
+        assert!(despues.dmg > antes.dmg * 1.9);
+        assert_eq!(w.move_name(0, false), "Escaldar");
+        assert!(!w.can_evolve(0));
+        let (t, _) = w.card_text(&Card::Evo(0), false);
+        assert_eq!(t, "Pistola Agua → Escaldar");
     }
 
     #[test]

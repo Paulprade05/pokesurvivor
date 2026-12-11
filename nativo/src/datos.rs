@@ -85,6 +85,18 @@ pub struct Move {
     pub mode: String,
     /// Potenciador: qué sube (patk, satk, spd, def, regen, atk).
     pub stat: String,
+    /// Su evolución (moves.js EVO + evolve), si la tiene.
+    pub evo: Option<Evo>,
+}
+
+/// Evolución de un ataque: nombre, la pasiva que pide (a la mitad de su tope), texto de la carta
+/// y sus números al nivel máximo ya evolucionado (`EVO_LVL` de export_nativo.cjs).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Evo {
+    pub name: String,
+    pub needs: String,
+    pub text: String,
+    pub st: MoveStats,
 }
 
 /// Qué números de una familia cambian con los pasivos (`G.Moves.PASSIVE_RULES`): a ×Amplitud, ah ×(1+(A−1)/2),
@@ -157,6 +169,7 @@ move_stats! {
     blast = "blast",
     heal = "heal",
     zones = "zones",
+    follow = "follow",
 }
 
 /// Un punto de la curva de la horda (`CURVE` de export_nativo.cjs): multiplicadores por reloj.
@@ -296,6 +309,12 @@ impl Datos {
                 anchor: s(m, "anchor"),
                 mode: s(m, "mode"),
                 stat: s(m, "stat"),
+                evo: v.get("EVO_LVL").and_then(|e| e.get(s(m, "id").as_str())).map(|e| Evo {
+                    name: s(e, "name"),
+                    needs: s(e, "needs"),
+                    text: s(e, "text"),
+                    st: e.get("s").map(MoveStats::from_json).unwrap_or_default(),
+                }),
             })
             .collect();
         let cast = arr(&v, &["Enemies", "cast"])
@@ -565,6 +584,13 @@ mod tests {
         assert!(col.lvls[0].height > 0.0 && col.lvls[0].width > 0.0);
         assert_eq!(d.mv("perish-song").unwrap().mode, "exec");
         assert_eq!(d.mv("agility").unwrap().stat, "spd");
+        // Evolución: Pistola Agua → Escaldar con Propulsión, el doble de daño y quema.
+        let e = d.mv("water-gun").unwrap().evo.as_ref().unwrap();
+        assert_eq!(e.name, "Escaldar");
+        assert_eq!(e.needs, "pspd");
+        let top = d.mv("water-gun").unwrap().lvls.last().unwrap().dmg;
+        assert!((e.st.dmg - top * 2.0).abs() < 0.01);
+        assert!(e.st.burn > 0.0);
     }
 
     #[test]

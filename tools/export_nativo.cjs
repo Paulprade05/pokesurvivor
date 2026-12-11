@@ -58,6 +58,20 @@ if (G.Moves && G.Moves.instance) {
     }
   }
 }
+// Cada ataque evolucionado a su nivel máximo (G.Moves.evolve: sus mods o los de su familia), con su nombre, la pasiva que pide y el texto.
+if (G.Moves && G.Moves.evolve && G.Moves.EVO) {
+  out.EVO_LVL = {};
+  for (const m of G.Moves.ALL) {
+    const e = G.Moves.EVO[m.id];
+    if (!e) continue;
+    const s = G.Moves.instance(m.id, m.maxLvl || 1);
+    const info = G.Moves.evoInfo ? G.Moves.evoInfo(s, {}, null) : null;
+    if (!s || !G.Moves.evolve(s)) continue;
+    const nums = {};
+    for (const k in s) if (typeof s[k] === 'number') nums[k] = Math.round(s[k] * 1e4) / 1e4;
+    out.EVO_LVL[m.id] = { name: e[0], needs: e[1], text: info ? info.text : '', s: nums };
+  }
+}
 // Curva de la horda por reloj (cada 5 s hasta el minuto 30), para no rehacer las cuentas de enemies.js y spawner.js.
 // Lo de spawner.js es privado: sus fórmulas van copiadas aquí (CAP_*, DENSITY, DMG_K, hpK, lateHp, lateDmg, capAt, rate).
 // Si cambian en spawner.js, hay que cambiarlas también aquí (lo comprueba tests/nativo-curva.test.cjs).
