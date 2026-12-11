@@ -1,5 +1,7 @@
 # Idiomas del juego
 
+> **Estado:** vigente · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Sólo español e inglés.
+
 El juego está sólo en **español e inglés** (decisión del dueño, 05-11-2026).
 
 ## Cómo funciona

@@ -1,5 +1,7 @@
 # Estilo del arte del mundo
 
+> **Estado:** vigente · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Arte nuevo siempre con pxl y esta guía.
+
 El mundo se ve como Mundo Misterioso: Exploradores del Cielo, y todo lo que se dibuje tiene que encajar ahí. Última revisión: 13-11-2026 (interfaz «Raíces vivas»).
 
 ## Cómo se ve un mundo de Mundo Misterioso

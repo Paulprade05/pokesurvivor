@@ -52,4 +52,4 @@ Objetivo del dueño: con mejoras al máximo se llega con esfuerzo al minuto 20-3
 - Si cambió una regla después de medir, di que esa medida ya no vale.
 
 ## 5. Informar
-Tabla corta antes y después, número de partidas, qué ataques o Pokémon se salen, y qué no se midió. Añade lo importante a `docs/2.0-ESTADO.md` y al vault.
+Tabla corta antes y después, número de partidas, qué ataques o Pokémon se salen, y qué no se midió. Añade lo importante al vault (`03 Estado/Diario.md`) y, si cambia el estado, al resumen de `docs/2.0-ESTADO.md`.

@@ -1,5 +1,7 @@
 # Estudio de los ataques (2026-11-02, todas las pasivas: 2026-11-04)
 
+> **Estado:** foto de una fecha · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Lo saca `tools/estudio.cjs`; para medir de nuevo, skill `medir-equilibrio`.
+
 Hecho con `tools/estudio.cjs` a partir de `tools/balance.cjs --pasivos --todas` (combate de verdad, semilla fija: sale siempre
 lo mismo). Cómo se mide cada columna, en la cabecera de `tools/estudio.cjs`. Para repetirlo:
 

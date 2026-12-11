@@ -1,5 +1,7 @@
 # SEO y dominio pokesurvivor.com
 
+> **Estado:** en pausa · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Esta copia no tiene dominio propio; las páginas SEO se generan igual con `tools/make_seo_pages.py`.
+
 Todo lo técnico ya está preparado en el código. Falta lo que sólo puedes hacer tú
 (comprar el dominio, configurar el DNS y dar de alta la web en Google).
 

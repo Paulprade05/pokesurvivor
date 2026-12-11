@@ -1,5 +1,7 @@
 # Revisión de ataques (2026-11-02)
 
+> **Estado:** archivado (ya no se mantiene) · **Archivado:** 2026-12-10. Revisión de ataques.
+
 Pedido del dueño: estudiar todos los ataques, ampliar el compendio, que cada ataque sea único e igualado, que **la
 evolución conserve la esencia del ataque, le añada una mecánica y sea siempre mejor**, y dibujos nuevos donde hagan falta.
 Parte del primer equilibrio (rama `equilibrio-ataques`, 84823c4a, ya en `main`). Rama `revision-ataques`.

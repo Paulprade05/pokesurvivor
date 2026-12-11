@@ -1,5 +1,7 @@
 # Binary multiplayer frames, version 1
 
+> **Estado:** vigente · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Tramas binarias del cooperativo (sólo conexión directa).
+
 Based on main `803125dfdf3066fe6cf65f490f1e7b577871a295`.
 This change reduces application payload bytes, not message frequency. The
 existing reliable, ordered WebRTC data channel and 15 Hz direct update rate

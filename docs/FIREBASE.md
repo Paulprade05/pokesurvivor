@@ -1,5 +1,7 @@
 # Configurar Firebase (base de datos y cuentas)
 
+> **Estado:** vigente · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Proyecto `pokesurvivor-paul`, plan Spark. Nunca Identity Platform ni Blaze.
+
 Con esto las partidas se guardan en la nube y se pueden seguir en cualquier
 ordenador. Todo es **gratis** (plan Spark de Firebase). Se tarda unos 10 minutos.
 

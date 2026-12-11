@@ -1,552 +1,226 @@
 # GDD — PokéSurvivor · Mundo Misterioso
 
-> Documento de diseño vivo; al final hay un registro de decisiones con fecha.
-> **Actualizado el 10-12-2026** con un resumen de lo nuevo (más abajo, «0. Estado actual»).
-> Las secciones 1 a 11 son el diseño base (octubre) y siguen valiendo salvo donde el
-> resumen diga otra cosa. El detalle exacto de cada cambio está en `js/data/changelog.js`
-> y en [docs/2.0-ESTADO.md](docs/2.0-ESTADO.md).
+> **Estado:** vivo · **Reescrito el 2026-12-10** con las respuestas del dueño al cuestionario (vault: `01 Proyecto/Respuestas del cuestionario.md`; texto original en [docs/archivo/CUESTIONARIO-IDEAS.md](docs/archivo/CUESTIONARIO-IDEAS.md)).
+> Describe el juego **como está hoy** (web publicada, huella `32f61f57c1`) y, aparte y marcado como **Planificado**, lo que el dueño ha pedido y aún no está hecho.
+> Los números exactos viven en `js/data/` (la fuente de verdad); aquí van las reglas y el porqué. Qué cambió cada día: `js/data/changelog.js` y el diario del vault.
+> Estado del proyecto: [docs/2.0-ESTADO.md](docs/2.0-ESTADO.md) · Ideas por prioridad: [docs/IDEAS.md](docs/IDEAS.md) · Índice de documentos: [docs/README.md](docs/README.md).
 
-## 0. Estado actual (10-12-2026)
+## 0. Resumen en diez líneas
 
-- **Pokémon:** 974 de las 9 generaciones, con megaevoluciones (Mega-Aro y megapiedras;
-  [docs/MEGAEVOLUCIONES.md](docs/MEGAEVOLUCIONES.md)). Sólo **español e inglés**.
-- **Plataformas:** navegador (PC, móvil, tablet), **mando** en toda la interfaz y la partida,
-  y **app de Windows** (Rust + WebView2, escritorio 1.12.0, se actualiza sola). Los jugadores
-  pasan solos a cada versión nueva sin perder nada (`updater.js` + `version.json`).
-- **Antes de jugar:** dificultad **Fácil / Normal / Difícil** y modo **Normal** (30 min hasta la
-  Sentencia de Arceus), **Sin fin** (sin Sentencia, dificultad creciente, jefes cada vez más fuertes,
-  **sin topes** de pasivas ni de reducción de daño; récord aparte) o **Desafío del día** (misma
-  partida para todos, mismo mapa, inicial y suerte, con un giro; siempre Normal, sin Mejoras; +300
-  monedas la primera vez al día que aguantas 10 min). Fácil, Sin fin y desafío no cuentan para el ranking.
-- **Cartas y rareza:** ataques, pasivas y objetos tienen rareza (común, rara, épica, legendaria).
-  La rareza multiplica lo que da la carta (rara ×1,2, épica ×1,5, legendaria ×2) y sube el tope de
-  cada pasiva al doble; **suerte** mejora las probabilidades y **maldición** las empeora. Como
-  mucho 4 ataques; Danza Dragón y demás potenciadores más justos. Cartas de nivel sencillas: tipo,
-  hueco sólo si es el último, rareza sólo si no es común. Vitaminas con el doble de tope.
-- **Mapa:** 250 × 250 con **lugares fijos desde el minuto 0** y **encuentros** por todo el mapa
-  (templos y santuarios en 3D en Ultra, Kecleon con su **tienda**, huevos…), niebla del mapa,
-  **mapa grande** a pantalla completa con zoom (M / Y) y mapa en la pausa. Viaje de la grieta nuevo.
-- **Resumen de la partida:** página **Repaso** (daño por minuto por ataque, nivel, vida y
-  momentos clave), también en el historial.
-- **Accesibilidad e interfaz:** modo **daltónico**, Ajustes por apartados (Juego, Sonido, Gráficos,
-  Interfaz, Controles, Accesibilidad, Cuenta, Acerca de), menús animados, pantallas a medida de
-  cada tamaño, estadísticas «como en los juegos», filtros por cualquier cosa.
-- **Cooperativo:** hasta 4, sólo conexión directa (sin TURN ni Worker); la dificultad la elige el
-  anfitrión; la partida se pausa mientras se elige una carta.
-- **Servidores:** Firebase `pokesurvivor-paul` en plan Spark (gratis) y GitHub Pages. Nada de pago.
+1. Bullet-heaven con roguelike y gacha: eres un Pokémon, ataques solo y esquivas hordas y balas.
+2. 974 Pokémon de las 9 generaciones, 62 megas, shinies, naturalezas, habilidades legendarias y movimientos Z.
+3. Partida de 30 minutos hasta la **Sentencia de Arceus** (no se gana: es el final por diseño), o **Sin fin**, o **Desafío del día**.
+4. Dificultad Fácil / Normal / Difícil; un director de dificultad ajusta a los enemigos según tu poder.
+5. Mejoras permanentes **por Pokémon**, objetos, pasivas y cartas con rareza.
+6. Gacha por región, **sólo con tickets** (no con monedas).
+7. Mapa de 250 × 250 con biomas, lugares fijos y encuentros; grietas con legendarios.
+8. Cooperativo de hasta 4 por conexión directa, sin servidores de pago.
+9. Web (PC, móvil, tablet, mando) y app de Windows (envoltura web, 1.13.0); **bloque 10: versión nativa de Windows** (por empezar).
+10. Sólo español e inglés. Todo gratis: GitHub Pages y Firebase Spark.
 
-## 1. Concepto
+## 1. Principios (decididos por el dueño)
 
-- **Plataforma:** navegador (web en GitHub Pages) y app de Windows.
-- **Género:** bullet-heaven / horde survival + **roguelike** + **gacha de personajes**.
-- **Referencias:** Survivor.io, Megabonk, Vampire Survivors.
-- **Estética:** **Pokémon Mundo Misterioso** (sprites de PMD, cajas de diálogo
-  azules, iconos pixel art, música de aldea).
-- **El jugador es un Pokémon.** Hay **974 Pokémon** de las 9 generaciones.
-- **Todo es local:** sprites, datos, fuente, música y guardado. Sólo hacen peticiones la
-  cuenta en la nube, el cooperativo, el ranking y la comprobación de versión nueva.
+- **Todo gratis.** Nada de pago: ni TURN, ni Worker, ni plan Blaze, ni Identity Platform.
+- **Sólo español e inglés.** Los textos nuevos van en español y en `js/data/lang-en.js`.
+- **Sin librerías nuevas** sin preguntar. Hoy: JavaScript vanilla; `three.js` (en `js/vendor/three`) sólo para los gráficos Ultra y Máxima.
+- **Siempre como invitado** al probar; nunca crear cuentas.
+- **Jugar no necesita internet.** Sólo hacen peticiones la cuenta en la nube, el cooperativo, el ranking, el desafío y la comprobación de versión.
+- **Actualización automática:** cada 5 minutos se mira `version.json`; fuera de partida se avisa 5 s y se recarga; en partida no se toca. Nada se pierde (`js/core/updater.js`).
+- **No se tocan por ahora** (respuestas del cuestionario): curación por comida, ataques poco usados, Coraza, 4 ataques y 4 pasivas, mejoras por Pokémon, arte extraído de los juegos, mezcla de estéticas (interfaz vectorial + mundo pixel art + 3D), música sintetizada, PWA sin app de Android, carga en móvil, sin tutorial ni pantallas ocultas, sin dash, sin modos locales ni cooperativo de Sin fin / Desafío / Fácil.
 
-## 2. Flujo de pantallas
+## 2. Plataformas y técnica
+
+- **Web** en GitHub Pages: <https://paulprade05.github.io/pokesurvivor/> (sin dominio propio). PWA instalable. Se edita `dev.html` y `js/`; `tools/build.js` genera `index.html`, `js/app.min.js` y `version.json` (nunca se editan a mano).
+- **Motor:** Canvas 2D y WebGL2 (`js/core/gl2d.js`), calidad auto / baja / media / alta / ultra / máxima. Ultra y Máxima usan `three.js` para muros, rocas, cofres y templos en 3D; el móvil sigue en 2D (medido: el 3D costaba 27-31 ms por fotograma en WebKit). Hay aviso planificado de «calidad bajada automáticamente» (§14).
+- **Controles:** teclado (`WASD`/flechas, `1`–`4` y `Q`/`E` para el movimiento activo, `Esc` pausa, `M` mapa), pantalla táctil (joystick fijo o flotante) y **mando** en toda la interfaz y la partida (remapeable).
+- **App de Windows:** Rust + WebView2 (`desktop-rust`, 1.13.0), instalador y parches. Envoltura de la web. La **versión nativa** es el bloque 10 (§15).
+- **Datos:** sprites de [SpriteCollab](https://github.com/PMDCollab/SpriteCollab) (CC BY-NC 4.0, atribución en `CREDITS.md`), 76 MB; stats y nombres de PokeAPI bajados una vez; fuente de la interfaz Grenze y Alegreya Sans, y Pixelify Sans para pixel art (OFL). 59 Pokémon sin sprite (sobre todo gen 5, 8 y 9) y 8 shinies sin arte.
+- **Rendimiento (medido en el PC del dueño):** 59 FPS de media con calidad máxima. El rendimiento de Sin fin con muchos proyectiles **no se ha medido**: planificado con la escena de prueba `sinfin-30min` (§14).
+
+## 3. Flujo de pantallas
 
 ```
-Login / Crear cuenta / Invitado
-        │
-        ├─ (primera vez) Test de personalidad ─> Compañero asignado
-        │                                          ├─ ¡Vamos juntos!
-        │                                          └─ Elegir otro (29 starters)
-        ▼
-Menú principal  (el mundo de fondo, con Pokémon salvajes paseando)
-   ├─ Jugar      → run → resumen (+ Pokémonedas, shinies conseguidos) → menú
-   ├─ Pokémon    → colección por región, elegir compañero (normal o shiny)
-   ├─ Mejoras    → mejoras permanentes
-   ├─ Gacha      → 9 banners, uno por región
-   ├─ Amigos     → añadir por apodo, en línea, invitar → Sala (hasta 4) → partida en grupo
-   └─ Ranking    → tiempo aguantado: Solo / Grupo × día, semana, mes, año, histórico
+Entrar / Crear cuenta / Invitado
+   └─ (primera vez) Test de personalidad → compañero (29 iniciales; se puede elegir otro)
+Aldea 3D (menú principal; se camina) o menú clásico (el jugador elige cuál usar)
+   ├─ Jugar     → ventana: dificultad (arriba) y modo (debajo) → partida → Resumen + Repaso
+   ├─ Pokémon / Pokédex → colección por región, compañero normal o shiny
+   ├─ Mejoras   → permanentes del Pokémon elegido
+   ├─ Gacha     → 9 banners (tickets)
+   ├─ Tienda    → Kecleon (MT diarias, mentas, cápsulas, cristales y pulseras Z)
+   ├─ Mochila, builds, misiones, logros, perfil, amigos, ranking, novedades, ajustes
+   └─ Pausa en partida: ataques, mapa, compendio
 ```
 
-### 2.3 Multijugador cooperativo (hasta 4)
-- **Amigos por apodo.** Las cuentas de nombre y contraseña usan su nombre; las
-  de Google eligen un apodo único (su nombre real nunca se enseña).
-- **Sala:** el que invita es el anfitrión; los amigos en línea reciben la
-  invitación en el menú. El anfitrión empieza la partida para todos.
-- **Conexión:** directa entre navegadores (WebRTC, estrella con el anfitrión);
-  si la red no lo permite, por la Realtime Database (más lento, pero funciona).
-- **Quién manda:** el anfitrión lleva enemigos, objetos, experiencia y reloj;
-  cada jugador su Pokémon (posición, vida, ataques). Los golpes a enemigos se
-  mandan al anfitrión; los ataques de los compañeros se ven como "fantasmas".
-- **Experiencia compartida**; al subir de nivel cada uno elige su carta y el
-  juego **no sigue hasta que eligen todos**.
-- **Caer:** te quedas en el suelo; un compañero a tu lado 3 s te levanta con la
-  mitad de vida. Se acaba cuando caéis todos.
-- **Flechas** en el borde de la pantalla hacia los compañeros que no se ven
-  (nombre y metros; roja si está caído).
-- Dificultad: ×(1 + 0,75·(n−1)) enemigos y ×(1 + 0,3·(n−1)) vida; la
-  experiencia del equipo se divide entre (1 + 0,6·(n−1)).
-- La pausa no para el juego; si se va el anfitrión, la partida acaba para todos.
+- La aldea es 3D y se entra a la partida por el **Altar Portal**; el menú clásico (`menu.js`) sigue existiendo y el dueño quiere **las dos entradas**.
+- El dueño no cree que el jugador nuevo se pierda: **sin tutorial ni pantallas ocultas**.
+- **Ajustes** por apartados: Juego, Sonido, Gráficos, Interfaz, Controles, Accesibilidad, Cuenta, Acerca de (fecha de la última novedad y huella de la versión).
+- **Accesibilidad:** modo daltónico, modo calma (menos sacudidas), números de daño, calidad gráfica; el mando funciona en todo.
 
-### 2.4 Ranking
-- Tiempo aguantado. Pestañas **Solo / Grupo**; periodos **diario, semanal,
-  mensual, anual e histórico** (hora de España); **todos o sólo amigos**;
-  **filtro por Pokémon**; tu puesto abajo aunque no salgas en el top 50.
-- Una entrada por jugador (o equipo) y tabla, sólo si mejora. En grupo sale
-  el equipo entero en la misma fila (la sube el anfitrión).
-- Anti-trampas básico: al empezar se apunta la hora del servidor y las reglas
-  no aceptan un tiempo mayor que el tiempo real transcurrido.
+## 4. Modos de juego y dificultad
 
-### 2.1 Cuentas
-- Entrar, crear cuenta o **jugar como invitado** (no se guarda nada).
-- Provisional en `localStorage` detrás de `js/core/db.js`. Contraseñas con sal +
-  SHA-256, pero es local: no es seguridad real.
-- La sesión se recuerda al reabrir el juego.
-
-### 2.2 Test de personalidad
-- 8 preguntas estilo Mundo Misterioso; cada respuesta suma puntos de rasgo.
-- El rasgo dominante decide el compañero entre los **29 iniciales**: starters de
-  las 9 generaciones + Psyduck + Slowpoke. Se puede rechazar y elegir otro.
-
-## 3. Combate
-
-- El Pokémon **ataca solo** con el **movimiento activo** (1 de hasta 4).
-- Cambias el activo con `1`–`4` o `Q`/`E`. Moverse: `WASD` / flechas. Pausa: `Esc`.
-- Cada ataque reproduce la **animación de PMD** que toca: `Attack`, `Shoot` o `Charge`.
-- **Apuntado:** lo que te está tocando > el jefe si está a tiro > el enemigo más
-  cercano > (sin enemigos) la roca o cofre más cercano.
-- **52 movimientos** en 7 familias (proyectil, cuerpo a cuerpo, rayo, orbes,
-  nova, aura, potenciador), 5 niveles cada uno. Cubren los **18 tipos**.
-- El pool de cada Pokémon sale de sus tipos + el pool normal común.
-- Los potenciadores no hacen daño: entras, acumulas y vuelves a uno de ataque.
-  Nunca se ofrecen más de 2.
-- Al subir de nivel: **1 de 3 cartas**.
-
-## 4. Mundo
-
-Arena abierta e infinita, generada con ruido determinista y pintada en pixel art
-desde código (16 px por tile, ×2).
-
-| Elemento | Efecto |
+| Modo | Reglas |
 |---|---|
-| Formaciones rocosas | Bloquean a quien camina y a los proyectiles |
-| Agua | Ralentiza (×0,6 jugador, ×0,55 enemigos) |
-| Lava (bioma volcán) | Quema a quien la pisa — se puede atraer a los enemigos |
-| Árboles / cristales | Bloquean; dan cobertura contra disparos enemigos |
-| Rocas | Se rompen; sueltan XP, monedas o bayas |
-| Cofres | Se rompen; buen botín de monedas |
-| Hierba alta | Se corta con cualquier ataque; a veces suelta algo |
-| **Altar de poder** | Al tocarlo, 25 s de Furia (daño ×2), Rayo (+45% velocidad), Imán (×4) o Prisa (−40% recarga); luego se apaga |
-| **Manantial** | Cura mientras estás encima; se agota y se recarga solo en ~45 s |
-| **Cofre con candado** | Quédate 3,5 s a su lado (aunque te ataquen): monedas, 1-3 tickets (15% un ×10) y experiencia para subir un nivel |
-| **Trampas** | Veneno, pegajosa (te frena) o explosiva; saltan al pisarlas, también con los enemigos |
-| **Grieta** | Rara (cada 30 s, 20 % y más cada vez que no sale, desde el minuto 4; dura 45 s). Te lleva a la arena de un legendario |
+| **Normal** | 30 minutos; en el 30 llega la Sentencia de Arceus. Cuenta para el ranking (en Normal y Difícil). |
+| **Sin fin** | Sin Sentencia, dificultad creciente, jefes cada vez más fuertes, **sin ningún tope** de pasivas ni de reducción de daño. Récord aparte; no cuenta para el ranking. |
+| **Desafío del día** | La misma partida para todos ese día (mapa, inicial, suerte) con un giro; siempre Normal; sin Mejoras. +300 monedas la primera vez al día que aguantas 10 min. Sin ranking. |
 
-- Los que **flotan en su sprite** y los **jefes del calendario** ignoran el terreno. Desde la 2.0 (bloque 4) cada tipo lo
-  usa a su manera: los **Agua** nadan (más rápidos en el agua), los **Tierra/Roca** excavan y salen bajo tus pies con
-  aviso, los **Volador** que caminan saltan los obstáculos y los **Fantasma** atraviesan paredes un rato
-  (`js/systems/enemy-ai.js`).
-- **3 biomas** que rotan cada 4 minutos, cada uno con su música:
-  Bosque Umbrío, Cueva Cristal, Volcán Ceniza. El cambio es un **fundido**
-  de 2,6 s entre la paleta vieja y la nueva (suelo y objetos).
-- **Grieta → arena:** zona redonda cerrada en el bioma *Grieta Distorsión*,
-  contra un **legendario** (2 min). Ganas: ticket ×10 extra, 3 tickets y
-  monedas, y vuelves donde estabas. Pierdes (caéis todos o se acaba el tiempo):
-  vuelves sin premio con el 30% de vida. Mientras, los enemigos del mapa esperan.
+- **Dificultad:** Fácil, Normal, Difícil. Fácil, Sin fin y desafío no cuentan para el ranking. La elige el anfitrión en cooperativo.
+- **Director de dificultad:** ajusta vida y daño de los enemigos según tu DPS y nivel. El dueño pide: progresión **«algo», como ahora** (las Mejoras se notan, sin trivializar), y **sin tope del director por dificultad**.
+- **La Sentencia no se gana**: Arceus invencible y un legendario cada 5 s con el doble de vida y daño que el anterior. No habrá victoria por sobrevivir ni derrotar a Arceus.
+- **Cooperativo:** siempre Normal; por ahora no se quiere Sin fin, Desafío ni Fácil en cooperativo.
 
-### 4.0 Arenas de la grieta (una por tipo)
-El legendario te espera en la arena de **uno de sus dos tipos, al azar**. Cada
-arena tiene su paleta, su decoración, su terreno y su clima, y suena un tema
-propio ("rift"). El legendario choca con paredes y columnas como tú y no puede
-salir del círculo.
+### 4.1 Objetivos de dificultad (palabras del dueño, 10-12-2026)
+- **Normal:** con un buen Pokémon (p. ej. Garchomp) al máximo de Mejoras se llega a la Sentencia. Está bien así. **Difícil: como está.**
+- Un jugador con el Pokémon **a la mitad de Mejoras** debería llegar **fácil al minuto 15**; con el Pokémon **al máximo**, **fácil al minuto 23**.
+- Después de eso depende de una **build con sinergia** y de **esquivar al milímetro** los proyectiles; sin build planeada se complica, y se puede morir mucho antes.
+- **Bot** (jugador automático del laboratorio, con todas las Mejoras): hoy cae en una mediana de 8,9 min; el dueño lo quiere en **unos 6 min** (un bot que casi no ve el juego no debe durar tanto).
+- Datos del dueño (21 partidas, 09-12): Garchomp llegó a la Sentencia 2 veces en Normal; las 2 partidas en Difícil acabaron en 10:06 y 12:24. La horda hace el 78 % del daño recibido; los jefes sólo el 9 %.
+
+## 5. Combate
+
+- El Pokémon **ataca solo** con el **movimiento activo** (1 de hasta 4), o con todos los de un **vínculo** (cada legendario vencido deja fusionar movimientos para lanzarlos a la vez desde un solo hueco, hasta 4). Se cambia con `1`–`4`, `Q`/`E` o tocando el ataque.
+- **Apuntado automático:** lo que te toca > el jefe si está a tiro > el enemigo más cercano > (sin enemigos) roca o cofre. El apuntado manual existe pero es **sólo un extra** (no una opción de primera clase). **Sin dash ni esquive**: se esquiva moviéndose.
+- **Ataques:** unos 98 en 7 familias (proyectil, cuerpo a cuerpo, rayo, orbes, nova, aura, potenciador), 5 niveles cada uno; cubren los 18 tipos. El pool de cada Pokémon sale de sus tipos y de su familia. Máximo **4 ataques distintos**; fusionar no libera hueco. Los potenciadores no hacen daño y nunca salen más de 2.
+- **Evolución de movimientos:** un ataque al nivel máximo evoluciona si cogiste la pasiva de su condición (Ascuas + Propulsión → Llamarada…): carta dorada.
+- **Pasivas:** 16, máximo **4 distintas**. Tienen **tope ×2** por rareza (en Sin fin, sin topes). Los topes ×2 se publicaron sin medir: el dueño pide medirlos (§14).
+- **Cartas de nivel:** 1 de 3; rareza común 55 % · rara 30 % · épica 12 % · legendaria 3 %. Rara ×1,2, épica ×1,5, legendaria ×2; la **suerte** mejora las probabilidades y la **maldición** las empeora. Descartes, rerrolls y Veto. La **Sobrefusión** da +8 % hasta ×8.
+- **Réplica** (copias de proyectil): máximo **+4 en partidas normales y +6 en Sin fin**, y **tope de 6 proyectiles**. Hoy el código permite +8 y el texto decía 3: se corrige (§14).
+- **Tabla de tipos suavizada:** ×1,6 / ×0,6 / ×0,3 en vez de ×2 / ×0,5 / ×0; dos tipos se multiplican, tope ×0,3–×2,4. Número amarillo si es muy eficaz, gris si no.
+- **Curación:** viene casi toda de la **comida** y la regeneración; el dueño está de acuerdo así (no hacen falta más cartas de curar).
+
+## 6. Mundo
+
+- Mapa de **250 × 250** con 3 biomas que rotan cada 4 minutos (Bosque Umbrío, Cueva Cristal, Volcán Ceniza), cada uno con su música; fundido de 2,6 s. **Lugares fijos desde el minuto 0**, niebla del mapa y **mapa grande** a pantalla completa (zoom con M / Y) y en la pausa.
+- Terreno: rocas (bloquean y se rompen), agua (frena ×0,6 / ×0,55), lava (quema, también a enemigos), árboles y cristales (bloquean disparos), cofres, hierba alta.
+- Extras: **altar de poder** (25 s de Furia, Rayo, Imán o Prisa), **manantial** (cura, se recarga en ~45 s), **cofre con candado** (3,5 s a su lado: monedas, tickets, nivel), **trampas** (veneno, pegajosa, explosiva).
+- **Encuentros** por todo el mapa: templos y santuarios (3D en Ultra), **Kecleon con su tienda**, huevos, Smeargle y la máquina (salen poco), maldiciones. En la tienda de partida se gastan unas 2.500 monedas por partida (vitaminas y suerte).
+- **Grietas legendarias** (5; desde el minuto 4, cada 30 s con 20 % creciente, 45 s abiertas): llevan a la arena de un legendario (2 min). Premio: ticket ×10 extra, 3 tickets y monedas, y logro. Perder: vuelves con el 30 % de vida y sin premio.
+- **Arenas por tipo** (18): cada una con paleta, decoración, terreno, clima y tema musical propios; el legendario elige la arena de uno de sus dos tipos. Inmunidades: Fuego a la lava, Veneno/Acero al veneno, Eléctrico/Tierra a la descarga, Hielo al hielo.
 
 | Tipo | Arena | Terreno | Clima |
 |---|---|---|---|
 | Normal | Pradera Eterna | columnas | — |
-| Fuego | Volcán Ígneo | ríos de lava (quema) | sol |
+| Fuego | Volcán Ígneo | ríos de lava | sol |
 | Agua | Gruta Marina | charcos (frenan) | lluvia |
-| Planta | Selva Esmeralda | ciénaga (frena mucho), árboles | — |
+| Planta | Selva Esmeralda | ciénaga, árboles | — |
 | Eléctrico | Central Voltio | charcos con descarga | lluvia |
-| Hielo | Glaciar Eterno | placas de hielo (resbalas) | nieve |
+| Hielo | Glaciar Eterno | placas de hielo | nieve |
 | Lucha | Dojo Ancestral | muchas columnas | — |
 | Veneno | Ciénaga Tóxica | charcos de veneno | — |
 | Tierra | Desierto Rojo | arenas movedizas | arena |
 | Volador | Pico Celeste | árboles-nube | — |
-| Psíquico | Templo Mental | cristales rosas, columnas | — |
-| Bicho | Bosque Colmena | ciénaga, mucha hierba | — |
-| Roca | Cantera Antigua | muchas columnas y rocas | arena |
+| Psíquico | Templo Mental | cristales, columnas | — |
+| Bicho | Bosque Colmena | ciénaga, hierba | — |
+| Roca | Cantera Antigua | columnas y rocas | arena |
 | Fantasma | Cementerio Sombrío | árboles muertos | niebla |
-| Dragón | Santuario Dragón | llamas dracónicas (queman) | — |
+| Dragón | Santuario Dragón | llamas dracónicas | — |
 | Siniestro | Callejón Oscuro | columnas | — |
-| Acero | Fortaleza de Acero | muchas columnas | — |
+| Acero | Fortaleza de Acero | columnas | — |
 | Hada | Bosque Encantado | árboles rosas, fuentes | — |
 
-Inmunidades al terreno: Fuego a la lava, Veneno/Acero al veneno,
-Eléctrico/Tierra a la descarga, Hielo al hielo. El legendario no sufre su arena.
+- **Climas** (evento raro; desde el minuto 2, 18 % por minuto, ~1 min): Sol (Fuego ×1,5, Agua ×0,5), Lluvia (Agua ×1,5, Eléctrico ×1,2, Fuego ×0,5), Tormenta de arena (Roca/Tierra/Acero ×1,3; el resto pierde vida sin llegar a KO), Nevada (Hielo ×1,5; el resto más lento) y Niebla (Fantasma/Hada/Psíquico ×1,3). Afecta a todos; en grupo lo decide el anfitrión.
 
-### 4.1 Climas (evento raro)
-Desde el minuto 2, cada minuto hay un 18% de que llegue un clima (~1 minuto):
+## 7. Enemigos y jefes
 
-| Clima | Efecto |
-|---|---|
-| Sol abrasador | Fuego ×1,5 · Agua ×0,5 |
-| Lluvia | Agua ×1,5 · Eléctrico ×1,2 · Fuego ×0,5 |
-| Tormenta de arena | Roca, Tierra y Acero ×1,3; el resto pierde un 1,2% de vida cada 2 s (nunca KO) |
-| Nevada | Hielo ×1,5; el resto pierde vida igual y va un 10% más lento |
-| Niebla | Fantasma, Hada y Psíquico ×1,3; la viñeta se cierra un poco |
+- **Enemigos:** de todas las generaciones, 6 tramos por estadísticas base; en cada partida se sortean 7 Pokémon por tramo. Mareas cada ~45 s. Tope de enemigos a la vez: 28 → 50 (min 6) → 64 (min 15) → 78, más 20 en oleadas; los que sobran salen **élite** (×1,6 vida y experiencia, ×1,25 daño).
+- **Jefes:** 13 (uno cada 2:30), Pokémon fuertes no legendarios con una variación aleatoria de ±22,5 s; cada uno suelta un ticket ×10 y un objeto. Durante el combate las oleadas bajan al 25 %. Los más duros hoy: Dragapult (se gana 1 de cada 3), Kommo-o, Koraidon, Deoxys.
+- **Lo que pide el dueño:** jefes **más peligrosos** (más fases o ataques firma, un «momento de peligro») **sin subir el daño de la horda**, pero **sin romper** los ataques difíciles de esquivar tipo Surf (pulso de 3): esos se quedan como están. Revisar **Dragapult** y **Phione (Danza Lluvia)**, que son los que más tumban.
+- **Estilo de combate enemigo:** mezcla de balas y hordas, pero **con menos ataques a distancia que ahora**.
+- **Personalidades** (cada tramo trae al menos 2): curandero (cura 15 % cada 3,5 s), escudo (35 % a 6 compañeros), invocador, kamikaze (explota con aviso de 1 s), rayo, zonas, abanico, saltador. Los ataques con aviso se ven antes en el suelo.
+- **IA que quiere el dueño (planificado, §14):** cada personalidad usa su habilidad con sentido; los **curanderos se colocan detrás de los tanques** y los curan; los **tiradores mantienen la distancia y huyen** si te acercas; **Agua y Fantasma aprovechan el terreno** (hoy ya: Agua nada, Tierra excava, Volador salta, Fantasma atraviesa paredes).
+- **Pathfinding:** campo de distancias (BFS) alrededor de cada jugador; sólo vuelan los que flotan en su sprite.
+- **Sentencia de Arceus** (min 30): final de Normal, no se gana (§4).
 
-Afecta a todos (tú y los enemigos). Cada bioma prefiere unos climas. Lo visual
-es suave: tinte leve y pocas partículas pixel. En grupo lo decide el anfitrión.
+## 8. Pokémon, shinies y compañeros
 
-### 4.2 Tabla de tipos (suavizada)
-La de los juegos, pero ×1,6 / ×0,6 / ×0,3 en vez de ×2 / ×0,5 / ×0 (con un
-solo ataque activo, una inmunidad total dejaría enemigos imposibles). Dos
-tipos se multiplican, con tope ×0,3–×2,4. Tus ataques usan el tipo del
-movimiento; los enemigos, su tipo principal (o el de su disparo). Número
-amarillo cuando es muy eficaz; gris si no (sin texto, para no cargar la pantalla).
+- 974 Pokémon (966 con sprite de SpriteCollab) y 29 iniciales elegidos por un test de personalidad (8 preguntas; el rasgo dominante decide).
+- **Naturalezas** (25), **habilidades legendarias**, **megaevoluciones** (62; Mega-Aro y megapiedras; para comprar la piedra hace falta la versión con mega del gacha; [docs/MEGAEVOLUCIONES.md](docs/MEGAEVOLUCIONES.md)) y movimientos **Z**.
+- **Shinies:** salvaje 1/4096 (si lo derrotas te lo quedas; brilla, doble vida, ×5 experiencia); gacha 1 %. Repetido: monedas. Compañero normal o shiny. **El dueño no quiere otra forma** de conseguirlos (ni garantía ni tienda).
+- **Pokémon sin arte:** no deben salir hasta tener el arte (planificado, §14: ahora pueden salir los 59 sin sprite y 8 shinies).
+- **Qué hace fuerte a un Pokémon** es difícil de ver (naturaleza, mega, habilidad, Z, objetos): el dueño pide **una ficha de «poder» en la Pokédex** que lo explique, y no recortar sistemas.
 
-## 5. Enemigos
+## 9. Progresión y economía
 
-- **De todas las generaciones.** 6 tramos por total de stats base; en cada run se
-  sortea un elenco de 7 Pokémon por tramo, así cada partida es distinta.
-- IA según tipos: persecución, embestida telegrafiada (`Charge` → `Attack`),
-  disparo a distancia o tanque.
-- **5 jefes** (min. 3, 6, 9, 12, 15): Pokémon fuertes **no legendarios**
-  (pseudolegendarios, Slaking...) al azar, cada vez más fuertes; cada uno suelta
-  un **ticket ×10**. Los legendarios sólo salen en las grietas. Durante un combate de jefe las oleadas bajan al 25%, no
-  hay mareas y suena el tema de jefe.
-- Mareas cada ~45 s. Tope de enemigos a la vez (`capAt`, spawner.js): 28 al principio → 50 en el minuto 6 → 64 en el
-  15 → 78 al final, y hasta 20 más en las oleadas; al llegar al tope, los
-  que siguen saliendo son élite (×1,6 vida y experiencia, ×1,25 daño).
-- **Pathfinding:** campo de distancias (BFS) alrededor de cada jugador; los que
-  caminan rodean rocas, paredes y charcos peligrosos. Sólo vuelan por encima
-  los que **flotan en su sprite** (`hv` en sprites-meta, tools/hover_flags.py):
-  Rowlet o Pidgey caminan aunque sean Voladores; Gastly o Zubat flotan.
+- **Monedas** al acabar: tiempo/5 + derrotados/4 + 80 por jefe + recogidas, por Fortuna. Cuenta nueva: 500.
+- **Mejoras permanentes por Pokémon** (23, p. ej. Vitalidad, Fuerza, Zancada, Reflejos, Coraza, Síntesis, Imán, Sabiduría, Fortuna, Repertorio, Réplica…): sólo cuentan al jugar con él. **El dueño quiere que haya que invertir en cada Pokémon** (sin compartir ni descuentos).
+- **Objetos equipables** (uno por partida, 31 en total entre equipables y de tienda): los sueltan los jefes, los cofres con candado y a veces los normales.
+- **Tickets del gacha:** 1 cada 100 s de partida y 1 por jefe (ticket ×10), con tope por partida; también por misiones, logros y cofres con candado. En grupo son del equipo.
+- **Gacha por región** (Kanto, Johto, Hoenn, Sinnoh, Teselia, Kalos, Alola, Galar, Paldea), cada banner con sus Pokémon, 3 destacados y su pity (70 tiradas sin legendaria). Rarezas 45 / 30 / 17 / 6,5 / 1,5 %; ×10 garantiza al menos una épica; tragaperras pixel art. **Decisión del dueño: sólo con tickets, no con monedas** (se revierte el cambio de 25 monedas por entrada). Hay que **reequilibrar las rarezas** de las regiones casi vacías (Galar sólo tiene 4 poco comunes).
+- **Tienda de Kecleon** (aldea): 8 MT diarias, mentas, cápsulas, cristales y pulseras Z. **Kecleon en partida:** hoy cuesta lo que te llevarías a casa y confunde; el dueño pide mostrar el **coste real** («te llevarás X menos»).
+- **Misiones** (3 diarias, 2 semanales, una diaria cambiable), **46 logros** con medalla y título, perfil público. Las misiones no se han revisado con los jefes nuevos: el dueño pide revisarlas y proponer cambios. No echa de menos ningún logro.
+- **Ranking** (Solo/Grupo; día, semana, mes, año, histórico; amigos; por Pokémon). Sin ranking del Desafío del día de momento.
 
-### 5.1 Personalidades
-En cada run, cada tramo de enemigos trae al menos 2 con personalidad (1 en el
-primero, para ir aprendiendo). Los ataques "con aviso" se ven antes en el suelo.
+## 10. Cooperativo y cuentas
 
-| Personalidad | Quién | Qué hace |
-|---|---|---|
-| Curandero | Chansey, Blissey, Audino, Clefairy... | Cura un 15% a los de alrededor cada 3,5 s |
-| Escudo | Shuckle, Bronzong, Mr. Mime, Bastiodon... | Escudo del 35% de vida a 6 compañeros |
-| Invocador | Nidoqueen, Vespiquen, Golbat, Gyarados... | Llama a 2 de su manada (Nidoran, Combee...) |
-| Kamikaze | Voltorb, Electrode, Koffing, Geodude... | Se acerca y explota (aviso de 1 s) |
-| Rayo | Eléctrico, Psíquico, Dragón, Hielo (algunos) | Rayo con franja de aviso |
-| Zonas | Fuego, Tierra, Veneno (algunos) | Círculos bajo tus pies que estallan |
-| Abanico | Agua, Planta, Bicho, Hada (algunos) | 3 disparos en abanico (5 más adelante) |
-| Saltador | Lucha, Tierra, Normal, Roca (algunos) | Salta y cae donde estabas |
+- Hasta 4 jugadores por **WebRTC en estrella** al anfitrión, **sólo conexión directa** (STUN de Google; sin TURN ni relevo, por coste). El anfitrión lleva enemigos, experiencia y reloj; cada uno su Pokémon. La partida se pausa mientras todos eligen carta; revivir tarda 3 s; flechas hacia los compañeros.
+- Escalado: ×(1 + 0,75·(n−1)) enemigos, ×(1 + 0,3·(n−1)) vida; la experiencia se divide entre (1 + 0,6·(n−1)).
+- **El dueño acepta** que sin TURN no conecten todas las redes (NAT simétrico, datos móviles) si el juego lo explica: mensaje «tu red no permite conexión directa» con consejos (planificado).
+- **Si el anfitrión se va**, la partida **pasa a otro jugador** en vez de acabar (planificado).
+- **Cuentas** con Firebase `pokesurvivor-paul` (Spark): correo/contraseña y Google; guardado local + nube con fusión; amigos por apodo; ranking. Invitado: no se guarda nada.
+- Sin probar con dos personas reales: el dueño lo prueba «de vez en cuando».
 
-## 6. Shinies
+## 11. Interfaz y arte
 
-- **Salvajes:** cada enemigo tiene **1/4096** de salir shiny (también los jefes).
-  Brilla, tiene el doble de vida, da ×5 de experiencia, no desaparece aunque te
-  alejes y una flecha en el borde de la pantalla te indica dónde está.
-  **Si lo derrotas, te lo quedas** (y la versión normal si no la tenías). Si ya
-  tenías ese shiny, +300 monedas.
-- **Gacha:** 1 de cada 100 tiradas sale shiny. Shiny repetido = triple de monedas.
-- **Colección:** en la ficha de un Pokémon cuyo shiny tienes hay un selector
-  **Normal / Shiny**; eliges compañero en la versión que quieras.
-- 958 de los 966 Pokémon con sprite (en el juego hay 974, con megas y formas) tienen sprite shiny auténtico de SpriteCollab.
+- **Interfaz vectorial «Raíces vivas»** (Grenze y Alegreya Sans, musgo y corteza; [docs/DISENO.md](docs/DISENO.md)) sobre un **mundo en pixel art** y 3D opcional en Ultra. El dueño **mantiene la mezcla**.
+- Sin emojis como iconos: iconos pixel art (tipo y familia de cada movimiento).
+- **Cartas de nivel más simples** (planificado): ajuste «cartas simples / detalladas» y aviso de sinergia en la carta («evoluciona X»).
+- **Tablón «Ir a…»** en la aldea (atajos a cualquier pantalla), planificado.
+- Arte nuevo sólo con **pxl** y [docs/ESTILO-ARTE.md](docs/ESTILO-ARTE.md); **nunca PixelLab**. El arte extraído de los juegos (CHUNSOFT, tilesets de Exploradores del Cielo) **no se quita por ahora**.
 
-## 7. Progresión
+## 12. Música y sonido
 
-### 7.1 Pokémonedas
-Al terminar una run: `tiempo/5 + derrotados/4 + 80 por jefe + monedas recogidas`,
-multiplicado por la mejora Fortuna. Cuenta nueva: 500 de regalo.
+- Música compuesta en código y tocada por un sintetizador Web Audio (cero ficheros): aldea, un tema por bioma, jefe, grietas y Sentencia. **El dueño: basta como está.** Efectos por familia de ataque, golpes, monedas, nivel, gacha…
+- Volumen de música y efectos y silencio en la barra y en la pausa.
+- **Planificado:** marca y sonido comunes para los encuentros cercanos (Kecleon, templo, altar).
 
-Las monedas sirven para las **mejoras**; el gacha va con tickets.
+## 13. Avisos, efectos y accesibilidad (planificado)
 
-### 7.2 Mejoras permanentes — de cada Pokémon
-Vitalidad, Fuerza, Zancada, Reflejos, Coraza, Síntesis, Imán, Sabiduría, Fortuna
-y **Repertorio (empezar con 2 movimientos)**. Cada Pokémon tiene las suyas y
-sólo cuentan cuando juegas con él (en la pantalla de Mejoras se elige cuál).
-Las que se compraron cuando eran de la cuenta pasaron al compañero de entonces.
+- **Números de daño opcionales** con tamaño y densidad ajustables.
+- **Modo calma** ampliado con intensidad de efectos.
+- **Resaltar los avisos del suelo** (contraste y tamaño).
+- **Aviso de «calidad bajada automáticamente».**
+- **Dureza real al elegir dificultad** (vida y daño que lleva cada una).
+- No se quiere indicador de amenaza del director, ni densidad de balas separada de la dificultad, ni variación musical.
 
-### 7.2a Objetos equipables (uno por run)
-Restos, Cinta Elección, Garra Rápida, Banda Focus, Cascabel Concha, Moneda
-Amuleto, Huevo Suerte, Vidasfera, Pañuelo Elección, Casco Dentado y Chaleco
-Asalto. Los sueltan **todos los jefes**, los cofres con candado (50%) y a veces
-los normales (8%). Si ya llevas uno, eliges (en solitario el juego se para).
+## 14. Lo que el dueño pidió y aún no está hecho
 
-### 7.2c Evolución de movimientos
-Un movimiento al nivel máximo evoluciona si en esa run has cogido su mejora de
-condición (Ascuas + Propulsión → Llamarada, Burbuja + Carrera → Surf...): sale
-una **carta dorada** (siempre, si está lista). Los 47 de ataque evolucionan.
+Detalle y orden en [docs/IDEAS.md](docs/IDEAS.md).
+- Medir los topes ×2 de las pasivas y el rendimiento de Sin fin (escena `sinfin-30min`).
+- Réplica: +4 / +6 y tope de 6 proyectiles; corregir el texto.
+- Cartas simples/detalladas con aviso de sinergia.
+- Gacha sólo con tickets; reequilibrar rarezas vacías (Galar); que no salgan Pokémon sin arte.
+- Ficha de poder en la Pokédex; dureza real en la ventana de dificultad; tablón «Ir a…»; coste real de Kecleon en partida.
+- Números de daño opcionales; modo calma con intensidad; avisos del suelo resaltados; marca y sonido para encuentros; aviso de calidad bajada.
+- Jefes con más peligro; revisar Dragapult y Phione; revisar misiones; IA de personalidades; menos ataques a distancia; bot a ~6 min.
+- Cooperativo: pasar el anfitrión a otro jugador; mensaje de red sin conexión directa.
 
-### 7.2d Misiones, logros y perfil
-- **3 diarias + 2 semanales** (premio en tickets y monedas); una diaria se puede
-  cambiar al día. Mismas misiones en cualquier ordenador (semilla por cuenta).
-- **Logros** con medalla (bronce, plata, oro), premio y a veces **título**;
-  uno por cada **legendario** vencido en una grieta.
-- **Perfil público** (desde el ranking o la lista de amigos): 3 favoritos,
-  título, mejores marcas y las 8 mejores medallas.
+## 15. Bloque 10: versión nativa de Windows (por empezar)
 
-### 7.2b Tickets del gacha
-- **Ticket** (×1): cada Pokémon derrotado tiene 1/400 de soltar uno; los cofres
-  con candado dan 1-3.
-- **Ticket ×10**: los jefes, el legendario de la grieta (2) y, a veces, los
-  cofres con candado.
-- En grupo los tickets son del equipo: todos se llevan los que se recogen.
+El dueño dijo «quiero empezar a hacerla» y aclaró (10-12) que quiere una **versión nativa** (no la envoltura web actual). No se empieza hasta que lo pida. Preguntas abiertas para ese bloque (motor, qué se reutiliza de la web, datos y guardado, actualización, mando, publicación con etiqueta `win-v*`) están en [docs/IDEAS.md](docs/IDEAS.md).
 
-### 7.3 Gacha — un banner por región
-Kanto, Johto, Hoenn, Sinnoh, Teselia, Kalos, Alola, Galar y Paldea, cada uno con
-**sus Pokémon, sus 3 destacados y su propio pity**.
+## 16. Lo que la nube no puede probar
 
-| Rareza | Prob. | Repetido devuelve |
-|---|---|---|
-| Común | 45% | 15 |
-| Poco común | 30% | 30 |
-| Rara | 17% | 60 |
-| Épica | 6,5% | 120 |
-| Legendaria | 1,5% | 300 |
-| *Shiny* | *1% (cualquier rareza)* | *×3* |
-
-- Tirada ×1: 1 ticket · ×10: **10 tickets normales o 1 ticket ×10** (dos botones,
-  eliges con qué pagar), con **al menos una
-  Épica** garantizada. Los repetidos siguen dando monedas.
-- **Animación: tragaperras pixel art** (palanca, 3 rodillos, bombillas). Los
-  símbolos son la rareza: Poké, Super, Ultra, Lujo y Master Ball
-  (Legendaria) y la estrella roja (shiny); con Épica o mejor el último rodillo se hace
-  esperar. La ×10 son 10 tiradas rápidas que caen a la bandeja. Clic = acelerar.
-- **Pity:** a las 70 tiradas sin Legendaria en un banner, la siguiente lo es.
-- Algunas regiones tienen rarezas casi vacías (Galar sólo tiene 4 Poco comunes);
-  si una rareza no tiene Pokémon en ese banner, sale la más cercana.
-
-## 8. Música y sonido
-
-Compuesto para el juego y tocado por un sintetizador Web Audio (flauta, marimba,
-guitarra punteada, bajo, pad, lead y batería, con reverb). Cero ficheros.
-
-| Tema | Dónde | Estilo |
-|---|---|---|
-| Aldea | Menús | Fa mayor, 100 bpm con swing, flauta y marimba |
-| Bosque | Run (bosque) | Re menor aventurero, 122 bpm |
-| Cueva | Run (cueva) | La menor misterioso, 92 bpm, campanitas |
-| Volcán | Run (volcán) | Mi frigio tenso, 132 bpm |
-| Jefe | Combate de jefe | Mi menor intenso, 150 bpm |
-
-- Efectos para botones, cada familia de ataque (con tono según el tipo),
-  golpes, caídas, experiencia (sube de tono en racha), monedas, nivel, jefe,
-  shiny, roturas, gacha (caída, sacudidas, estallido según rareza).
-- Volumen de música y efectos y botón de silencio en la barra superior y en la
-  pausa; se recuerda en el navegador.
-- Medido: los 5 temas a la par (RMS 0,075–0,09), sin saturar ni con jefe + combate.
-
-## 9. Interfaz
-
-- **Sin emojis.** Iconos pixel art dibujados en código (`js/ui/icons.js`):
-  cada movimiento lleva el **emblema de su tipo** (18) + una **insignia de su
-  familia**; más corazón, guante, bota, reloj, escudo, brote, imán, libro,
-  moneda, cartas, baya, bomba, estrella, destello shiny, corona, Poké Ball…
-- Siempre a múltiplos enteros de su resolución, para que el píxel quede nítido.
-
-## 10. Técnica
-
-- HTML + CSS + JavaScript vanilla sobre Canvas 2D, sin dependencias en el juego. Se edita `dev.html`
-  y `js/`; `tools/build.js` genera `index.html`, `js/app.min.js` y `version.json`.
-- **Sprites:** [SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 966
-  Pokémon × 7 animaciones × 8 direcciones, normal y shiny, en `assets/pokemon/`
-  (76 MB, PNG con paleta sin pérdida). **CC BY-NC 4.0: uso no comercial y
-  atribución** (114 artistas en `CREDITS.md`).
-- **Datos:** stats y nombres en español bajados **una vez** de PokeAPI.
-- **Fuente:** Pixelify Sans (OFL).
-- Los ficheros generados se rehacen con los scripts de `tools/`.
-
-## 11. Pendiente
-
-- [x] Efectividades de tipo en el daño (hechas)
-- [ ] Gráficos propios para los proyectiles (ahora son orbes de color)
-- [ ] Movimientos propios por Pokémon (ahora salen de sus tipos)
-- [x] Controles táctiles / mando (hechos)
-- [ ] 59 Pokémon sin sprite en SpriteCollab (sobre todo gen 5, 8 y 9)
-
----
+iPhone real, la app de Windows con mando físico, el cooperativo con dos personas, una partida completa de principio a fin y un Sin fin largo (rendimiento). El dueño probará iPhone, mando y cooperativo más adelante. En los informes se escribe siempre «sin probar».
 
 ## Registro de decisiones
 
-**2026-10-07 · primera versión**
-- Stack vanilla + Canvas. 1 movimiento activo que se cambia con 1–4. Combate primero.
+**2026-10-07 · inicio.** Stack vanilla + Canvas. Todo en local (sin API en ejecución). Sprites de Mundo Misterioso. Mapa de arena abierta con obstáculos. Todas las generaciones; gacha por región; shinies; música compuesta en código; sin emojis. Firebase para cuentas y guardado; código abierto.
 
-**2026-10-07 · segunda versión**
-- Todo en local: fuera la API en tiempo de ejecución.
-- Sprites de Mundo Misterioso (SpriteCollab) con animaciones de ataque.
-- Tiles pintados en código (los de PMD sólo existen ripeando la ROM).
-- Mapa: **arena abierta con obstáculos** (no salas y pasillos estrictos de PMD).
-- Guardado: `localStorage` detrás de una capa de datos única.
+**2026-10-23.** Se pasa al proyecto Firebase `pokesurvivor-paul` en plan Spark. Nunca Identity Platform ni Blaze.
 
-**2026-10-07 · tercera versión**
-- **Todas las generaciones** (966 con sprite). Gacha: **un banner por región**.
-- **Shinies:** 1/4096 salvaje, 1/100 en gacha; el compañero se elige en versión
-  normal o shiny desde la colección.
-- **Música compuesta en código** (no se puede usar la de Nintendo) + efectos.
-- **Fuera los emojis**: iconos pixel art propios.
+**2026-10-31 / 11-01 (2.0).** Escalado de enemigos por fuerza real y por nivel; ataques recortados y luego a la par; sin protección del principiante; tickets sólo por reloj y jefes; ranking con tablas nuevas; vínculos y fusiones como están; three.js sólo para el modo Ultra.
 
-**2026-10-07 · arreglo de combate**
-- Bug: los proyectiles nacían en el borde del Pokémon y avanzaban hasta 8 unidades
-  por fotograma, así que **los enemigos pegados al jugador eran inmunes** a todos
-  los movimientos de proyectil (en un survivor, casi siempre hay alguno pegado).
-  Ahora nacen en el centro y la colisión es barrida (todo el tramo del fotograma).
-  En la simulación de 10 min se pasó de 0 a 1 jefe derrotado por partida.
-- Vídeos de demostración en `videos/` (jefe, shiny salvaje, shiny en el gacha).
+**2026-11-05.** Sólo español e inglés.
 
-**2026-10-07 · efectos y retoques visuales**
-- **Ataques con sprites pixel art** (`js/entities/vfx.js`): 23 formas (llama,
-  gota, burbuja, hoja, rayo, cristal, roca, lodo, aguijón, estrella, viento,
-  telaraña, onda, media luna, sonido, impacto, zarpazo, mandíbulas, flecha,
-  esfera, bola sombra, corazón...) pintadas con la paleta de cada tipo y con
-  contorno como los sprites de PMD. Rayos como chorros (llamas, agua, zigzag
-  eléctrico, cristales), golpes como medialuna pixelada con extra (mandíbulas,
-  zarpazo, impacto, hojas/plumas), auras y potenciadores con partículas del
-  tipo, estelas (ascuas, gotas, burbujas de veneno, polvo...). Los disparos
-  enemigos usan el tipo del enemigo y llevan un aro rojo en el suelo.
-- **Mismo tamaño de píxel en toda la interfaz** (×2): los legendarios grandes
-  parecían de otro estilo porque se dibujaban a ×1. Los jefes, en múltiplos de 0,5.
-- **Shiny:** gema pixel art como marca y centelleos de píxeles animados.
-- **Compañero del menú:** recuadro oscuro con borde del color de su tipo.
-- **Apuntado:** los ataques a distancia priorizan al jefe; los cuerpo a cuerpo,
-  lo que tienes pegado.
+**2026-11-13.** Interfaz «Raíces vivas» elegida entre seis maquetas.
 
-**2026-10-07 · base de datos y publicación**
-- **Firebase** (Authentication + Firestore): cuentas con nombre + contraseña o
-  Google; la partida se sigue en cualquier ordenador. Copia local para jugar
-  sin conexión, escucha en tiempo real de otros ordenadores y **fusión** al
-  sincronizar (colecciones unidas, máximos en mejoras/estadísticas, monedas y
-  compañero de la versión más reciente). Reglas: cada jugador sólo accede a
-  `saves/{su uid}`. Las cuentas locales antiguas se suben al entrar con el
-  mismo nombre y contraseña. Probado con el emulador oficial en dos navegadores.
-- Sin configuración o abierto con doble clic, sigue en modo local.
-- **Aviso legal y privacidad** con contacto para retirar contenido y botón
-  para borrar la cuenta. Código abierto (MIT) en GitHub (JPTER78).
-- Medidas que NO se aplican a petición: renombrar sin "Pokémon" y quitar los
-  sprites ripeados de los juegos (los de CHUNSOFT).
+**2026-11-21.** Cada publicación de la web saca versión de escritorio con etiqueta `win-v*`.
 
-**2026-10-08 · nuevo nombre**
-- El juego pasa a llamarse **PokéSurvivor** (sin "Pokémon" en el nombre, como
-  PokéRogue o Showdown). Repositorio: `pokesurvivor`.
-- Firebase: proyecto nuevo **`pokesurvivor-jpter`** (Firestore en eur3, correo/
-  contraseña y Google activos, dominios `jpter78.github.io` y `localhost`). Los
-  proyectos `pokemon-survivors-jpter` y `asdaad-9e84f` se borraron (30 días
-  recuperables en Google Cloud).
+**2026-11-22.** Sólo existe la app de Rust para Windows (fuera Electron).
 
-**2026-10-09 · móvil y ajustes**
-- **Jugable en móvil y tablet, en horizontal** (en vertical sale "Gira el
-  móvil" y la partida se pausa). **Joystick flotante**: aparece donde pones el
-  dedo. Los iconos de ataque se tocan para cambiarlo (en PC también con clic) y
-  hay botón de pausa. Al cambiar de app, la partida se pausa sola.
-- La cámara asegura un alto mínimo de mundo en pantallas muy anchas.
-- Interfaz compacta en pantallas bajas (menú en dos columnas, barra superior
-  pequeña, la línea de créditos pasa a Ajustes → Acerca de).
-- **Ajustes** (PC y móvil): sonido; gráficos (calidad Auto/Alta/Media/Baja,
-  números de daño, menos sacudidas y destellos, FPS, pantalla completa);
-  controles (tamaño del joystick, teclas); cuenta (apodo fijo, nube, cerrar
-  sesión, borrar); acerca de (versión, créditos, aviso legal, contacto).
-- **Calidad automática**: baja efectos si el juego va a menos de 45 FPS.
-- **Instalable como app** (PWA: icono, pantalla completa, abre sin conexión).
-- Arreglos: el orbe extra de los movimientos de órbita al mejorarlos; sonido
-  que no arrancaba en móvil; los invocadores respetan el tope de enemigos;
-  aviso claro si un archivo del juego no llega a cargar.
+**2026-12-04.** Mapa de 250 × 250 (1.5, bloque L).
 
-**2026-10-09 · gastar lo mínimo de Firebase (plan gratuito)**
-- **Ranking con resumen**: un documento `lbs/{tabla}` con el top 50 por
-  tabla (1 lectura por pestaña en vez de ~52) y caché de 10 min en el
-  navegador; las marcas propias se recuerdan para no leer antes de escribir.
-  El filtro por Pokémon queda **sólo en el histórico** (la mitad de escrituras).
-- **"En línea" aproximado** por Firestore (`pres/`, latido cada 10 min, se lee
-  al abrir Amigos o la sala) e **invitaciones por Firestore** (`inv/`). La
-  Realtime Database sólo se conecta dentro de una sala: el tope de 100
-  conexiones del plan gratis ya no limita a los jugadores normales.
-- **Guardado en la nube** como mucho cada 30 s (y al cerrar), sin escucha en
-  vivo del propio documento; perfil público como mucho cada 10 min.
-- Medido en el emulador: ver todo el ranking dos veces pasó de 1.275 a 20
-  lecturas; terminar una partida de 12 a 3.
-- Menos Pokémon en pantalla pero más fuertes (×0,45 de cantidad, ×2,1 vida,
-  ×1,35 daño, ×2,6 experiencia) y sin textos de "¡Muy eficaz!".
+**2026-12-08/09.** Sin fin sin topes; Desafío del día; dificultad Fácil/Normal/Difícil; Repaso; mapa grande; pasivas con rareza y topes ×2; daltónico; Tienda Kecleon; Ajustes por apartados.
 
-**2026-10-08 · multijugador, amigos y ranking**
-- **Cooperativo hasta 4** con **lista de amigos** (no códigos de sala ni salas
-  públicas). Experiencia compartida y **cartas que esperan a todos**; un caído
-  se **revive** quedándose a su lado.
-- Conexión **WebRTC directa** con señalización por la **Realtime Database**
-  (nueva instancia `pokesurvivor-jpter-default-rtdb`, europe-west1), y **relé**
-  por esa misma base de datos si no se puede conectar directo. Sin servidor
-  propio ni TURN de pago.
-- **Apodo único** para amigos y ranking; las cuentas de Google lo eligen al
-  entrar (privacidad: no se enseña su nombre real).
-- **Ranking de tiempo aguantado**: Solo / Grupo, diario a histórico, amigos,
-  por Pokémon, tu puesto. El grupo sale entero en una fila.
-- Aviso de privacidad: en grupo los navegadores se conectan directamente y
-  pueden verse la IP (como en una videollamada).
-
-**2026-10-08 · mejoras por Pokémon, tickets, grietas e interactivos**
-- **Mejoras de cada Pokémon** (no de la cuenta); las ya compradas pasan al
-  compañero actual. Las monedas quedan sólo para mejoras.
-- **Gacha con tickets** que se ganan jugando (sin regalo inicial ni conversión
-  de monedas): ×1 de Pokémon normales (1/260), ×10 de legendarios (siempre) y jefes (1 de cada 3).
-- **Jefes casuales no legendarios**; los legendarios, sólo en las **grietas**
-  (arena aparte; perder te devuelve sin premio). En grupo viajáis todos.
-- **Altares, manantiales, cofres con candado y trampas**, en pixel art propio.
-- **Fundido** entre biomas en vez del cambio brusco.
-- Pokédex: campo `leg` (legendario o singular) de PokeAPI.
-
-**2026-10-08 · climas, tabla de tipos y tragaperras**
-- **Climas** como evento raro (sol, lluvia, arena, nieve, niebla), visual suave.
-- **Tabla de tipos suavizada** en los dos sentidos.
-- Gacha con **tragaperras pixel art** en vez de la Poké Ball.
-
-**2026-10-08 · arenas por tipo**
-- Bug: los legendarios (jefes = voladores) atravesaban las rocas de la arena y
-  no se les podía disparar (Celebi). Ahora chocan y no salen del círculo.
-- 18 arenas de grieta, una por tipo, con terreno que afecta y clima propio;
-  tema musical nuevo para la grieta.
-
-**2026-10-08 · iconos más Pokémon**
-- Shiny: **estrella roja** con destello (como la marca de shiny de los juegos),
-  en vez de la gema.
-- Rareza: ya no hay estrellas; cada rareza es su **Poké Ball** — Poké (Común),
-  Super (Poco común), Ultra (Rara), Lujo (Épica) y **Master (Legendaria)**.
-
-**2026-10-08 · cámara, rendimiento e IA**
-- Cámara un 20% más lejos (768 de ancho de mundo en vez de 640).
-- Rendimiento: el destello al golpear usaba `ctx.filter` (×95 más caro que una
-  silueta blanca precalculada, que es lo que se usa ahora); tope de 70 números
-  de daño; resolución interna ×1,5 como mucho; menos trabajo fuera de pantalla;
-  tope de enemigos con élites al llegar al tope (era de 280; hoy, 28-78: ver «Mareas» arriba).
-- Los enemigos rodean obstáculos; vuelan sólo los que flotan en su sprite.
-
-**2026-10-08 · misiones, logros, objetos, evoluciones y enemigos con personalidad**
-- Misiones 3+2, logros con premio y título, perfil público (todos lo ven).
-- Objetos equipables de un solo uso por run (cofres y jefes).
-- Evolución de movimientos: nivel máximo + condición, carta dorada.
-- Enemigos con personalidad: curanderos, escudos, invocadores y ataques con
-  aviso (rayos, zonas, kamikazes, abanico, saltos). Ajustados con un piloto
-  automático: la supervivencia media es parecida a la de antes (89 s frente a 60 s).
-
-**2026-10-10 · últimos detalles antes de la web**
-- Los Pokémon de tipo Agua no se frenan en el agua ni en el pantano.
-- Se sube de nivel la mitad de rápido (experiencia por nivel ×2).
-- Menos enemigos a la vez (tope 64) pero bastante más duros. Los que se quedan
-  atrás mientras corres se desvanecen y vuelven a salir por delante, así no se
-  forma la cola detrás y no se puede huir sin más. Un "corredor" por tramo
-  (rápido y frágil, va a donde vas a estar).
-- Jefes y legendarios con 4 ataques avisados (pisotón, embestida o salto, y dos
-  de lejos según su tipo: lluvia de zonas, rayos en abanico, anillo o abanico
-  de disparos). Alternan entre ir a por ti y pelear de lejos, y por debajo de
-  la mitad de vida se enfurecen. Más vida (×1,35) y daño (×1,2).
-- Grietas: flecha grande que late, con distancia y tiempo, y aviso propio al
-  abrirse.
-- Pantalla "Pulsa para empezar" (el navegador no deja sonar sin tocar nada) y
-  música también en el inicio de sesión y en las preguntas de personalidad.
-- 8 formas nuevas de atacar con los mismos gráficos: bumerán, cadena, minas,
-  meteoros, torreta, embestida, rastro y abanico corto. 7 movimientos pasan a
-  ellas (mismo id) y hay 12 nuevos (64 en total).
-- Anti-trampas: el servidor rechaza nivel y derrotados imposibles para el
-  tiempo; el juego vigila reloj, vida, velocidad, ataque, nivel, monedas y las
-  herramientas de prueba. Si algo no cuadra, la partida no cuenta para el
-  ranking ni los récords.
-- Eventos a mitad de partida cada 4-5 min (systems/events.js): horda de un tipo
-  (30 s), hora dorada (30 s, doble de experiencia y monedas) y Pokémon perdido
-  (lo llevas a la marca; cura, monedas, ticket y 1 de cada 5 se une a ti).
-  Duendes del tesoro 1-2 por partida: Meowth (monedas) o Gholdengo (ticket ×10;
-  Gimmighoul no tiene sprite). Huyen y se escapan a los 15 s. En grupo, todo
-  compartido.
-- Más tarde (10-10): subir de nivel otra vez la mitad de rápido (experiencia
-  por nivel ×4 respecto al original) y tickets ×1 más raros (1/400 en vez de 1/260).
-  Misiones de nivel 8/12/15 y logros de nivel 15 y 30 (antes 12/16/20, 20 y 40).
+**2026-12-10 · cuestionario.** Respuestas del dueño volcadas en este documento: Normal se pasa con un buen Pokémon y Difícil queda; objetivos 15 / 23 min y bot a ~6 min; progresión «algo»; sin tope del director; la Sentencia no se gana; jefes más peligrosos sin tocar Surf; menos ataques a distancia; sin dash; apuntado manual sólo extra; curación por comida; 4 ataques y 4 pasivas; Réplica +4 / +6 con tope de 6; gacha sólo con tickets; Kecleon con coste real; cartas más simples; mezcla de estéticas; arte extraído se queda; PWA sin Android; cooperativo con relevo de anfitrión; documentación (este GDD detallado, ESTADO como índice y diario en el vault, archivar lo viejo, lista de ideas). Bloque 10: versión nativa de Windows.
