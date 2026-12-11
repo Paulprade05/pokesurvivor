@@ -69,7 +69,7 @@ G.Camera = {
   },
 
   kick(amount) {
-    if (G.Settings.get('calm')) amount *= 0.25;      // "menos sacudidas"
+    if (G.Settings.get('calm')) amount *= [0.5, 0.25, 0][(G.Settings.get('calmLvl') || 2) - 1];      // "menos sacudidas"
     this.shake = Math.min(1.2, this.shake + amount);
   },
 
