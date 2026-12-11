@@ -30,6 +30,8 @@ mod firmas;
 mod horda;
 mod estados;
 mod jefes;
+mod mech;
+mod mech_psiquico;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -437,6 +439,8 @@ pub struct FoeShot {
     pub r: f32,
     pub typ: String,
     pub physical: bool,
+    /// Marcas de los ataques únicos (mech.rs F_*).
+    pub flags: u8,
 }
 
 #[derive(Clone, Debug)]

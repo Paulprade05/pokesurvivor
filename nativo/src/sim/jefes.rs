@@ -676,6 +676,7 @@ impl World {
             r,
             typ: e.types.first().cloned().unwrap_or_default(),
             physical: e.physical,
+            flags: 0,
         });
     }
 

@@ -22,6 +22,31 @@ pub struct Cast {
     pub st: MoveStats,
     /// Daño de un golpe: dmg × ataque del Pokémon (atkFor, con danzas) × Potencia.
     pub dmg: f32,
+    /// Evolucionado (m.evolved): su mecánica única cambia.
+    pub evolved: bool,
+    /// Golpe de segunda (sub3 de la web): no vuelve a llamar a los ganchos de su mecánica.
+    pub sub: bool,
+    /// Los números de su mecánica única (wave, conf, lift...).
+    pub x: Rc<crate::datos::Xn>,
+}
+
+impl Cast {
+    /// Un número de su mecánica (o `d`).
+    pub fn num(&self, k: &str, d: f32) -> f32 {
+        self.x.get(k).and_then(|v| v.first().copied()).unwrap_or(d)
+    }
+    /// El elemento `i` de una lista de su mecánica (o `d`).
+    pub fn arr(&self, k: &str, i: usize, d: f32) -> f32 {
+        self.x.get(k).and_then(|v| v.get(i).copied()).unwrap_or(d)
+    }
+    /// El mismo ataque sin sus ganchos (sub3).
+    pub fn sub3(&self) -> Rc<Cast> {
+        Rc::new(Cast { sub: true, ..self.clone() })
+    }
+    /// El mismo ataque con otro tipo (asType).
+    pub fn as_type(&self, t: &str) -> Rc<Cast> {
+        Rc::new(Cast { typ: t.to_string(), ..self.clone() })
+    }
 }
 
 /// Distancia entre ondas de un terremoto (QSTEP).
@@ -86,6 +111,11 @@ pub struct Shot {
     pub bounce: i32,
     pub orb: Option<Orb>,
     pub knock: f32,
+    /// Marcas (mech.rs F_*: ya pasó por un Campo Psíquico...).
+    pub flags: u8,
+    /// Lo que lleva por su mecánica única (pp) y si ya se le ha puesto.
+    pub mx: Option<super::mech::MxShot>,
+    pub mx_init: bool,
 }
 
 impl Shot {
@@ -116,6 +146,9 @@ impl Shot {
             bounce: c.st.bounce as i32,
             orb: None,
             knock: c.st.knock,
+            flags: 0,
+            mx: None,
+            mx_init: false,
         }
     }
 }
@@ -155,6 +188,8 @@ pub enum FieldKind {
     Flask { from: V2, to: V2, fall: f32 },
     Puddle { tick: f32, r0: f32 },
     Shower { left: i32, k: i32, every: f32, next: f32 },
+    /// Campo propio de un ataque único (mech.rs).
+    Mx(super::mech::MxF),
 }
 
 #[derive(Clone, Debug)]
@@ -258,9 +293,9 @@ impl World {
     pub fn baked(&self, i: usize) -> Option<Cast> {
         let om = self.player.moves.get(i)?;
         let m = self.datos.mv(&om.id)?;
-        let base = match (&m.evo, om.evolved) {
-            (Some(e), true) => e.st,
-            _ => *m.lvls.get(om.lvl.max(1) as usize - 1)?,
+        let (base, x) = match (&m.evo, om.evolved) {
+            (Some(e), true) => (e.st, e.x.clone()),
+            _ => (*m.lvls.get(om.lvl.max(1) as usize - 1)?, m.xl.get(om.lvl.max(1) as usize - 1).cloned().unwrap_or_default()),
         };
         let mut st = base;
         let p = &self.player;
@@ -297,6 +332,9 @@ impl World {
             stat: m.stat.clone(),
             st,
             dmg,
+            evolved: om.evolved && m.evo.is_some(),
+            sub: false,
+            x,
         })
     }
 
@@ -367,13 +405,56 @@ impl World {
         if e.hp <= 0.0 {
             return 0.0;
         }
-        let raw = dmg * datos.type_mult(&c.typ, &e.types) * e.taken(&c.cat) * if crit { cm } else { 1.0 };
+        let base = dmg * datos.type_mult(&c.typ, &e.types) * e.taken(&c.cat);
+        // Estados (hitPre): empapado, congelado (×1,5 y se rompe), dormido (un golpe fuerte lo despierta ×1,25).
+        let mut k = 1.0;
+        let mut wet = false;
+        let mut ended: Vec<super::estados::K> = vec![];
+        if let Some(s) = e.sts.as_mut() {
+            use super::estados::K;
+            if s.has(K::Wet) {
+                wet = true;
+                if c.typ == "electric" {
+                    k *= 1.4;
+                } else if c.typ == "fire" {
+                    k *= 0.6;
+                    s.s[K::Wet as usize] = None;
+                }
+            }
+            if s.get(K::Freeze).is_some_and(|f| f.age > 0.25) {
+                k *= 1.5;
+                ended.push(K::Freeze);
+            }
+            if s.has(K::Sleep) && base * k > 0.15 * e.hp_max {
+                k *= 1.25;
+                ended.push(K::Sleep);
+            }
+        }
+        for kk in ended {
+            self.enemies[ei].st.stun_t = 0.0;
+            self.st_end(ei, kk);
+        }
+        let mut crit = crit;
+        if !c.sub {
+            k *= self.mech_k(c, ei, base * k);
+            let x = self.mech_crit(c, ei);
+            crit = crit || x >= 1.0 || (x > 0.0 && self.rng.next_f32() < x);
+        }
+        let e = &mut self.enemies[ei];
+        let raw = base * k * if crit { cm } else { 1.0 };
         hit_enemy(e, raw, now, &c.st);
         let id = e.id;
         if knock > 0.0 && !e.boss && dir.len() > 0.0 {
             e.kv = e.kv.add_scaled(dir.norm(), knock);
         }
         self.note_dmg(id, raw);
+        // Hielo sobre empapado: congela.
+        if c.typ == "ice" && wet && self.enemies[ei].st_has(super::estados::K::Wet) && self.enemies[ei].hp > 0.0 {
+            self.st_add(ei, super::estados::K::Freeze, 0.9, 0.0, Default::default());
+        }
+        if !c.sub {
+            self.mech_after(c, ei, raw, crit);
+        }
         raw
     }
 
@@ -385,7 +466,7 @@ impl World {
         }
     }
 
-    fn fx(&mut self, kind: FxKind, pos: V2, life: f32, typ: &str) {
+    pub(super) fn fx(&mut self, kind: FxKind, pos: V2, life: f32, typ: &str) {
         if self.fx.len() < 400 {
             self.fx.push(Fx { kind, pos, t: 0.0, life, typ: typ.to_string() });
         }
@@ -519,6 +600,10 @@ impl World {
 
     /// Lanza el ataque según su familia (combat.js run).
     fn run(&mut self, i: usize, c: Rc<Cast>, target: Option<usize>, cd: f32) {
+        // Ataque único: su mecánica en vez de (o además de) su familia.
+        if self.mech_cast(&c, target) == Some(true) {
+            return;
+        }
         let pp = self.player.pos;
         let aim = self.player.aim;
         let s = c.st;
@@ -1021,7 +1106,14 @@ impl World {
         let c = f.c.clone();
         let s = c.st;
         let typ = c.typ.as_str();
+        if matches!(f.kind, FieldKind::Mx(_)) {
+            return self.mech_field(f);
+        }
+        if matches!(f.kind, FieldKind::Puddle { .. }) {
+            self.mech_field_extra(f);
+        }
         match &mut f.kind {
+            FieldKind::Mx(_) => false,
             FieldKind::Mine { arm } => {
                 let armed = f.t >= *arm;
                 let trig = armed && self.enemies.iter().any(|e| e.hp > 0.0 && e.pos.sub(f.pos).len() <= 14.0 + e.r);
@@ -1563,6 +1655,14 @@ impl World {
                     continue;
                 }
             }
+            if !p.mx_init {
+                p.mx_init = true;
+                p.mx = World::mech_pp(&p.c);
+            }
+            if p.mx.is_some() && self.mech_shot_upd(p) {
+                p.life = -1.0;
+                continue;
+            }
             self.shot_hits(p);
         }
         shots.append(&mut self.shots);
@@ -1651,7 +1751,11 @@ impl World {
                 p.hit.push(id);
             }
             let dir = if p.vel.len() > 0.0 { p.vel } else { e.pos.sub(self.player.pos) };
-            self.hit(ei, p.dmg, &c, dir, p.knock);
+            let k = self.mech_shot_k(p, ei);
+            self.hit(ei, p.dmg * k, &c, dir, p.knock);
+            if p.mx.is_some() || World::mech_pp(&c).is_none() {
+                self.mech_shot_hit(p, ei);
+            }
             if c.st.drain > 0.0 {
                 self.player.hp = (self.player.hp + c.st.drain).min(self.player.hp_max);
             }
@@ -1760,6 +1864,7 @@ impl World {
                 }
             }
         }
+        self.mech_looks(&mut out);
         for f in &self.fx {
             let a = (1.0 - f.t / f.life).clamp(0.0, 1.0);
             let k = (f.t / f.life).clamp(0.0, 1.0);

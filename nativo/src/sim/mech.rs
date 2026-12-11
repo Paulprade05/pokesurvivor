@@ -1,0 +1,378 @@
+//! Motor de los ataques únicos (combat.js `MECH[id]`): cada ataque con mecánica propia la lanza aquí en vez de
+//! (o además de) su familia, y puede cambiar sus golpes (×daño, crítico, lo de después) y sus disparos.
+//!
+//! Ganchos (los mismos nombres que la web):
+//! - `cast`: lo lanza en lugar de su familia (`Some(false)`: además, la familia).
+//! - `pp`: lo que llevan sus disparos (`MxShot`); `shot_upd` cada paso; `shot_hit` al golpear (onHit/afterP);
+//!   `shot_k` × al daño del disparo.
+//! - `k`, `crit`, `after`: × al daño de un golpe suyo, crítico de más y lo de después.
+//! - Campos propios: `FieldKind::Mx` con su `MxF` (etiqueta y números); `field` cada paso; sus figuras en `looks`.
+//!   `field_extra`: lo que añade a un campo de su familia (Campo Psíquico).
+//!
+//! Los ataques van por tipos en mech_*.rs (como los bloques de combat.js).
+
+use super::ataques::{Cast, Field, FieldKind, Look, Shot};
+use super::estados::{K, StO};
+use super::*;
+use std::rc::Rc;
+
+/// Lo que lleva un disparo con mecánica propia (las propiedades sueltas de la web: wa, wf, pa, amp...).
+#[derive(Clone, Debug, Default)]
+pub struct MxShot {
+    pub tag: &'static str,
+    pub a: f32,
+    pub b: f32,
+    pub c: f32,
+    pub d: f32,
+    pub v: V2,
+}
+
+/// Un campo propio de un ataque único (los `addField` de la web): etiqueta y sus números.
+#[derive(Clone, Debug, Default)]
+pub struct MxF {
+    pub tag: &'static str,
+    /// Enemigos (por id) que lleva: tocados, levantados...
+    pub ids: Vec<u32>,
+    /// Parejas (lanzado, contra quién).
+    pub pairs: Vec<(u32, Option<u32>)>,
+    /// Puntos (pilares de Géiser Fotónico...) con su ancho.
+    pub pts: Vec<(V2, f32)>,
+    pub a: f32,
+    pub b: f32,
+    pub k: i32,
+    pub done: bool,
+    pub done2: bool,
+    pub tick: f32,
+}
+
+/// Bits de `Shot::flags` y `FoeShot::flags`.
+pub const F_TERRAIN: u8 = 1;
+pub const F_MIST: u8 = 2;
+
+impl World {
+    // ---------------- ganchos ----------------
+
+    /// Lo lanza con su mecánica → Some(true) hecho; Some(false) además su familia; None: sin mecánica propia.
+    pub(super) fn mech_cast(&mut self, c: &Rc<Cast>, target: Option<usize>) -> Option<bool> {
+        if c.sub {
+            return None;
+        }
+        match c.id.as_str() {
+            "psybeam" => Some(self.psybeam(c)),
+            "psychic" => Some(self.psychic_tk(c)),
+            "psycho-cut" => Some(self.psycho_cut(c)),
+            "extrasensory" => Some(self.extrasensory(c)),
+            "photon-geyser" => Some(self.photon_geyser(c, target)),
+            _ => None,
+        }
+    }
+
+    /// Lo que llevan sus disparos (pp).
+    pub(super) fn mech_pp(c: &Cast) -> Option<MxShot> {
+        if c.sub {
+            return None;
+        }
+        match c.id.as_str() {
+            "confusion" => Some(MxShot { tag: "wave", a: c.arr("wave", 0, 24.0), b: c.arr("wave", 1, 7.0), ..Default::default() }),
+            "mist-ball" => Some(MxShot { tag: "mist", ..Default::default() }),
+            _ => None,
+        }
+    }
+
+    /// Cada paso de un disparo con mecánica (después de moverse) → true: se acaba.
+    pub(super) fn mech_shot_upd(&mut self, p: &mut Shot) -> bool {
+        let Some(mx) = p.mx.as_mut() else { return false };
+        match mx.tag {
+            // Onda: se aparta de su línea amp·sin(f·t).
+            "wave" => {
+                let sp = p.vel.len().max(1.0);
+                let n = V2::new(-p.vel.y / sp, p.vel.x / sp);
+                let o = mx.a * (mx.b * p.t * 1.3).sin();
+                let d = o - mx.c;
+                p.pos = p.pos.add_scaled(n, d);
+                mx.c = o;
+                false
+            }
+            "pend" => self.pend_upd(p),
+            _ => false,
+        }
+    }
+
+    /// × al daño de un golpe de un disparo suyo (hitK).
+    pub(super) fn mech_shot_k(&self, p: &Shot, ei: usize) -> f32 {
+        let e = &self.enemies[ei];
+        match p.c.id.as_str() {
+            "psycho-cut" if p.c.evolved && e.fa.shield > 0.0 => 1.5,
+            _ => 1.0,
+        }
+    }
+
+    /// Un disparo suyo acaba de golpear a `ei` (onHit / afterP).
+    pub(super) fn mech_shot_hit(&mut self, p: &mut Shot, ei: usize) {
+        let c = p.c.clone();
+        if c.sub {
+            return;
+        }
+        match c.id.as_str() {
+            "confusion" => {
+                if c.evolved && self.enemies[ei].st_has(K::Confuse) {
+                    if self.st_add(ei, K::Control, 2.5, 0.0, StO::default()) {
+                        let (pos, r) = (self.enemies[ei].pos, self.enemies[ei].r);
+                        self.fx_ring(pos, r * 2.5, "psychic");
+                    }
+                } else {
+                    self.confuse_on(ei, &c, 0.25, 1.5);
+                }
+            }
+            "psycho-cut" => {
+                if c.evolved && self.enemies[ei].fa.shield > 0.0 {
+                    self.enemies[ei].fa.shield = 0.0;
+                    self.enemies[ei].fa.shield_t = 0.0;
+                }
+            }
+            "mist-ball" => {
+                let at = self.enemies[ei].pos;
+                self.mist_at(&c, at);
+            }
+            _ => {}
+        }
+    }
+
+    /// × al daño de un golpe suyo (M.k).
+    pub(super) fn mech_k(&self, _c: &Cast, _ei: usize, _base: f32) -> f32 {
+        1.0
+    }
+
+    /// Crítico de más (M.crit): ≥ 1 seguro; si no, probabilidad que se suma.
+    pub(super) fn mech_crit(&self, c: &Cast, _ei: usize) -> f32 {
+        c.num("crit2", 0.0)
+    }
+
+    /// Tras un golpe directo suyo (M.after).
+    pub(super) fn mech_after(&mut self, _c: &Cast, _ei: usize, _d: f32, _crit: bool) {}
+
+    /// Un paso de un campo propio → true: se acaba.
+    pub(super) fn mech_field(&mut self, f: &mut Field) -> bool {
+        let FieldKind::Mx(mx) = &mut f.kind else { return false };
+        let mut mx = std::mem::take(mx);
+        let out = match mx.tag {
+            "later" => false,
+            "eye" => self.eye_upd(f, &mut mx),
+            "tk" => self.tk_upd(f, &mut mx),
+            "wave" => self.esp_wave_upd(f, &mut mx),
+            "mist" => self.mist_upd(f, &mut mx),
+            "gey" => self.geyser_upd(f, &mut mx),
+            _ => false,
+        };
+        f.kind = FieldKind::Mx(mx);
+        out
+    }
+
+    /// Lo que añade a un campo de su familia (M.field).
+    pub(super) fn mech_field_extra(&mut self, f: &mut Field) {
+        if f.c.id == "psychic-terrain" {
+            self.terrain_upd(f);
+        }
+    }
+
+    /// Las figuras de los campos propios y de los estados.
+    pub(super) fn mech_looks(&self, out: &mut Vec<(Look, String, f32)>) {
+        for f in &self.fields {
+            let FieldKind::Mx(mx) = &f.kind else { continue };
+            let typ = f.c.typ.clone();
+            let fade = ((f.life - f.t) * 4.0).clamp(0.0, 1.0);
+            match mx.tag {
+                "eye" => {
+                    for id in &mx.ids {
+                        if let Some(e) = self.enemies.iter().find(|e| e.id == *id && e.hp > 0.0) {
+                            if f.t < 2.0 {
+                                out.push((Look::Disc { pos: V2::new(e.pos.x, e.pos.y - e.r * 2.0 - 10.0), r: 4.0 }, "psychic".into(), 0.9));
+                            } else {
+                                let w = 7.0 * (1.0 - (f.t - 2.0) / 0.4).max(0.0) + 2.0;
+                                out.push((Look::Line { a: e.pos, b: V2::new(e.pos.x, e.pos.y - 200.0), w: w * 2.0 }, "psychic".into(), 0.8 * fade));
+                            }
+                        }
+                    }
+                }
+                "tk" => {
+                    for id in &mx.ids {
+                        if let Some(e) = self.enemies.iter().find(|e| e.id == *id && e.hp > 0.0) {
+                            out.push((Look::Ring { pos: e.pos, r: e.r * 1.3, w: 2.0 }, "psychic".into(), 0.5));
+                        }
+                    }
+                }
+                "wave" => {
+                    if !mx.done {
+                        let r = 70.0 * (1.0 - (f.t * 3.0) % 1.0);
+                        out.push((Look::Ring { pos: f.pos, r, w: 2.0 }, "psychic".into(), 0.6));
+                    }
+                }
+                "mist" => {
+                    let a = ((f.life - f.t) * 2.0).min(f.t * 5.0).clamp(0.0, 1.0);
+                    let flash = f.c.evolved && mx.a > 0.4;
+                    out.push((Look::Disc { pos: f.pos, r: f.r }, if flash { "water".into() } else { "ice".into() }, 0.22 * a));
+                    out.push((Look::Disc { pos: f.pos, r: f.r * 0.6 }, "normal".into(), 0.15 * a));
+                }
+                "gey" => {
+                    let a = ((f.life - f.t) / 0.12).min(f.t / 0.06).clamp(0.0, 1.0);
+                    let h = f.c.st.height.max(120.0);
+                    for (p, w) in &mx.pts {
+                        let w = if *w > 0.0 { *w } else { mx.a };
+                        out.push((Look::Rect { pos: V2::new(p.x, p.y - h / 2.0), hw: w / 2.0, hh: h / 2.0 }, "electric".into(), 0.4 * a));
+                        out.push((Look::Rect { pos: V2::new(p.x, p.y - h / 2.0), hw: w * 0.12, hh: h / 2.0 }, "normal".into(), 0.7 * a));
+                        out.push((Look::Disc { pos: *p, r: w * 0.6 }, typ.clone(), 0.5 * a));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // ---------------- ayudas comunes (las de combat.js) ----------------
+
+    /// Un campo propio.
+    pub(super) fn mx_field(&mut self, c: &Rc<Cast>, tag: &'static str, pos: V2, life: f32, r: f32, dmg: f32, mx: MxF) {
+        self.fields.push(Field { kind: FieldKind::Mx(MxF { tag, ..mx }), pos, t: 0.0, life, r, dmg, c: c.clone(), gone: false });
+    }
+
+    /// Deja como mucho `keep` campos propios de esa etiqueta y ataque (se van los más viejos).
+    pub(super) fn mx_trim(&mut self, tag: &str, id: &str, keep: usize) {
+        let mut k = 0;
+        for f in self.fields.iter_mut().rev() {
+            if f.gone || f.c.id != id {
+                continue;
+            }
+            if let FieldKind::Mx(m) = &f.kind {
+                if m.tag == tag {
+                    k += 1;
+                    if k > keep {
+                        f.gone = true;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Índices de los enemigos vivos en el círculo.
+    pub(super) fn foes_in(&self, p: V2, r: f32) -> Vec<usize> {
+        (0..self.enemies.len()).filter(|&i| self.enemies[i].hp > 0.0 && self.enemies[i].pos.sub(p).len() <= r + self.enemies[i].r * 0.5).collect()
+    }
+
+    /// Golpe en un círculo (areaHit) → los golpeados.
+    pub(super) fn area_hit(&mut self, c: &Cast, p: V2, r: f32, dmg: f32, knock: f32) -> Vec<usize> {
+        let list = self.foes_in(p, r);
+        for &ei in &list {
+            let d = self.enemies[ei].pos.sub(p);
+            self.hit(ei, dmg, c, d, knock);
+        }
+        list
+    }
+
+    /// Enemigos en el tramo a-b de ancho w, del principio al final (onSeg).
+    pub(super) fn on_seg(&self, a: V2, b: V2, w: f32) -> Vec<usize> {
+        let mut out: Vec<usize> =
+            (0..self.enemies.len()).filter(|&i| self.enemies[i].hp > 0.0 && super::ataques::seg_dist2(a, b, self.enemies[i].pos) <= (w / 2.0 + self.enemies[i].r).powi(2)).collect();
+        out.sort_by(|&x, &y| self.enemies[x].pos.sub(a).len().total_cmp(&self.enemies[y].pos.sub(a).len()));
+        out
+    }
+
+    /// Golpea lo que hay en el tramo (hitSeg) → los golpeados.
+    pub(super) fn hit_seg(&mut self, c: &Cast, a: V2, b: V2, w: f32, dmg: f32, knock: f32) -> Vec<usize> {
+        let list = self.on_seg(a, b, w);
+        for &ei in &list {
+            self.hit(ei, dmg, c, b.sub(a), knock);
+        }
+        list
+    }
+
+    /// Hasta dónde llega un rayo desde p con ángulo `ang` antes de una pared (rayLen).
+    pub(super) fn ray_len(&self, p: V2, ang: f32, max: f32) -> f32 {
+        let d = V2::from_angle(ang);
+        let mut l = 8.0;
+        while l < max {
+            let q = p.add_scaled(d, l);
+            if self.map.solid_at(q.x, q.y) {
+                return l;
+            }
+            l += 8.0;
+        }
+        max
+    }
+
+    /// Lleva a un enemigo a (x, y) si cabe (si no, cerca) (tpEnemy).
+    pub(super) fn tp_enemy(&mut self, ei: usize, to: V2) {
+        for k in 0..6 {
+            let q = if k == 0 { to } else { V2::new(to.x + self.rand(-30.0, 30.0), to.y + self.rand(-24.0, 24.0)) };
+            if !self.map.solid_at(q.x, q.y) {
+                self.enemies[ei].pos = q;
+                return;
+            }
+        }
+    }
+
+    /// Confusión al tocar (confuseOn): con la probabilidad y los segundos del ataque (conf) o los dados.
+    pub(super) fn confuse_on(&mut self, ei: usize, c: &Cast, p0: f32, t0: f32) {
+        let (p, t) = (c.arr("conf", 0, p0), c.arr("conf", 1, t0));
+        if self.rng.next_f32() < p {
+            self.st_add(ei, K::Confuse, t, 0.0, StO::default());
+        }
+    }
+
+    /// El enemigo más cercano a p a menos de r (sin `skip`).
+    pub(super) fn nearest_skip(&self, p: V2, r: f32, skip: &[u32]) -> Option<usize> {
+        let mut best: Option<(usize, f32)> = None;
+        for (i, e) in self.enemies.iter().enumerate() {
+            if e.hp <= 0.0 || skip.contains(&e.id) {
+                continue;
+            }
+            let d = e.pos.sub(p).len();
+            if d < r && best.is_none_or(|b| d < b.1) {
+                best = Some((i, d));
+            }
+        }
+        best.map(|b| b.0)
+    }
+
+    pub(super) fn idx_of(&self, id: u32) -> Option<usize> {
+        self.enemies.iter().position(|e| e.id == id && e.hp > 0.0)
+    }
+}
+
+/// Ayudas para las pruebas de los ataques únicos.
+#[cfg(test)]
+pub(super) mod prueba {
+    use super::*;
+
+    pub fn mundo_con(id: &str, evolved: bool) -> World {
+        let mut w = World::new(9, Rc::new(crate::datos::real()), 25);
+        w.spawn_off = true;
+        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved }];
+        w.player.hp_max = 1e9;
+        w.player.hp = 1e9;
+        w
+    }
+
+    pub fn pon(w: &mut World, pos: V2) -> usize {
+        let f = w.datos.cast[0].list[0].clone();
+        let mut e = w.make_enemy(&f, pos, 1.0, 0.0, 0.0, 1.0);
+        e.hp = 1e6;
+        e.hp_max = 1e6;
+        e.dmg = 0.0;
+        e.speed = 0.0;
+        e.fa.behavior = "chase".into();
+        e.types.clear();
+        w.enemies.push(e);
+        w.enemies.len() - 1
+    }
+
+    pub fn dano(w: &World, i: usize) -> f32 {
+        w.enemies[i].hp_max - w.enemies[i].hp
+    }
+
+    /// Pasos con el jugador quieto.
+    pub fn pasos(w: &mut World, n: usize) {
+        for _ in 0..n {
+            w.step(Input::default());
+        }
+    }
+}

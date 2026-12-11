@@ -3,6 +3,7 @@
 //! Aquí sólo se leen y se dan con tipos de Rust; no se copia ningún número a mano.
 
 use serde_json::Value;
+use std::rc::Rc;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -91,6 +92,30 @@ pub struct Move {
     pub stat: String,
     /// Su evolución (moves.js EVO + evolve), si la tiene.
     pub evo: Option<Evo>,
+    /// Los números propios de su mecánica única (wave, conf, lift, crit2...) en cada nivel: los de moves.js
+    /// (UQ_DEF) con los de ese nivel encima. Los sueltos van como lista de uno.
+    pub xl: Vec<Rc<Xn>>,
+}
+
+/// Números extra de un ataque por nombre (los de su mecánica única).
+pub type Xn = std::collections::HashMap<String, Vec<f32>>;
+
+/// Los números (y listas de números) de un objeto JSON, encima de `base`.
+fn xn_of(base: &Xn, v: Option<&Value>) -> Xn {
+    let mut out = base.clone();
+    if let Some(o) = v.and_then(Value::as_object) {
+        for (k, x) in o {
+            if let Some(n) = x.as_f64() {
+                out.insert(k.clone(), vec![n as f32]);
+            } else if let Some(a) = x.as_array() {
+                let ns: Vec<f32> = a.iter().filter_map(Value::as_f64).map(|n| n as f32).collect();
+                if ns.len() == a.len() && !ns.is_empty() {
+                    out.insert(k.clone(), ns);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Evolución de un ataque: nombre, la pasiva que pide (a la mitad de su tope), texto de la carta
@@ -101,6 +126,7 @@ pub struct Evo {
     pub needs: String,
     pub text: String,
     pub st: MoveStats,
+    pub x: Rc<Xn>,
 }
 
 /// Qué números de una familia cambian con los pasivos (`G.Moves.PASSIVE_RULES`): a ×Amplitud, ah ×(1+(A−1)/2),
@@ -315,28 +341,36 @@ impl Datos {
         };
         let moves = arr(&v, &["Moves", "ALL"])
             .iter()
-            .map(|m| Move {
-                id: s(m, "id"),
-                name: s(m, "name"),
-                typ: s(m, "type"),
-                kind: s(m, "kind"),
-                desc: s(m, "desc"),
-                cat: s(m, "cat"),
-                ups: arr(m, &["ups"]).iter().map(|u| s(u, "t")).collect(),
-                lvls: lvls(&s(m, "id")),
-                cd: f(m, "cd"),
-                dmg: f(m, "dmg"),
-                radius: f(m, "radius"),
-                max_lvl: (f(m, "maxLvl") as u32).max(1),
-                anchor: s(m, "anchor"),
-                mode: s(m, "mode"),
-                stat: s(m, "stat"),
-                evo: v.get("EVO_LVL").and_then(|e| e.get(s(m, "id").as_str())).map(|e| Evo {
-                    name: s(e, "name"),
-                    needs: s(e, "needs"),
-                    text: s(e, "text"),
-                    st: e.get("s").map(MoveStats::from_json).unwrap_or_default(),
-                }),
+            .map(|m| {
+                let id = s(m, "id");
+                let def = xn_of(&Xn::new(), Some(m));
+                let rows = v.get("MOVE_LVL").and_then(|x| x.get(id.as_str())).and_then(Value::as_array);
+                let xl = rows.map(|a| a.iter().map(|r| Rc::new(xn_of(&def, Some(r)))).collect()).unwrap_or_default();
+                Move {
+                    name: s(m, "name"),
+                    typ: s(m, "type"),
+                    kind: s(m, "kind"),
+                    desc: s(m, "desc"),
+                    cat: s(m, "cat"),
+                    ups: arr(m, &["ups"]).iter().map(|u| s(u, "t")).collect(),
+                    lvls: lvls(&id),
+                    cd: f(m, "cd"),
+                    dmg: f(m, "dmg"),
+                    radius: f(m, "radius"),
+                    max_lvl: (f(m, "maxLvl") as u32).max(1),
+                    anchor: s(m, "anchor"),
+                    mode: s(m, "mode"),
+                    stat: s(m, "stat"),
+                    evo: v.get("EVO_LVL").and_then(|e| e.get(id.as_str())).map(|e| Evo {
+                        name: s(e, "name"),
+                        needs: s(e, "needs"),
+                        text: s(e, "text"),
+                        st: e.get("s").map(MoveStats::from_json).unwrap_or_default(),
+                        x: Rc::new(xn_of(&def, e.get("s"))),
+                    }),
+                    xl,
+                    id,
+                }
             })
             .collect();
         let cast = arr(&v, &["Enemies", "cast"])

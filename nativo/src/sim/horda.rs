@@ -283,6 +283,7 @@ impl World {
                 r: 7.0,
                 typ: typ.clone(),
                 physical: e.physical,
+                flags: 0,
             });
         }
     }
