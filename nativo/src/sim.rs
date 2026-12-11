@@ -484,6 +484,8 @@ pub struct World {
     pub dir: Director,
     /// Modo prueba (`--prueba`): no le entra daño al jugador.
     pub god: bool,
+    /// Saca ya el primer jefe (`--jefe`, para probar).
+    pub boss_now: bool,
     /// Ataques con los que empieza (`--ataques a,b`; vacío: el suyo).
     pub start_moves: Vec<String>,
 }
@@ -582,6 +584,7 @@ impl World {
             next_id: 1,
             dir: Director::default(),
             god: false,
+            boss_now: false,
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -771,9 +774,10 @@ impl World {
         let fight = self.boss_alive();
         // --- jefes ---
         if let Some(b) = self.datos.bosses.get(self.boss_idx).cloned() {
-            if t >= b.at && t - self.last_boss >= BOSS_GAP && (!fight || t - b.at > BOSS_LATE) {
+            if (t >= b.at || (self.boss_now && t > 3.0)) && (self.boss_now || t - self.last_boss >= BOSS_GAP) && (!fight || t - b.at > BOSS_LATE) {
                 self.boss_idx += 1;
                 self.last_boss = t;
+                self.boss_now = false;
                 let pos = self.free_point(SPAWN_R * 0.8, BOSS_R);
                 // Vida y daño con bossScale; en la web la vida también se baja según tu daño (bossCap): llega con el director.
                 let mut e = self.make_enemy(&b.foe, pos, c.boss_hp, c.boss_dmg, 1.0, c.xp);

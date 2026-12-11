@@ -626,9 +626,11 @@ pub fn run() -> Result<()> {
             app.ensure_sprite(dex);
         }
         let mut world = World::new(1, Rc::new(datos), START);
-        // Para probar: `--prueba` (no le entra daño) y `--ataques id1,id2` (empieza con esos, hasta 4).
+        // Para probar: `--prueba` (no le entra daño), `--jefe` y `--ataques id1,id2` (empieza con esos, hasta 4).
         let args: Vec<String> = std::env::args().collect();
         world.god = args.iter().any(|a| a == "--prueba");
+        // `--jefe`: el primer jefe sale a los 3 s.
+        world.boss_now = args.iter().any(|a| a == "--jefe");
         if let Some(i) = args.iter().position(|a| a == "--ataques") {
             if let Some(list) = args.get(i + 1) {
                 world.set_moves(list.split(',').map(|x| x.trim().to_string()).collect());
