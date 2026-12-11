@@ -71,7 +71,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)).or_else(|| self.cast_siniestro(c, target)),
         }
     }
 
@@ -97,6 +97,7 @@ impl World {
             "dragon-breath" => Some(MxShot { tag: "dist", ..Default::default() }),
             "twister" => Some(MxShot { tag: "tw", ..Default::default() }),
             "fairy-wind" => Some(MxShot { tag: "pk", ..Default::default() }),
+            "dark-pulse" => Some(MxShot { tag: "dpk", ..Default::default() }),
             "draining-kiss" | "springtide-storm" => Some(MxShot { tag: "hit", ..Default::default() }),
             _ => None,
         }
@@ -145,6 +146,12 @@ impl World {
             "tw" => self.twister_upd(p),
             "pk" => self.pk_upd(p),
             "coin" => self.coin_upd(p),
+            "dpk" => {
+                if mx.a == 0.0 {
+                    mx.a = self.uq_val("dp_g");
+                }
+                false
+            }
             _ => false,
         }
     }
@@ -203,7 +210,7 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei) && !self.dragon_shot_hit(p, ei) && !self.hada_shot_hit(p, ei);
+                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei) && !self.dragon_shot_hit(p, ei) && !self.hada_shot_hit(p, ei) && !self.siniestro_shot_hit(p, ei);
             }
         }
     }
@@ -212,13 +219,13 @@ impl World {
     pub(super) fn mech_k(&self, c: &Cast, ei: usize, _base: f32) -> f32 {
         match c.id.as_str() {
             "twister" if World::flies(&self.enemies[ei]) => 1.5,
-            _ => self.hada_k(c, ei) * self.acero_k(c),
+            _ => self.hada_k(c, ei) * self.acero_k(c) * self.siniestro_k(c, ei),
         }
     }
 
     /// Crítico de más (M.crit): ≥ 1 seguro; si no, probabilidad que se suma.
-    pub(super) fn mech_crit(&self, c: &Cast, _ei: usize) -> f32 {
-        c.num("crit2", 0.0)
+    pub(super) fn mech_crit(&self, c: &Cast, ei: usize) -> f32 {
+        c.num("crit2", 0.0) + self.siniestro_crit(c, ei)
     }
 
     /// Tras un golpe directo suyo (M.after).
@@ -228,6 +235,7 @@ impl World {
         self.fantasma_after(c, ei);
         self.hada_after(c, ei);
         self.acero_after(c, ei);
+        self.siniestro_after(c, ei);
     }
 
     /// Un paso de un campo propio → true: se acaba.
@@ -308,6 +316,12 @@ impl World {
             "coinrain" => self.coinrain_upd(f, &mut mx),
             "gcoin" => self.gcoin_upd(f, &mut mx),
             "wish" => self.wish_upd(f, &mut mx),
+            "grab" => self.grab_upd(f, &mut mx),
+            "dpw" => false,
+            "dpulse" => self.dpulse_upd(f, &mut mx),
+            "lariat" => self.lariat_upd(f, &mut mx),
+            "bhole" => self.bhole_upd(f, &mut mx),
+            "portal" => self.portal_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
@@ -527,6 +541,7 @@ impl World {
                     self.dragon_looks(f, mx, out);
                     self.hada_looks(f, mx, out);
                     self.acero_looks(f, mx, out);
+                    self.siniestro_looks(f, mx, out);
                 }
             }
         }

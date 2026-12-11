@@ -42,6 +42,7 @@ mod mech_fantasma;
 mod mech_dragon;
 mod mech_hada;
 mod mech_acero;
+mod mech_siniestro;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -560,6 +561,10 @@ pub struct World {
     pub pl_v: f32,
     pub pl_still: f32,
     pub coins: Vec<f32>,
+    /// Tinieblas (s, radio), escondido (Tajo Umbrío) y Pesadilla por enemigo (cuándo, cuánto lleva).
+    pub shade: (f32, f32),
+    pub hide_t: f32,
+    pub dream: std::collections::HashMap<u32, (f32, f32)>,
 }
 
 /// Lo que dice el aviso grande.
@@ -693,6 +698,9 @@ impl World {
             pl_v: 0.0,
             pl_still: 0.0,
             coins: vec![],
+            shade: (0.0, 0.0),
+            hide_t: 0.0,
+            dream: Default::default(),
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),

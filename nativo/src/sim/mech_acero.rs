@@ -2,7 +2,6 @@
 //! Disparo Espejo, Giro Bola, Escudo Real, Ala de Acero y Fiebre Dorada.
 
 use super::ataques::{Cast, Field, FieldKind, FxKind, Shot};
-use super::estados::{K, StO};
 use super::mech::{MxF, MxShot};
 use super::*;
 use std::rc::Rc;
@@ -779,6 +778,7 @@ impl World {
 
 #[cfg(test)]
 mod tests {
+    use super::super::estados::{K, StO};
     use super::super::mech::prueba::*;
     use super::*;
 

@@ -1396,9 +1396,9 @@ impl World {
                             e.dmg_in += lose;
                         }
                         self.hit(ei, f.dmg, &c, d, 0.0);
-                        let e = &mut self.enemies[ei];
-                        if e.hp > 0.0 {
-                            e.st.stun_t = e.st.stun_t.max(stun);
+                        // Dormido de verdad (un golpe fuerte lo despierta).
+                        if self.enemies[ei].hp > 0.0 {
+                            self.st_add(ei, super::estados::K::Sleep, stun, 0.0, Default::default());
                         }
                     } else if !big && self.enemies[ei].hp <= pct * self.enemies[ei].hp_max {
                         let e = &mut self.enemies[ei];

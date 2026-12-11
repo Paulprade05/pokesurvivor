@@ -149,6 +149,11 @@ pub struct BossAi {
 }
 
 impl BossAi {
+    /// ¿Está cargando un ataque de los que se pueden cortar (WIND de combat.js)?
+    pub(super) fn winding(&self) -> bool {
+        self.cast.as_ref().is_some_and(|c| ["volley", "nova", "spiral", "burst", "waves", "summon"].contains(&c.id) && c.t < c.wind)
+    }
+
     /// Altura del salto (jumpLift de la web).
     pub fn lift(&self) -> f32 {
         match &self.jump {

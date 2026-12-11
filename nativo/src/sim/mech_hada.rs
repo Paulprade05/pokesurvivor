@@ -28,6 +28,10 @@ impl World {
             *c -= DT;
         }
         self.coins.retain(|&c| c > 0.0);
+        if self.hide_t > 0.0 {
+            self.hide_t -= DT;
+        }
+        self.illusion3();
         if self.pl_shield > 0.0 {
             self.pl_shield = (self.pl_shield - self.player.hp_max * 0.02 * DT).max(0.0);
         }
