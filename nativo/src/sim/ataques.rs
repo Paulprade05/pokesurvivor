@@ -452,6 +452,8 @@ impl World {
         let e = &mut self.enemies[ei];
         let raw = base * k * if crit { cm } else { 1.0 };
         hit_enemy(e, raw, now, &c.st);
+        self.last_dmg = raw;
+        let e = &mut self.enemies[ei];
         let id = e.id;
         if knock > 0.0 && !e.boss && dir.len() > 0.0 {
             e.kv = e.kv.add_scaled(dir.norm(), knock);
@@ -522,7 +524,7 @@ impl World {
 
     /// Cada paso: recargas y lanzamientos de los ataques del jugador (combat.js tick / tickMove).
     pub fn use_moves(&mut self) {
-        self.tick_kos();
+        self.tick_pl3();
         // Hacia dónde apunta: al más cercano; sin nadie, hacia donde mira.
         let pp = self.player.pos;
         self.player.aim = match self.nearest(pp, 520.0) {

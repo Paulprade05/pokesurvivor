@@ -220,6 +220,7 @@ impl World {
             return 0.0;
         }
         let d = self.incoming(amount, typ, physical);
+        let d = self.pl3_guard(d, typ);
         self.dmg_taken += d.min(self.player.hp.max(0.0));
         self.player.hp -= d;
         self.player.hurt = 0.2;

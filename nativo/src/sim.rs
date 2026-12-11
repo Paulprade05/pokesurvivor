@@ -40,6 +40,7 @@ mod mech_lucha;
 mod mech_roca;
 mod mech_fantasma;
 mod mech_dragon;
+mod mech_hada;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -455,6 +456,8 @@ pub struct FoeShot {
 pub struct Gem {
     pub pos: V2,
     pub xp: f32,
+    /// Te la trae Viento Feérico (vuela a ti aunque esté fuera del imán).
+    pub pulled: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -546,6 +549,11 @@ pub struct World {
     /// KO que llevabas cada segundo de los últimos 20 (Homenaje Póstumo).
     pub kos: Vec<u32>,
     pub ko_t: f32,
+    /// Escudo de Luz Lunar, Campo de Niebla (s que te quedan dentro), depósito de Beso Drenaje (lo que hay, cuándo) y el daño del último golpe.
+    pub pl_shield: f32,
+    pub mist_t: f32,
+    pub dk: (f32, f32),
+    pub last_dmg: f32,
 }
 
 /// Lo que dice el aviso grande.
@@ -671,6 +679,10 @@ impl World {
             walls3: vec![],
             kos: vec![],
             ko_t: 0.0,
+            pl_shield: 0.0,
+            mist_t: 0.0,
+            dk: (0.0, -1.0),
+            last_dmg: 0.0,
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -1179,7 +1191,7 @@ impl World {
         let now = self.time;
         let before = self.enemies.len();
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
-            self.gems.push(Gem { pos: e.pos, xp: e.xp });
+            self.gems.push(Gem { pos: e.pos, xp: e.xp, pulled: false });
             if e.boss {
                 self.bosses_down += 1;
             }
@@ -1203,7 +1215,7 @@ impl World {
                 got += g.xp;
                 return false;
             }
-            if l < mag {
+            if l < mag || g.pulled {
                 g.pos = g.pos.add_scaled(d.norm(), (GEM_FLY * DT).min(l));
             }
             true
@@ -1501,7 +1513,7 @@ mod tests {
     fn sube_de_nivel_y_elige_carta() {
         let mut w = nueva(5);
         w.spawn_off = true;
-        w.gems.push(Gem { pos: V2::default(), xp: xp_for(1) });
+        w.gems.push(Gem { pos: V2::default(), xp: xp_for(1), pulled: false });
         w.step(quieto());
         assert_eq!(w.player.level, 2);
         let o = w.offer.clone().expect("sin cartas");
@@ -1674,7 +1686,7 @@ mod tests {
         assert!((w.player.dmg_reduce() - 0.12).abs() < 1e-5);
         assert_eq!(w.player.hp_max, w.datos.poke(172).unwrap().hp + 20.0);
         assert_eq!(w.player.pass.len(), 3);
-        w.gems.push(Gem { pos: V2::new(70.0, 0.0), xp: 1.0 });
+        w.gems.push(Gem { pos: V2::new(70.0, 0.0), xp: 1.0, pulled: false });
         for _ in 0..30 {
             w.step(quieto());
         }
