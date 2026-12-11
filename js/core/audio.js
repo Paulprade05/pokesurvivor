@@ -410,6 +410,7 @@ G.Audio = (() => {
     back:    () => tone('square', 880, 520, 0.07, 0.05),
     confirm: () => arp('triangle', [784, 988, 1319], 0.05, 0.12, 0.09),
     select:  () => tone('square', 990, 1180, 0.04, 0.045),
+    encounter: () => arp('triangle', [659, 880, 1175], 0.07, 0.16, 0.07),   // (bloque 6) ves un encuentro por primera vez
     error:   () => arp('square', [330, 262], 0.08, 0.09, 0.05),
     shot(o) {
       const f = SHOT_PITCH[o.type] || 600;

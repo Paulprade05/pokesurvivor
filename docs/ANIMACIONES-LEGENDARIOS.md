@@ -1,5 +1,7 @@
 # Animaciones de llegada de los legendarios de grieta
 
+> **Estado:** vigente · **Contenido de:** 2026-11-26 · **Revisado:** 2026-12-10. Guía de las animaciones de los legendarios.
+
 Bloque H de la 1.0 (24-11-2026). Pedido del dueño: «cuando aparecen los legendarios de las grietas, que cada uno
 tenga una animación personal; cuando haya dos se verá primero una animación y luego otra».
 

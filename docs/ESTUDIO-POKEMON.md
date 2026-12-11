@@ -1,5 +1,7 @@
 # Estudio de los Pokémon en evolución final (2026-11-05)
 
+> **Estado:** foto de una fecha · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Lo sacan `tools/medir-pokemon.cjs` y `tools/balance.cjs`; las cifras envejecen con cada cambio de equilibrio.
+
 Hecho con `tools/medir-pokemon.cjs` sobre `tools/balance.cjs --todas` (combate de verdad, semilla fija). 537 Pokémon sin evolución posterior. Para repetirlo:
 
 ```

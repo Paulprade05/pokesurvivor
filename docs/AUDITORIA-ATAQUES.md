@@ -1,5 +1,7 @@
 # Auditoría de ataques y evoluciones (07-11-2026)
 
+> **Estado:** foto de una fecha · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. La saca `tools/auditoria-ataques.cjs`; para medir de nuevo, skill `medir-equilibrio`.
+
 Pedido: comprobar que **cada mejora de nivel y cada evolución de los 140 ataques hace lo que dice su carta** (español e
 inglés), medido en el motor de verdad, y arreglar lo que no.
 

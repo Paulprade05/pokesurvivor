@@ -334,6 +334,7 @@ G.I18n.add({
   'Recoge {x} monedas en tus runs': 'Collect {x} coins in your runs', 'Abre un cofre con candado': 'Open a locked chest', 'Abre {x} cofres con candado': 'Open {x} locked chests',
   'Gana una pelea en una grieta': 'Win a rift battle', 'Gana {x} peleas en grietas': 'Win {x} rift battles', 'Evoluciona un movimiento': 'Evolve a move',
   'Evoluciona {x} movimientos': 'Evolve {x} moves', 'Encuentra un objeto equipable': 'Find a held item', 'Completa {x} misiones diarias': 'Complete {x} daily missions',
+  'Derrota a un jefe a partir del minuto {x}': 'Defeat a boss from minute {x} on', 'Llega a la Sentencia de Arceus': 'Reach the Judgment of Arceus',
   // logros
   'Colección': 'Collection', 'Supervivencia': 'Survival', 'Combate': 'Combat', 'Grietas': 'Rifts', 'Misiones y más': 'Missions & more',
   'Primer compañero': 'First partner', 'Pequeño equipo': 'Small team', 'Coleccionista': 'Collector', 'Enciclopedia': 'Encyclopedia',
@@ -424,6 +425,14 @@ G.I18n.add({
   'Cuántos efectos y partículas se dibujan. {x} la baja sola si el juego va a tirones (ahora: {x}).': 'How many effects and particles are drawn. {x} lowers it automatically if the game stutters (now: {x}).',
   'alta': 'high', 'media': 'medium', 'baja': 'low',
   'Pantalla': 'Display', 'Números de daño': 'Damage numbers', 'Los números que salen al golpear y al recibir daño.': 'The numbers that pop up when you hit or get hit.',
+  'Tamaño de los números': 'Number size', 'Qué tan grandes salen los números de daño.': 'How big the damage numbers are.',
+  'Pequeños': 'Small', 'Normales': 'Normal', 'Grandes': 'Large', 'Todos': 'All', 'Menos': 'Fewer', 'Sólo grandes': 'Big only',
+  'Cuántos números': 'How many numbers', 'Menos: sin los golpes flojos y con menos a la vez. Sólo grandes: críticos, golpes muy eficaces y jefes.': 'Fewer: skips weak hits and shows fewer at once. Big only: crits, super-effective hits and bosses.',
+  'Sonido de encuentros': 'Encounter sound', 'Un sonido corto, el mismo para todos, al ver por primera vez un Pokémon de encuentro, un templo o un santuario.': 'A short sound, the same for all, the first time you see an encounter Pokémon, temple or shrine.',
+  'Aviso de calidad bajada': 'Quality-lowered notice', 'Si con la calidad automática el juego va a tirones y baja los efectos, sale un aviso en la partida.': 'If, on automatic quality, the game stutters and lowers effects, a notice shows in the run.',
+  'Calidad bajada para ir más fluido': 'Quality lowered for smoother play', 'Calidad bajada al mínimo para ir más fluido': 'Quality lowered to the minimum for smoother play',
+  'Resaltar avisos del suelo': 'Highlight ground warnings', 'Los avisos de ataques enemigos en el suelo llevan un borde de su color que late desde el principio, no sólo al final.': 'Enemy ground warnings get a pulsing outline in their colour from the start, not only at the end.',
+  'Intensidad de la calma': 'Calm intensity', 'Suave': 'Soft', 'Máxima': 'Maximum', 'Suave: sacudidas a la mitad. Media: a un cuarto. Máxima: sin sacudidas y casi sin destellos.': 'Soft: half the shaking. Medium: a quarter. Maximum: no shaking and almost no flashes.',
   'Menos sacudidas y destellos': 'Less shaking and flashing', 'La cámara tiembla menos y los fogonazos son suaves.': 'The camera shakes less and flashes are softer.',
   'Casillas de Mundo Misterioso': 'Mystery Dungeon tiles', 'El suelo, las paredes, el agua, los árboles, los cofres y las trampas con el arte de Exploradores del Cielo. Apagado: el dibujo propio del juego.': 'Floor, walls, water, trees, chests and traps with Explorers of Sky art. Off: the game\'s own drawing.',
   'Pokémon más nítidos': 'Sharper Pokémon', 'Suaviza los píxeles de los Pokémon con un filtro hecho para pixel art: bordes y curvas más redondos, sin emborronar ni cambiar sus colores. De serie, encendido sólo con la calidad Máxima.': 'Smooths the Pokémon pixels with a filter made for pixel art: rounder edges and curves, without blurring or changing their colors. On by default only with Max quality.', 'Sin filtro · Con filtro': 'No filter · Filter',
@@ -739,6 +748,14 @@ G.I18n.add({
   'Hay una versión nueva del juego: actualizando en {x} s…': 'A new version of the game is out: updating in {x} s…',
   'Actualización obligatoria: tu partida se guarda y el juego se recarga en {x} s…': 'Required update: your run is saved and the game reloads in {x} s…',
   'No se pudo conectar (reintentando…)': 'Could not connect (retrying…)',
+  // (Bloque 8, 11-12-2026) Cambio de anfitrión y avisos de conexión directa.
+  'Sin conexión directa (reintentando…)': 'No direct connection (retrying…)',
+  'Tu red (o la del anfitrión) no permite conexión directa.': 'Your network (or the host\'s) doesn\'t allow a direct connection.',
+  'Tu red (o la de {name}) no permite conexión directa.': 'Your network (or {name}\'s) doesn\'t allow a direct connection.',
+  'El juego conecta los navegadores sin servidor intermedio y algunas redes no lo dejan (datos móviles, redes de empresa o de universidad). Prueba: otra wifi, quitar la VPN o el ahorro de datos, o pasar de datos a wifi. Se reintenta solo.':
+    'The game connects browsers directly, without a relay server, and some networks block it (mobile data, work or university networks). Try another Wi-Fi, turning off your VPN or data saver, or switching from mobile data to Wi-Fi. It retries on its own.',
+  '{x} se ha ido: ahora eres el anfitrión': '{x} left: you are the host now',
+  '{x} se ha ido: {x} es el anfitrión': '{x} left: {x} is the host now',
   'No se puede conectar con algún amigo: su red (o la tuya) no deja jugar en grupo. Probad con otra wifi o datos móviles; se reintenta solo.':
     "Can't connect to one of your friends: their network (or yours) doesn't allow group play. Try another Wi-Fi or mobile data; it retries automatically.",
   'Ahora mismo no se pueden crear cuentas nuevas. Si ya tienes cuenta, entra normal; si no, puedes jugar como invitado.':
@@ -1488,7 +1505,7 @@ G.I18n.add({
   // ---------------- Menú: tocar el compañero (23-10-2026) ----------------
   "Ver en la colección": "View in the collection",
   // ---------------- Movimientos Z, jefes, iconos y equilibrio (24-10-2026) ----------------
-  "+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +8 por ataque, con la evolución.": "+1 amount for all moves: projectiles, orbs, mines, allies... Up to +8 per move, counting its evolution.",
+  "+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +4 por ataque, contando la evolución (+6 en Sin fin).": "+1 amount for all moves: projectiles, orbs, mines, allies... Up to +4 per move, counting its evolution (+6 in Endless).",
   "+5% de probabilidad de golpe crítico y +10% de daño de los críticos.": "+5% critical chance and +10% critical damage.",
   "×1,6 daño, +2 proyectiles, +2 perforación y más grandes": "×1.6 damage, +2 projectiles, +2 pierce and bigger",
   "×1,7 daño, más alcance y golpea en 360°": "×1.7 damage, more range and hits in 360°",
@@ -1995,7 +2012,7 @@ G.I18n.add({
   "+1 proyectil en todos los ataques": "+1 projectile on all moves",
   "Charcos, estelas, minas, torretas, aliados, aves, columnas, rayos que giran, potenciadores y aturdir": "Puddles, trails, mines, turrets, allies, birds, columns, sweeping beams, boosts and stuns",
   "Proyectiles, bumeranes, orbes que giran, aves, aliados y todo lo que se mueve": "Projectiles, boomerangs, orbiting orbs, birds, allies and everything that moves",
-  "Proyectiles, orbes, minas, aliados… Como mucho 8 más por ataque, con la evolución y las cartas (sin tope en el modo sin fin)": "Projectiles, orbs, mines, allies… Up to 8 more per move, counting its evolution and cards (no cap in Endless mode)",
+  "Proyectiles, orbes, minas, aliados… Como mucho 4 más por ataque, con la evolución y las cartas (6 en el modo sin fin)": "Projectiles, orbs, mines, allies… Up to 4 more per move, counting its evolution and cards (6 in Endless mode)",
   "Un nivel cada vez": "One level at a time",
   "Todos los niveles que puedes pagar": "All the levels you can afford",
   "Estruendo Escama": "Clangorous Soul",
@@ -3465,5 +3482,15 @@ G.I18n.add({
   'Monedas normales · Cuenta para el ranking': 'Normal coins · Counts for the leaderboard',
   '×1,6 monedas · +10 % de experiencia · Cuenta para el ranking': '×1.6 coins · +10% experience · Counts for the leaderboard',
   // (v15-pulir-mando) Tienda Kecleon en PC: la Mochila debajo del puesto.
-  'Tu Mochila': 'Your Bag', 'Úsalo desde la ficha de cada Pokémon en la Pokédex.': "Use it from each Pokémon's page in the Pokédex."
+  'Tu Mochila': 'Your Bag', 'Úsalo desde la ficha de cada Pokémon en la Pokédex.': "Use it from each Pokémon's page in the Pokédex.",
+  // (Bloque 5 del cuestionario, 11-12-2026) Cartas simples o detalladas, dureza real, coste de Kecleon, ficha de poder y tablón.
+  'Cartas de nivel': 'Level-up cards', 'Simples': 'Simple', 'Detalladas': 'Detailed',
+  'Simples: lo que hace cada carta en una línea y con qué evoluciona. Detalladas: además, los números de antes y después, la rareza y lo que rinde con tu Pokémon.':
+    'Simple: what each card does in one line and what it evolves with. Detailed: also the before and after numbers, the rarity and how well it fits your Pokémon.',
+  'Vida enemigos': 'Enemy HP', 'Daño enemigos': 'Enemy damage', 'Aparición': 'Spawns', 'Vida jefes': 'Boss HP',
+  'Te llevarás {x} a la cuenta (−{x})': 'You will take {x} to your account (−{x})',
+  'Ficha de poder': 'Power sheet', 'Total de estadísticas': 'Stat total', 'Oficiales': 'Official', 'Tus Mejoras': 'Your Upgrades',
+  'Mejoras compradas: {x} de {x} niveles': 'Upgrades bought: {x} of {x} levels',
+  'Aún no le has comprado Mejoras: en la Carpa de Mejoras suben su vida, daño, defensa y más.': "You haven't bought it any Upgrades yet: in the Upgrades Tent they raise its HP, damage, defense and more.",
+  'Tablón de la aldea': 'Village board', 'Atajos a cualquier sitio': 'Shortcuts to anywhere'
 });

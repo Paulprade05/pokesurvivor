@@ -1,7 +1,8 @@
 /* ============ progress.js — misiones, logros y estadísticas de cuenta ============
  * El juego avisa de lo que pasa con G.Progress.event(tipo, datos):
  *
- *   kill      { types, boss, legend }  (también en las copias del cooperativo)
+ *   kill      { types, boss, legend, big }  (también en las copias del cooperativo; big: jefe del
+ *             calendario caído a partir del minuto MissionDefs.BIG_MIN, el de 3 fases)
  *   chest     cofre con candado abierto
  *   item      { id }        objeto equipado
  *   evolve    { move }      movimiento evolucionado
@@ -180,7 +181,8 @@ G.Progress = (() => {
     // misiones ni para logros de jefes): tienen su propio contador.
     if (G.Judgment.active && e.boss) { G.Judgment.bossDown(); event('kill', { types: e.types || [], boss: false, legend: 0 }); return; }
     const legend = e.legend || (G.Rift.inArena && e.boss) ? e.dex : 0;
-    event('kill', { types: e.types || [], boss: !!e.boss, legend });
+    const big = !!e.boss && !legend && !e.judge && (G.Game.time || 0) >= G.MissionDefs.BIG_MIN * 60;
+    event('kill', { types: e.types || [], boss: !!e.boss, legend, big });
   }
 
   // ---------------- logros ----------------

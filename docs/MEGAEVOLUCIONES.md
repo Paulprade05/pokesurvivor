@@ -1,6 +1,6 @@
 # Megaevoluciones en PokéSurvivor
 
-> **Estado:** programado el 06-11-2026 (PR #23, #24 y el de la rama `megas`), con las decisiones del dueño (sección 10). Sin publicar.
+> **Estado:** vigente (publicadas; 62 megas) · **Revisado:** 2026-12-10. Programado el 06-11-2026 (PR #23, #24 y el de la rama `megas`), con las decisiones del dueño (sección 10).
 > **Cambio del 07-11-2026:** para poder comprar la piedra hace falta antes la **versión con mega**, que sale en el gacha (sección 4).
 > **Cambio del 07-11-2026 (2):** de 43 a **62 megas**: 19 con el sprite de seguimiento de pokeemerald-expansion, y Charizard y Mewtwo con dos (X e Y), que se eligen al megaevolucionar (sección 6.1).
 > Sustituye a la propuesta del 26-10-2026, que sigue en el historial de git. Datos: PokeAPI y

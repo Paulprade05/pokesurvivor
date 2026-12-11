@@ -89,7 +89,8 @@ test('aldea: cada sitio abre su pantalla, como el menú clásico', () => {
   const want = { play: 'classic:play', dex: 'classic:dex', upgrades: 'classic:upgrades', shop: 'classic:shop', bag: 'classic:bag', gacha: 'classic:gacha',
     friends: 'classic:friends', rank: 'classic:rank', compendium: 'classic:compendium', goals: 'goals:missions', ach: 'goals:ach', home: 'home:open',
     settings: 'click:btn-settings', news: 'click:btn-news' };
-  const gos = V.places().map(p => p.go);
+  // (Bloque 5, 11-12-2026) El tablón de la plaza no es un apartado: abre «Ir a…».
+  const gos = V.places().map(p => p.go).filter(g => g !== 'quick');
   assert.deepEqual([...gos].sort(), Object.keys(want).sort(), 'un sitio por apartado del menú');
   for (const g of gos) {
     calls.length = 0;
@@ -106,7 +107,7 @@ test('aldea: cada sitio abre su pantalla, como el menú clásico', () => {
 test('aldea: el desplegable «Ir a…» tiene todos los sitios, con Jugar el primero', () => {
   const { V } = load();
   assert.equal(V.ORDER[0], 'play');
-  assert.deepEqual([...V.ORDER].sort(), V.places().map(p => p.go).concat('profile').sort());
+  assert.deepEqual([...V.ORDER].sort(), V.places().map(p => p.go).filter(g => g !== 'quick').concat('profile').sort());
 });
 
 test('aldea: sin WebGL, el menú clásico (y sin pedir three.js)', () => {

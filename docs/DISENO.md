@@ -1,5 +1,7 @@
 # Sistema de diseño de PokéSurvivor («Raíces vivas», 13-11-2026)
 
+> **Estado:** vigente · **Contenido de:** 2026-11-27 · **Revisado:** 2026-12-10. Sistema de diseño «Raíces vivas»; síguelo al rediseñar pantallas.
+
 Guía para quien rediseñe una pantalla. Todo está en `css/style.css` (secciones
 0 a 16 = la base; de la 17 en adelante, cada pantalla). Síguela al pie de la
 letra: así todas las pantallas parecen del mismo juego.

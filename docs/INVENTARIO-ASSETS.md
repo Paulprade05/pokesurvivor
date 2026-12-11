@@ -1,5 +1,7 @@
 # Inventario de assets (arte animado, 05-11-2026)
 
+> **Estado:** vigente · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Qué arte y sonido hay y de dónde sale.
+
 Revisión de todo lo que se ve en partida y en el menú, mirando cada cosa en su sitio con el juego abierto (bosque, cueva,
 volcán, una grieta, Ultra y móvil). «Antes» es cómo estaba en `origin/main` al empezar. Calidad: buena, regular o pobre.
 Criterios sacados de `crsolver/claude-pxl` (ver nota al final): 2-4 tonos por material, luz de arriba a la izquierda, nada de

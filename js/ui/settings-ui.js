@@ -334,11 +334,18 @@ G.SettingsUI = (() => {
       + section('En la partida')
       + list(choice('maxPick', [['ask', 'Preguntar'], ['heal', 'Siempre curar'], ['coin', 'Siempre monedas']], 'Al subir con todo al máximo',
           'Con todos tus ataques y pasivas al máximo, cada nivel te deja elegir entre curarte un poco o monedas. Si eliges una para siempre, se aplica sola y la partida no se para.'),
+        // (Bloque 5, 11-12-2026) El dueño pidió cartas más simples, con ajuste para quien quiera verlo todo.
+        choice('cards', [['simple', 'Simples'], ['detail', 'Detalladas']], 'Cartas de nivel',
+          'Simples: lo que hace cada carta en una línea y con qué evoluciona. Detalladas: además, los números de antes y después, la rareza y lo que rinde con tu Pokémon.'),
         toggle('resumeCount', 'Cuenta atrás al continuar', 'Al salir de la pausa, 3, 2, 1 antes de que siga la partida, para que no te pillen nada más volver. En cooperativo no hay.'),
         toggle('placeArrow', 'Flecha al lugar más cercano', 'En el borde de la pantalla, una flecha y los metros hasta el lugar descubierto más cercano que aún no has usado: templos, santuarios, tiendas, cofres, manantiales...'),
         G.Settings.touch ? '' : toggle('blurPause', 'Pausar al cambiar de ventana', 'Si pasas a otro programa (Alt+Tab o un clic fuera del juego), la partida se pausa sola. En cooperativo no se para.'))
       + section('Lo que ves al jugar')
       + list(toggle('dmgNumbers', 'Números de daño', 'Los números que salen al golpear y al recibir daño.'),
+        choice('dmgSize', [[0.8, 'Pequeños'], [1, 'Normales'], [1.3, 'Grandes']], 'Tamaño de los números', 'Qué tan grandes salen los números de daño.'),
+        choice('dmgDens', [['all', 'Todos'], ['less', 'Menos'], ['big', 'Sólo grandes']], 'Cuántos números', 'Menos: sin los golpes flojos y con menos a la vez. Sólo grandes: críticos, golpes muy eficaces y jefes.'),
+        toggle('encSound', 'Sonido de encuentros', 'Un sonido corto, el mismo para todos, al ver por primera vez un Pokémon de encuentro, un templo o un santuario.'),
+        toggle('qualityNote', 'Aviso de calidad bajada', 'Si con la calidad automática el juego va a tirones y baja los efectos, sale un aviso en la partida.'),
         toggle('hpUnder', 'Vida bajo tu Pokémon', 'Una barra pequeña bajo tu Pokémon (y bajo tus compañeros) con la vida que le queda.'),
         toggle('lowHpWarn', 'Aviso de poca vida', 'Con menos del 30 % de vida, los bordes de la pantalla laten en rojo.'));
   }
@@ -369,7 +376,9 @@ G.SettingsUI = (() => {
       + list(choice('ownFx', [[1, 'Normal'], [0.6, 'Suaves'], [0.35, 'Muy suaves']], 'Transparencia de tus ataques',
           'Tus ataques se ven más transparentes para que veas mejor los disparos y avisos de los enemigos.'),
         toggle('hazardHi', 'Avisos de alto contraste', 'Los avisos de ataques enemigos en el suelo salen en blanco y negro con rayas en vez del color del tipo, y los disparos enemigos llevan un aro amarillo. Para daltónicos.'),
-        toggle('calm', 'Menos sacudidas y destellos', 'La cámara tiembla menos y los fogonazos son suaves.'));
+        toggle('hazardGlow', 'Resaltar avisos del suelo', 'Los avisos de ataques enemigos en el suelo llevan un borde de su color que late desde el principio, no sólo al final.'),
+        toggle('calm', 'Menos sacudidas y destellos', 'La cámara tiembla menos y los fogonazos son suaves.'),
+        G.Settings.get('calm') ? choice('calmLvl', [[1, 'Suave'], [2, 'Media'], [3, 'Máxima']], 'Intensidad de la calma', 'Suave: sacudidas a la mitad. Media: a un cuarto. Máxima: sin sacudidas y casi sin destellos.') : '');
   }
 
   function aboutTab() {

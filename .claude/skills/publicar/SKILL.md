@@ -37,7 +37,7 @@ Suele tardar de 1 a 6 minutos. Luego comprueba `200` en `/`, `js/app.min.js` y `
 Si a los 8 minutos no ha salido, no esperes más sin mirar: `https://api.github.com/repos/Paulprade05/pokesurvivor/actions/runs?per_page=3` es público. Si el despliegue acabó en `failure` con «Timeout reached, aborting!», es un fallo pasajero de GitHub Pages (pasó en el PR #31). Haz ya la nota del paso 4: su commit a `main` lanza otro despliegue con la misma huella. Otro error: díselo al dueño y no vuelvas a publicar.
 
 ## 4. Anotar
-1. Rama `estado-<tema>` desde `origin/main`. En `docs/2.0-ESTADO.md`, marca la sección como publicada y añade debajo: `Publicado el AAAA-MM-DD en el PR #N (commit), huella xxxxxxxxxx.` y lo que siga sin probar.
+1. Rama `estado-<tema>` desde `origin/main`. En `docs/2.0-ESTADO.md` (índice corto; el diario largo está en el vault), actualiza el «Resumen actual»: huella, PR y lo que siga sin probar. Pon la fecha de hoy en «Actualizado».
 2. Esa rama sólo toca el documento: no compiles. PR y `merge`. La huella no cambia.
 3. Vault (orden en `01 Proyecto/Organización del vault.md`): en `03 Estado/Diario.md` (entrada al final, bajo `## AAAA-MM-DD`) y en la nota del tema (`02 Juego/<tema>/` o `04 Técnico/<tema>/`), cambia «sin juntar» o «sin publicar» por publicado, con PR y huella. Después: `python3 -I "$VAULT/comprobar-vault.py" "$VAULT"` (0 enlaces rotos) y guarda el vault: `git -C "$VAULT" add -A && git -C "$VAULT" commit -m "Diario: publicación PR #N" && git -C "$VAULT" push`.
 

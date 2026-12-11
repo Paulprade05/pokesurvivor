@@ -1,5 +1,7 @@
 # Cuestionario de ideas — PokéSurvivor
 
+> **Estado:** archivado (ya no se mantiene) · **Archivado:** 2026-12-10. Cuestionario respondido por el dueño el 10-12-2026; resumen en el vault («Respuestas del cuestionario»).
+
 Este documento es para ti, Paul. Sirve para decirme cómo quieres que funcione tu juego.
 Escribe tu respuesta debajo de cada **Respuesta:**. En las ideas propuestas marca `[x]` si te gusta y deja `[ ]` si no (o escribe un comentario).
 No hace falta contestar todo: lo que dejes en blanco se queda como está.

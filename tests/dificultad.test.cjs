@@ -70,3 +70,16 @@ test('tramo final: el golpe de un enemigo normal sube ×1,23 del lateDmg del 20 
   near(late(1800) / late(1200), (1 + 0.55 * lateR(1200) + 0.15 * (1 - lateR(1200))) / (1 + 0.55 * lateR(1200)), 1e-9, 'del 20 al 30');
   assert.ok(late(1800) / 2.4 < 1.24, 'minuto 30: ' + late(1800) / 2.4);
 });
+
+test('menos ataques a distancia (10-12-2026): como mucho un 12 % del tope de vivos dispara o deja avisos (3 al principio, 9 al final)', () => {
+  const { G, ctx } = world();
+  G.Coop = { scale: () => 1, scaleRate: () => 1, active: false };
+  G.EnemyMgr = { count: 0, add() {}, all: () => [], bosses: () => [], bossAlive: () => false };
+  G.Events = { golden: false }; G.Sprites = { hasShiny: () => false, hovers: () => false, preload() {} };
+  G.Camera = { kick() {} }; G.Audio = { sfx() {} }; G.World = { keepIn: () => false };
+  vm.runInContext(source('js/systems/spawner.js'), ctx, { filename: 'spawner.js' });
+  const S = G.Spawner;
+  assert.equal(S.shootMax(0), 3);
+  assert.equal(S.shootMax(1800), Math.round(S.capAt(1800) * 0.12));
+  assert.ok(S.shootMax(1800) >= 8 && S.shootMax(1800) <= 10, 'final: ' + S.shootMax(1800));
+});

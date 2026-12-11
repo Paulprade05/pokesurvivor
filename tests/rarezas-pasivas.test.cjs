@@ -64,19 +64,24 @@ test('con 10 cartas comunes también se acaba (el número de cartas no cambia)',
   assert.ok(!L.offer(pl, 99).some(x => x.key === 'stat:hp'));
 });
 
-test('Réplica con decimales hasta 8 y EXTRA_MAX 8; la Baya Zidra no lleva rareza', () => {
+test('Réplica con decimales hasta 4 y EXTRA_MAX 4 (bloque 2, 10-12-2026); la Baya Zidra no lleva rareza', () => {
   const pl = mkPl(1);
   card(pl, 'stat:amt', 2).apply(pl);
   assert.ok(near(pl.pass.amt, 1.5));
-  for (let i = 0; i < 3; i++) card(pl, 'stat:amt', 3).apply(pl);
-  assert.ok(near(pl.pass.amt, 7.5));
-  assert.ok(!L.offer(pl, 99).some(x => x.key === 'stat:amt'), '4 cartas: tope de cartas');
-  assert.equal(G.Moves.EXTRA_MAX, 8);
+  card(pl, 'stat:amt', 3).apply(pl);
+  assert.ok(near(pl.pass.amt, 3.5));
+  const c = card(pl, 'stat:amt', 3);
+  c.apply(pl);
+  assert.ok(near(pl.pass.amt, 4), 'la legendaria sólo suma lo que cabe: ' + pl.pass.amt);
+  assert.ok(L.isFull('amt', pl));
+  assert.ok(!L.offer(pl, 99).some(x => x.key === 'stat:amt'), 'tope de valor: +4');
+  assert.equal(G.Moves.EXTRA_MAX, 4);
+  assert.equal(G.Moves.extraMax(), 4);
   const h = card(pl, 'stat:heal');
   assert.equal(h.r, 0); assert.equal(h.rx, '');
 });
 
-test('modo sin fin: ningún tope (cartas, valor, Coraza, Réplica)', () => {
+test('modo sin fin: ningún tope (cartas, valor, Coraza) salvo Réplica, +6', () => {
   G.Mode = { endless: () => true };
   try {
     const pl = mkPl(1);
@@ -84,9 +89,12 @@ test('modo sin fin: ningún tope (cartas, valor, Coraza, Réplica)', () => {
     assert.ok(near(pl.atkMul, 4), 'Potencia +300 %: ' + pl.atkMul);
     assert.equal(L.statMax('atk', pl), 0);
     assert.ok(!L.isFull('atk', pl));
-    for (let i = 0; i < 6; i++) card(pl, 'stat:amt', 3).apply(pl);
-    assert.ok(pl.pass.amt >= 12);
-    assert.equal(G.Moves.extraMax(), Infinity);
+    for (let i = 0; i < 3; i++) card(pl, 'stat:amt', 3).apply(pl);
+    assert.ok(near(pl.pass.amt, 6), 'Réplica +6: ' + pl.pass.amt);
+    assert.ok(!L.offer(pl, 99).some(x => x.key === 'stat:amt'), 'Réplica llena en el sin fin');
+    assert.equal(G.Moves.extraMax(), 6);
+    const m = G.Moves.applyPassives(G.Moves.instance('fairy-wind', 1), { area: 1, dur: 1, amt: 12, pspd: 1 });
+    assert.equal(m.count, G.Moves.levelCount(m) + 6, 'como mucho 6 proyectiles más');
     pl.dmgReduce = 0.9;
     assert.ok(L.offer(pl, 99).some(x => x.key === 'stat:def') || card(pl, 'stat:def'), 'Coraza sigue saliendo');
     assert.equal(L.evoLvl('atk', pl), 5, 'las evoluciones piden lo mismo');

@@ -507,6 +507,68 @@ G.Social = (() => {
     emit('room');
   }
 
+  /*
+   * (Bloque 8, 11-12-2026) Cambio de anfitrión en plena partida (lo pidió el dueño en el cuestionario). Si el anfitrión
+   * se va, sigue el siguiente jugador: crea una sala nueva (id fija: la vieja + su uid, para que los demás la
+   * encuentren sin hablar entre ellos) con los que siguen, cerrada a nuevos, y los demás se pasan a ella. Las reglas de
+   * la base de datos ya lo permiten: la sala nueva es suya (host) y la escribe entera; los demás están en `m` y la leen.
+   */
+  const nextRoomId = (id, host) => (id + '-' + host.slice(0, 8)).slice(0, 120);
+
+  /** Sale de la sala vieja sin cerrar nada de la partida (tu plaza fuera; si era tuya, la sala entera). */
+  function dropOldRoom(r) {
+    detachRoom();
+    const ref = r.isHost ? fb.rtdb.ref('rooms/' + r.id) : fb.rtdb.ref('rooms/' + r.id + '/m/' + uid);
+    ref.onDisconnect().cancel().catch(() => {});
+    ref.remove().catch(() => {});
+  }
+
+  /** Nuevo anfitrión: crea la sala nueva con `list` ([{ uid, name, dex, shiny }], tú incluido). Devuelve su id o null. */
+  async function hostRoom(list) {
+    if (!room || !fb || !fb.rtdb) return null;
+    const old = room, id = nextRoomId(old.id, uid), m = {};
+    for (const x of list) m[x.uid] = { name: x.name || '?', dex: x.dex || 25, shiny: !!x.shiny, at: x.at || 0 };
+    m[uid] = Object.assign(memberInfo(), { at: 0 });
+    try { await within(fb.rtdb.ref('rooms/' + id).set({ host: uid, open: false, at: ts(), m }), 8000); }
+    catch (e) { console.warn('[Social] sala nueva:', e.message); return null; }
+    if (room !== old) return null;
+    dropOldRoom(old);
+    room = { id, host: uid, isHost: true, members: [], open: false, lost: false };
+    watchRoom(id);
+    watchRoomDisconnect();
+    writeStatus();
+    emit('room');
+    return id;
+  }
+
+  /** Los demás: esperan (hasta `ms`) a que `host` cree la sala nueva y se pasan a ella. true si entran. */
+  async function followRoom(host, ms = 40000) {
+    if (!room || !fb || !fb.rtdb) return false;
+    const old = room, id = nextRoomId(old.id, host), until = Date.now() + ms;
+    while (Date.now() < until) {
+      if (room !== old) return false;
+      let h = null;
+      try { h = (await within(fb.rtdb.ref('rooms/' + id + '/host').get(), 5000)).val(); } catch (e) { /* aún no */ }
+      if (h === host) {
+        if (room !== old) return false;
+        dropOldRoom(old);
+        room = { id, host, isHost: false, members: [], open: false, lost: false };
+        watchRoom(id);
+        watchRoomDisconnect();
+        writeStatus();
+        emit('room');
+        return true;
+      }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+    return false;
+  }
+
+  /** ¿Sigue la sala `id` con anfitrión? (para saber si el anfitrión se ha ido de verdad). null si no se sabe. */
+  async function roomAlive(id) {
+    try { return !!(await within(fb.rtdb.ref('rooms/' + id + '/host').get(), 5000)).val(); } catch (e) { return null; }
+  }
+
   /** El anfitrión cierra la sala a nuevos jugadores al empezar la partida. */
   function setOpen(open) {
     if (room && room.isHost) fb.rtdb.ref('rooms/' + room.id + '/open').set(!!open).catch(() => {});
@@ -644,7 +706,7 @@ G.Social = (() => {
 
   return {
     start, stop, claimNick, request, accept, remove, publishProfile, getProfile, profileData,
-    createRoom, joinRoom, leaveRoom, setOpen, refreshMember, dropMember, setPlaying, refreshPresence, ensureFriends, repairNick,
+    createRoom, joinRoom, leaveRoom, setOpen, refreshMember, dropMember, hostRoom, followRoom, roomAlive, setPlaying, refreshPresence, ensureFriends, repairNick,
     invite, acceptInvite, declineInvite,
     on(fn) { listeners.add(fn); }, off(fn) { listeners.delete(fn); },
     get me() { return me; },

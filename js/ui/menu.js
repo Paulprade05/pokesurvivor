@@ -660,7 +660,40 @@ G.MenuUI = (() => {
         <p class="dx-note">Pega mejor con ataques <b class="gold">${G.Stats.sideOf(q) === 'special' ? 'especiales' : 'físicos'}</b></p>
         ${p.types.length === 1 ? `<p class="dx-note">Monotipo: +20 % de daño con sus ataques de tipo ${G.U.TYPE_NAME[p.types[0]]}</p>` : ''}
       </section>
+      ${powerSheet(dex)}
       ${monExtras(dex)}`;
+  }
+
+  /*
+   * (Bloque 5 del cuestionario, 11-12-2026) Ficha de poder: de dónde sale su fuerza. La suma de sus seis estadísticas
+   * repartida en lo oficial, lo que cambia su naturaleza y lo que suben tus Mejoras (barra y cifras), y las Mejoras que
+   * llevas compradas, cada una con su nivel. Al lado, su lado fuerte y el monotipo (ya salen arriba) y la habilidad (abajo).
+   */
+  function powerSheet(dex) {
+    const p = G.DEX_BY[dex], C = G.Classic, U = G.Upgrades;
+    const sum = o => C.KEYS.reduce((a, k) => a + (o[k] || 0), 0);
+    const off = C.official(p).reduce((a, b) => a + b, 0);
+    const withNat = sum(C.ofMon(G.Mons.formFor(dex, dex), U.perks({})));
+    const all = sum(classicOf(dex));
+    const nat = withNat - off, upg = all - withNat, n = v => Math.round(v).toLocaleString(G.I18n.locale);
+    const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + n(Math.abs(v));
+    const W = v => (Math.max(0, v) / Math.max(1, all, off) * 100).toFixed(1) + '%';
+    const lv = G.DB.upgradesOf(dex) || {};
+    const got = U.LIST.filter(u => (+lv[u.id] || 0) > 0);
+    const used = U.LIST.reduce((a, u) => a + Math.min(u.max, +lv[u.id] || 0), 0), max = U.LIST.reduce((a, u) => a + u.max, 0);
+    const chips = got.map(u => `<span class="chip dx-pw-u" title="${esc(G.T(u.unit))}">${G.Icons.html(u.icon, 20)}<span>${esc(G.T(u.name))}</span><b>${Math.min(u.max, +lv[u.id])}/${u.max}</b></span>`).join('');
+    return `<section class="dx-sec dx-power">
+        <h4 class="dx-h">${G.T('Ficha de poder')}</h4>
+        <div class="dx-pw-total"><span>${G.T('Total de estadísticas')}</span><b>${n(all)}</b></div>
+        <div class="dx-pw-bar" aria-hidden="true"><i class="o" style="width:${W(Math.min(off, withNat))}"></i><i class="n" style="width:${W(nat)}"></i><i class="u" style="width:${W(upg)}"></i></div>
+        <div class="dx-pw-rows">
+          <span class="dx-pw-r o"><i></i><span>${G.T('Oficiales')}</span><b>${n(off)}</b></span>
+          <span class="dx-pw-r n"><i></i><span>${G.T('Naturaleza')}</span><b>${sg(nat)}</b></span>
+          <span class="dx-pw-r u"><i></i><span>${G.T('Tus Mejoras')}</span><b>${sg(upg)}</b></span>
+        </div>
+        <p class="dx-note">${G.I18n.f('Mejoras compradas: {x} de {x} niveles', used, max)}</p>
+        ${chips ? `<div class="dx-pw-us">${chips}</div>` : `<p class="dx-note">${G.T('Aún no le has comprado Mejoras: en la Carpa de Mejoras suben su vida, daño, defensa y más.')}</p>`}
+      </section>`;
   }
 
   /** «En partida: Charmander → Charmeleon → Charizard» (lleva a la pestaña Evolución). */

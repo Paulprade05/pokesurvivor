@@ -169,6 +169,19 @@ G.Spawner = (() => {
     return full;
   }
 
+  // (2.0, curva de dificultad, 10-12-2026; el dueño: «menos ataques a distancia que ahora») Los que disparan o dejan
+  //  avisos en el suelo (tiradores, abanicos, rayos y zonas) eran ~1 de cada 4 de la horda y su daño se sumaba desde
+  //  lejos, con la pantalla llena. Ahora como mucho un 12 % del tope de enemigos vivos a la vez (3 al principio, ~9 al
+  //  final); si ya están todos, sale uno que pelea cuerpo a cuerpo.
+  const SHOOT = new Set(['ranged', 'fan', 'beamer', 'zoner']), SHOOT_K = 0.12;
+  const shootMax = t => Math.max(3, Math.round(capAt(t) * SHOOT_K));
+  function shootersFull(t) {
+    let n = 0;
+    const max = shootMax(t);
+    for (const e of G.EnemyMgr.all()) if (!e.dead && !e.boss && SHOOT.has(e.behavior) && ++n >= max) return true;
+    return false;
+  }
+
   function champsAlive() { let n = 0; for (const e of G.EnemyMgr.all()) if (e.champ && !e.dead) n++; return n; }
 
   /**
@@ -223,10 +236,19 @@ G.Spawner = (() => {
         def = G.U.pick(rest);
       }
     }
+    if (SHOOT.has(def.behavior) && shootersFull(t)) {
+      const rest = bag.filter(d => !SHOOT.has(d.behavior) && !SUPPORT.has(d.behavior));
+      if (rest.length) def = G.U.pick(rest);      // (una horda de un tipo que sólo tiene tiradores: sale igual)
+    }
     const pt = freePoint(pl, angle == null ? Math.random() * 6.2832 : angle, isFlyer(def));
     if (!pt) return null;
     return make(def, pt[0], pt[1], t, o);
   }
+
+  // (Curva de dificultad, 10-12-2026: «jefes más peligrosos, más fases») Una fase más en cada tramo: hasta el minuto 5,
+  //  al 50 %; hasta el 12, al 66 % y al 33 %; desde el 12, cuatro (75, 50 y 25 %). Al pasar la primera estrenan su
+  //  segunda firma (enemy.js, G.BossSig.which); en la última, furia, como antes.
+  const bossPhases = t => (t < 300 ? [0.5] : t < 720 ? [0.66, 0.33] : [0.75, 0.5, 0.25]);
 
   /** @param angle  por dónde sale (los de un mismo grupo, repartidos alrededor) */
   function spawnBoss(pl, t, b, angle = Math.random() * 6.2832, at = null) {
@@ -248,7 +270,7 @@ G.Spawner = (() => {
     //  menos de 1/4 de su tiempo): su vida ya va con tu DPS (bossCap) y con el tope al 60 % frenaba siempre (medido).
     if (e.armBoss && G.Enemies.bossTtk) {
       const ttk = G.Enemies.bossTtk(t);
-      e.armBoss({ phases: t < 720 ? [0.5] : [0.66, 0.33], ttk, capTtk: ttk * 0.25, wear: true });
+      e.armBoss({ phases: bossPhases(t), ttk, capTtk: ttk * 0.25, wear: true });
     }
     G.EnemyMgr.add(e);
     G.Camera.kick(1.1);
@@ -582,7 +604,7 @@ G.Spawner = (() => {
     else if (queue.length) next();
   }
 
-  return { reset, update, ahead, burst, minions, challenge, tickBanner, banner, say, rate, capAt, SHINY_RATE, CAP,
+  return { reset, update, ahead, burst, minions, challenge, tickBanner, banner, say, rate, capAt, shootMax, SHINY_RATE, CAP,
            debugForceShiny(n = 1) { forceShiny = n; },
            /** Para pruebas: una oleada ya ('surge' | 'ring' | 'stampede' | 'swarm'). */
            debugWave(kind) { players = G.Game.everyone(); wave(kind || pickWave(G.Game.st.time), G.Game.st.time); },
@@ -592,5 +614,7 @@ G.Spawner = (() => {
            /** ¿Queda por salir algún jefe del calendario de la marca `mark` (s)? Para la grieta (rift.js): con jefe y grieta en la
             *  misma marca (minutos 5, 10, 15...), primero el jefe (07-11-2026, lo eligió el dueño). */
            bossDue(mark) { const B = G.Enemies.BOSSES; for (let i = bossIdx; i < B.length; i++) if (B[i].mark === mark) return true; return false; },
+           /** (Bloque 8) Pasas a ser el anfitrión en el segundo `t`: los jefes del calendario ya pasados no salen otra vez. */
+           adopt(t) { bossIdx = 0; while (G.Enemies.BOSSES[bossIdx] && G.Enemies.BOSSES[bossIdx].at <= t) bossIdx++; lastBossT = t; },
            debugBossesFrom(t) { bossIdx = 0; while (G.Enemies.BOSSES[bossIdx] && G.Enemies.BOSSES[bossIdx].at < t) bossIdx++; lastBossT = -Infinity; } };
 })();

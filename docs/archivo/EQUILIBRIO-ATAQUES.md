@@ -1,5 +1,7 @@
 # Equilibrio de ataques (2026-11-02)
 
+> **Estado:** archivado (ya no se mantiene) · **Archivado:** 2026-12-10. Tabla del equilibrio de ataques.
+
 Pedido del dueño: «baja los que están muy fuertes para que todos estén a la par». Resumen y cifras del bot en
 `docs/2.0-ESTADO.md` («Equilibrio de ataques»). Aquí, la tabla entera.
 

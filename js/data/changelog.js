@@ -6,7 +6,54 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-11', title: ["Cartas más claras y más ayudas", "Clearer cards and more help"], new: [
+    ["Ajustes › Juego › Cartas de nivel: Simples (de serie) o Detalladas. Las simples dicen lo que hace cada carta en una línea, sin los números de antes y después; las detalladas lo enseñan todo, como antes.",
+     "Settings › Game › Level-up cards: Simple (default) or Detailed. Simple cards say what each card does in one line, without the before and after numbers; detailed ones show everything, like before."],
+    ["Las cartas avisan de la sinergia: un ataque nuevo o su mejora dice siempre con qué pasiva evoluciona (marcada si ya la llevas) y una pasiva, qué ataques tuyos hace evolucionar.",
+     "Cards show synergies: a new move or its upgrade always says which passive it evolves with (checked if you already have it), and a passive says which of your moves it evolves."],
+    ["Pokédex: ficha de poder de cada Pokémon. El total de sus estadísticas repartido en lo oficial, su naturaleza y tus Mejoras, y las Mejoras que le has comprado con su nivel.",
+     "Pokédex: a power sheet for each Pokémon. Its stat total split into official stats, its nature and your Upgrades, plus the Upgrades you've bought it and their level."],
+    ["Al elegir la dificultad se ve su dureza real: vida y daño de los enemigos, cuántos salen y vida de los jefes (por ejemplo, Difícil ×1,35 de vida).",
+     "When picking the difficulty you see how hard it really is: enemy HP and damage, how many spawn and boss HP (for example, Hard ×1.35 HP)."],
+    ["Aldea: tablón en la plaza con los atajos «Ir a…» a cualquier sitio, además del botón de arriba.",
+     "Village: a board on the square with the «Go to…» shortcuts to anywhere, besides the button at the top."]],
+  chg: [
+    ["Kecleon y la máquina de rarezas en partida dicen el coste real: cada cosa que puedes pagar avisa de cuántas monedas menos te llevarás a la cuenta y cuántas te quedarán.",
+     "Kecleon and the rarity machine in a run show the real cost: everything you can afford says how many fewer coins you'll take to your account and how many will be left."]] },
+  { d: '2026-12-11', title: ["Avisos y comodidad", "Notices and comfort"], new: [
+    ["Ajustes › Lo que ves al jugar: tamaño de los números de daño (pequeños, normales, grandes) y cuántos salen (todos, menos, sólo grandes).",
+     "Settings › What you see: damage number size (small, normal, large) and how many show (all, fewer, big only)."],
+    ["Ajustes › Accesibilidad: «Resaltar avisos del suelo» (borde del color del ataque que late desde el principio) e intensidad de «Menos sacudidas y destellos» (suave, media, máxima).",
+     "Settings › Accessibility: «Highlight ground warnings» (pulsing outline from the start) and intensity for «Less shaking and flashing» (soft, medium, maximum)."],
+    ["Un sonido común al ver por primera vez un encuentro (Pokémon, templo o santuario), que se puede apagar en Ajustes.",
+     "One common sound the first time you see an encounter (Pokémon, temple or shrine); it can be turned off in Settings."],
+    ["Aviso en la partida cuando la calidad automática baja los efectos para ir más fluido.",
+     "In-run notice when automatic quality lowers effects to run smoother."]] },
+  { d: '2026-12-11', title: ["Gacha más repartido y misiones nuevas", "Fairer gacha and new missions"], new: [
+    ["Misiones nuevas: «Derrota a un jefe a partir del minuto 12» (diaria; desde ahí los jefes tienen 3 fases) y «Llega a la Sentencia de Arceus» (semanal, con un ticket ×10).",
+     "New missions: «Defeat a boss from minute 12 on» (daily; from then on bosses have 3 phases) and «Reach the Judgment of Arceus» (weekly, with a ×10 ticket)."]],
+  chg: [
+    ["Gacha: todas las regiones tienen ya Pokémon Comunes, Poco comunes y Raros. En cada banner, los Pokémon que no son Épicos ni Legendarios se reparten por sus estadísticas base: el 30 % más flojo es Común, el siguiente 30 % Poco común y el resto Raro. Antes casi todos eran Raros (Galar y Alola no tenían ningún Poco común, Sinnoh y Kalos ningún Común) y un Común solo, como Ditto, salía muchísimo.",
+     "Gacha: every region now has Common, Uncommon and Rare Pokémon. In each banner, Pokémon that aren't Epic or Legendary are split by their base stats: the weakest 30% are Common, the next 30% Uncommon and the rest Rare. Before, almost all were Rare (Galar and Alola had no Uncommon, Sinnoh and Kalos no Common) and a lone Common, like Ditto, came up all the time."],
+    ["Probabilidades del gacha iguales en todas las regiones: Común 40 %, Poco común 30 %, Rara 22 %, Épica 6,5 % y Legendaria 1,5 %. Los repetidos dan 25, 30 y 35 monedas (antes 15, 25 y 30): de media, lo mismo por tirada.",
+     "Gacha rates are the same in every region: Common 40%, Uncommon 30%, Rare 22%, Epic 6.5% and Legendary 1.5%. Duplicates give 25, 30 and 35 coins (was 15, 25 and 30): the same per pull on average."]] },
+  { d: '2026-12-11', title: ["Cooperativo: el anfitrión ya no acaba la partida", "Co-op: the host no longer ends the game"], new: [
+    ["Cooperativo: si el anfitrión se va o se le corta, la partida sigue. El siguiente jugador de la sala pasa a ser el anfitrión con los mismos enemigos, nivel y reloj, y los demás se conectan a él en unos segundos. Dentro de una grieta o en la Sentencia, sigue acabando para todos.",
+     "Co-op: if the host leaves or drops out, the game goes on. The next player in the room becomes the host with the same enemies, level and clock, and everyone else connects to them within a few seconds. Inside a rift or during the Judgment, it still ends for everyone."]],
+  chg: [
+    ["Sala de cooperativo: si tu red no permite conexión directa, ahora te lo dice (también a los invitados, antes sólo al anfitrión), con quién falla y qué probar: otra wifi, quitar la VPN o el ahorro de datos, o pasar de datos a wifi.",
+     "Co-op room: if your network doesn't allow a direct connection, it now tells you (guests too, before only the host), who it fails with and what to try: another Wi-Fi, turning off your VPN or data saver, or switching from mobile data to Wi-Fi."]] },
   { d: '2026-12-10', title: ["Versión al día y textos revisados", "Up-to-date version and reviewed texts"], chg: [
+    ["Cada enemigo usa su personalidad: los curanderos se ponen detrás del tanque más cercano para curarle; los que disparan huyen un momento si te les echas encima (desde el minuto 2) y, con poca vida, se quedan más lejos; los de tipo Agua se meten en el agua al alejarse, y los Fantasma se esconden en la pared más cercana cuando les quitas mucha vida de golpe.",
+     "Every enemy plays to its personality: healers stand behind the nearest tank to heal it; shooters briefly run away if you rush them (from minute 2) and keep farther back when low on HP; Water types retreat into water, and Ghost types hide in the nearest wall when you take a big chunk of their HP at once."],
+    ["Menos ataques a distancia en la horda: como mucho 3 enemigos a la vez disparan o dejan avisos en el suelo al principio y unos 9 al final (antes era 1 de cada 4 de la horda). Si ya están todos, sale uno que pelea cuerpo a cuerpo.",
+     "Fewer ranged attacks in the horde: at most 3 enemies at a time shoot or leave ground warnings at the start and about 9 at the end (it used to be 1 in 4 of the horde). If they're all out, one that fights up close comes instead."],
+    ["Jefes más peligrosos: una fase más (hasta el minuto 5, una; hasta el 12, dos; desde el 12, tres) y, al pasar la primera, estrenan una segunda firma de uno de sus tipos y la alternan con la suya, cada fase un poco más a menudo. Las firmas no cambian: Surf y las ondas con hueco, igual.",
+     "More dangerous bosses: one more phase (one until minute 5, two until 12, three from 12 on) and, after the first, they unleash a second signature move from one of their types and alternate it with their own, a bit more often each phase. Signature moves themselves don't change: Surf and the gapped waves stay the same."],
+    ["Dragapult y Phione, más justos: las Dracoflechas giran menos y pegan un 30 % menos (podían darte dos veces cada una), y las burbujas de Danza Lluvia son 7 (antes 9) y duran 6 s (antes 8).",
+     "Dragapult and Phione are fairer: Dragon Darts turn less and hit 30% softer (each could hit you twice), and Rain Dance has 7 bubbles (was 9) that last 6 s (was 8)."],
+    ["Réplica, con tope otra vez: como mucho +4 a la cantidad de cada ataque en partida normal y +6 en Sin fin (contando la evolución). Antes llegaba a +8 y en Sin fin no tenía límite, y llenaba la pantalla de proyectiles. La carta y Mejoras ya dicen el tope de verdad.",
+     "Replica is capped again: at most +4 to each move's amount in a normal run and +6 in Endless (counting its evolution). It used to reach +8 and had no limit in Endless, filling the screen with projectiles. The card and Upgrades now show the real cap."],
     ["Ajustes › Acerca de: la versión ya cambia sola con cada actualización (fecha de las últimas novedades y número de compilación). Antes se quedaba en «2.1 · 2026-11-01».",
      "Settings › About: the version now changes by itself with each update (date of the latest news and build number). It used to stay at «2.1 · 2026-11-01»."],
     ["Textos al día con los topes nuevos: Réplica en Mejoras dice «como mucho 8 más por ataque» (decía 3) y el modo Sin fin avisa de que tampoco tiene topes.",

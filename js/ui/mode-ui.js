@@ -47,6 +47,16 @@ G.ModeUI = (() => {
       <span class="mode-txt"><b>${title}</b>${lines.map(l => (l.opt ? `<small class="opt">${l.opt}</small>` : `<small>${l}</small>`)).join('')}</span></button>`;
   }
 
+  /*
+   * (Bloque 5 del cuestionario, 11-12-2026) La dureza real de la dificultad elegida, con sus números de systems/difficulty.js:
+   * vida, daño y aparición de los enemigos y vida de los jefes (×1 en Normal). Más que Normal, en rojo; menos, en verde.
+   */
+  function hardness(lv) {
+    const x = v => '×' + v.toLocaleString(G.I18n.locale, { maximumFractionDigits: 2 });
+    const chip = (k, v) => `<span class="dh-c${v > 1.001 ? ' up' : v < 0.999 ? ' down' : ''}"><span>${esc(G.T(k))}</span> <b translate="no">${x(v)}</b></span>`;
+    return `<div class="mode-diff-h">${chip('Vida enemigos', lv.hp)}${chip('Daño enemigos', lv.dmg)}${chip('Aparición', lv.rate)}${chip('Vida jefes', lv.bossHp)}</div>`;
+  }
+
   function render() {
     const R = G.Mode.best, day = G.Mode.daily(), mine = G.Mode.dailyRec(day.date);
     const p = G.DEX_BY[day.dex], name = p ? `<span translate="no">${esc(p.name)}</span>` : '?';
@@ -56,7 +66,7 @@ G.ModeUI = (() => {
     const diff = D ? `<div class="mode-diff" role="radiogroup" aria-label="${esc(G.T('Elige la dificultad'))}">
       <div class="mode-diff-row" data-nav-row data-nav-cols="3">${D.IDS.map(id => `<button class="btn diff-opt${id === dn ? ' on' : ''}" type="button" role="radio"
         aria-checked="${id === dn}" data-d="${id}" data-sfx="click" style="--dc:${D.LV[id].col}"><b>${esc(G.T(D.LV[id].name))}</b></button>`).join('')}</div>
-      <small class="mode-diff-d">${esc(G.T(D.LV[dn].d))} · ${esc(G.T(D.LV[dn].r))}</small></div>` : '';
+      <small class="mode-diff-d">${esc(G.T(D.LV[dn].d))} · ${esc(G.T(D.LV[dn].r))}</small>${hardness(D.LV[dn])}</div>` : '';
     $('mode-list').innerHTML = diff + [
       row('normal', 'ball', 't-blue', G.T('Normal'), [G.T('Tu compañero y tus Mejoras. A los 30 min llega Arceus.')]),
       row('endless', 'clock', 't-purple', G.T('Sin fin'), [G.T('Sin Sentencia ni topes: la dificultad no deja de subir y tus pasivas, tampoco. ¿Cuánto aguantas?'),

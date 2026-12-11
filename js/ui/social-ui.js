@@ -320,6 +320,12 @@
       return room.members.filter(m => m.uid !== room.host && G.Net.mode(m.uid) === 'direct' && wvBy.has(m.uid) && wvBy.get(m.uid) !== G.World.WV);
     }
 
+    /*
+     * (Bloque 8) Sin conexión directa: el juego no tiene servidor intermedio (TURN, de pago), así que algunas redes no
+     * pueden jugar juntas (NAT estricto: datos móviles, redes de empresa o universidad). Se explica y se dan consejos.
+     */
+    const NET_TIPS = 'El juego conecta los navegadores sin servidor intermedio y algunas redes no lo dejan (datos móviles, redes de empresa o de universidad). Prueba: otra wifi, quitar la VPN o el ahorro de datos, o pasar de datos a wifi. Se reintenta solo.';
+
     /** Estado de la conexión de un jugador: [texto, clase de color de su chip]. */
     function connState(m, room) {
       if (m.uid === room.host) return ['Anfitrión', 'host'];
@@ -328,7 +334,7 @@
       // (Sin WebRTC en este navegador no se reintenta: no serviría.)
       if (mode === 'direct') return [G.Net.viaTurn(m.uid) ? 'Conectado (por servidor)' : 'Conectado', 'ok'];
       if (mode === 'relay') return ['Conectado (por servidor)', 'ok'];
-      if (mode === 'failed') return [G.Net.noRtc ? 'No se pudo conectar' : 'No se pudo conectar (reintentando…)', 'bad'];
+      if (mode === 'failed') return [G.Net.noRtc ? 'No se pudo conectar' : 'Sin conexión directa (reintentando…)', 'bad'];
       return ['Conectando…', 'wait'];
     }
 
@@ -408,18 +414,22 @@
       const btn = $('lobby-start');
       btn.classList.toggle('hidden', !room.isHost);
       const connecting = ms.some(m => m.uid !== room.host && G.Net.mode(m.uid) === 'connecting');
-      const failed = ms.some(m => m.uid !== room.host && G.Net.mode(m.uid) === 'failed');
+      const failedBy = ms.filter(m => m.uid !== room.host && G.Net.mode(m.uid) === 'failed');
+      const failed = failedBy.length > 0;
+      // (Bloque 8, 11-12-2026) Invitado sin conexión directa con el anfitrión: antes no se le decía nada.
+      const meFailed = !room.isHost && G.Net.mode(room.host) === 'failed';
       btn.disabled = !room.isHost || ms.length < 2 || connecting || failed;
       btn.textContent = 'Empezar partida (' + ms.length + '/' + G.Social.MAX_PLAYERS + ')';
       const note = $('lobby-note');
       note.textContent = G.Net.noRtc ? 'Este navegador no permite jugar en grupo (WebRTC está desactivado o bloqueado). Prueba con otro navegador.'
+        : meFailed ? G.T('Tu red (o la del anfitrión) no permite conexión directa.') + ' ' + G.T(NET_TIPS)
         : !room.isHost ? 'Cuando el anfitrión empiece, entraréis todos a la vez.'
         : ms.length < 2 ? 'Necesitas al menos un amigo en la sala.'
-        : failed ? 'No se puede conectar con algún amigo: su red (o la tuya) no deja jugar en grupo. Probad con otra wifi o datos móviles; se reintenta solo.'
+        : failed ? G.I18n.f('Tu red (o la de {name}) no permite conexión directa.', failedBy.map(m => m.name).join(', ')) + ' ' + G.T(NET_TIPS)
         : connecting ? 'Conectando con tus amigos…' : 'La partida empieza para todos a la vez.';
       const old = room.isHost && !connecting && !failed ? otherVersion(room) : [];
       if (old.length) note.textContent = old.map(m => m.name).join(', ') + ' tiene otra versión del juego: que recargue la página para jugar juntos.';
-      note.classList.toggle('warn', !!G.Net.noRtc || (room.isHost && failed) || old.length > 0);
+      note.classList.toggle('warn', !!G.Net.noRtc || (room.isHost && failed) || meFailed || old.length > 0);
     }
 
     async function start() {

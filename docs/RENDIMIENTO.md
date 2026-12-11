@@ -1,5 +1,7 @@
 # Rendimiento: tirones y calor (14-11-2026, rama `rendimiento`)
 
+> **Estado:** referencia · **Contenido de:** 2026-11-21 · **Revisado:** 2026-12-10. Medidas de rendimiento de una fecha; ver también FPS-TECNOLOGIA.
+
 Pedido del dueño («Fallos de esta versión»): «Quiero mejor optimizacion del codigo para que no de tirones, por ejemplo al entrar
 a grietas o cuando hay muchos proyectiles los fps bajan y los dispositivos se sobrecalientan».
 

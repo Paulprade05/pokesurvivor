@@ -80,6 +80,12 @@ G.EncounterUI = (() => {
 
   const priceTag = (p, ok) => `<span class="enc-price${ok ? '' : ' no'}">${G.Icons.html('coin', 20)}<b>${n(p)}</b></span>`;
 
+  /*
+   * (Bloque 5 del cuestionario, 11-12-2026) El coste real: lo que pagas en Kecleon y en la máquina sale de las monedas que te
+   * llevarías a la cuenta al acabar (G.Encounters.purse). El dueño lo veía confuso: cada carta que puedes pagar lo dice.
+   */
+  const costNote = (pl, p) => `<span class="enc-note enc-cost">${G.I18n.f('Te llevarás {x} a la cuenta (−{x})', n(Math.max(0, G.Encounters.purse(pl) - p)), n(p))}</span>`;
+
   function shopCards(pl, o) {
     const E = G.Encounters, out = [];
     for (const it of o.offers) {
@@ -107,6 +113,7 @@ G.EncounterUI = (() => {
                 + `<span class="enc-note">${G.I18n.f('Llevas {x} %', G.Fortune.pct(pl))} · ${G.I18n.f('quedan {x}', it.left)}</span>` };
       }
       c.badge = it.sold ? P().badge(G.T('Vendido'), 'ghost') : priceTag(p, can);
+      if (can) c.desc = (c.desc || '') + costNote(pl, p);
       out.push(Object.assign(c, base));
     }
     return out;
@@ -196,7 +203,7 @@ G.EncounterUI = (() => {
       return { kind: 'rarity', id: it.id, r: it.r, price: top ? null : p, off: !can, cls: 'is-up', icon: it.id, tile: 'tint', tileC: G.Items.color(top ? it.r : it.r + 1),
                eyebrow: top ? P().rarBadge(it.r, it.evo) : P().rarBadge(it.r, it.evo) + ' → ' + P().rarBadge(it.r + 1, it.evo),
                title: G.Items.nameOf(it), badge: top ? P().badge(G.T('Al máximo'), 'ghost') : priceTag(p, can),
-               desc: top ? G.T('Ya es legendario') : P().itemLines(it.id, it.r + 1, it.evo),
+               desc: top ? G.T('Ya es legendario') : P().itemLines(it.id, it.r + 1, it.evo) + (can ? costNote(pl, p) : ''),
                go: () => { if (E.upgradeItem(pl, it)) close(); } };
     });
   }

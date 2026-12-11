@@ -1,5 +1,7 @@
 # PokéSurvivor 2.0: dificultad, IA, jefes, economía y mundo estilo Mundo Misterioso
 
+> **Estado:** archivado (ya no se mantiene) · **Archivado:** 2026-12-10. Prompt del plan 2.0.
+
 > Prompt para un chat nuevo de Claude Code abierto en este repositorio
 > (`C:\Users\Practicas\Documents\paul\cosas\survivor`, rama `main`, versión publicada 4bbf8e10).
 > Lo ha preparado el dueño a partir de sus pruebas, ampliado con un análisis del código actual.

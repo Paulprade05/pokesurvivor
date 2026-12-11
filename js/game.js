@@ -33,6 +33,7 @@ G.Game = (() => {
     // (fps-tecnologia, 14-11-2026) Con el motor WebGL2 (Ajustes › Gráficos, o ?gl=1), el mismo dibujo por la GPU en lotes
     // (core/gl2d.js); sin WebGL2, o si no arranca, el Canvas 2D de siempre.
     ctx = (G.GL2D && G.GL2D.create(cv)) || cv.getContext('2d');
+    G.Settings.on((k, v) => { if (k === 'autoDown' && G.Game.state === 'playing') G.UI.toast(v === 0 ? 'Calidad bajada al mínimo para ir más fluido' : 'Calidad bajada para ir más fluido', 3500); });
     G.Settings.on(k => { if (k === 'glDraw') G.UI.toast('El motor de dibujo cambia al recargar la página', 3000); });
     resize();
     addEventListener('resize', resizeSoon);
@@ -1872,7 +1873,7 @@ G.Game = (() => {
     if (flashT > 0) {
       ctx.save();
       // "Menos destellos": el fogonazo de pantalla se queda en un tercio.
-      ctx.globalAlpha = Math.min(1, flashT / flashDur * 1.4) * (G.Settings.get('calm') ? 0.3 : 1);
+      ctx.globalAlpha = Math.min(1, flashT / flashDur * 1.4) * (G.Settings.get('calm') ? [0.55, 0.3, 0.1][(G.Settings.get('calmLvl') || 2) - 1] : 1);
       ctx.fillStyle = flashCol;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
@@ -2041,6 +2042,8 @@ G.Game = (() => {
 
   return {
     init, startRun, everyone, levelXp, flash, offerBond, offerMega, offerZ,
+    /** Segundos de la partida (para las misiones: progress.js). */
+    get time() { return time; },
     /** (1.0, bloque E) Un objeto que te dan (Kecleon, el santuario de reto): como cogerlo del suelo. */
     giveItem(k) { if (pl && state !== 'over' && state !== 'ui') offerItem(k); },
     /**

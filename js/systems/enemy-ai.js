@@ -26,6 +26,14 @@
  *              dentro; mientras, medio transparente y tus balas se paran en la pared).
  *       lava   (inmunes al líquido del bioma, y los legendarios: rift.js) campo lava y
  *              ×1,3 dentro de su líquido. Es automático según el bioma (pathing.js clsOf).
+ *   - (10-12-2026, bloque 4 del cuestionario) Cada personalidad usa lo suyo:
+ *       Curanderos: se ponen detrás del tanque más cercano (o del más duro de cuerpo a cuerpo), en la línea
+ *         tanque → tú, sin acercarse a menos de 0,6·rango. Así su cura (r 150) le llega al que te para.
+ *       Tiradores (ranged, fan, beamer, zoner): si te les echas encima (< 0,45·rango) huyen 1 s a ×1,3 sin
+ *         disparar (recarga 5 s, sólo con iq > 0); con menos del 35 % de vida guardan todo el rango.
+ *       Agua (swim) que guarda distancia: al alejarse, se mete en el agua si la tiene a 1,5-3 casillas.
+ *       Fantasma: si le quitas el 20 % de la vida en ~1 s, se esconde en la pared más cercana (≤ 2 casillas;
+ *         recarga 8 s); dentro, tus balas se paran y sale como siempre a los 1,5 s.
  *   - Por la red sólo van bits nuevos del 7.º campo de enemyList (coop.js): 32 bajo
  *     tierra, 64 nadando, 128 dentro de una pared. Los peligros, de los de siempre
  *     (zone): una versión vieja los ve.
@@ -38,6 +46,9 @@ G.EnemyAI = (() => {
   const SUPPORT = new Set(['healer', 'shielder', 'summoner']);
   const DIGGERS = new Set(['chase', 'charger', 'tank', 'jumper']);
   const LOS_NEED = new Set(['ranged', 'fan', 'beamer']);
+  const SHOOTERS = new Set(['ranged', 'fan', 'beamer', 'zoner']);
+  // 8 direcciones (para buscar agua o pared alrededor).
+  const DIRS = Array.from({ length: 8 }, (_, k) => [Math.cos(k * TAU / 8), Math.sin(k * TAU / 8)]);
 
   const time = () => (G.Game && G.Game.st ? G.Game.st.time : 0);
   /** Listeza de los enemigos en el segundo t (0 al principio, 1 desde el minuto 20). */
@@ -95,7 +106,9 @@ G.EnemyAI = (() => {
     if (e.aiStrict > 0) e.aiStrict -= dt;
     if (e.ghostOut > 0) e.ghostOut -= dt;
     e.noClip = e.mv === 'ghost' && !(e.ghostOut > 0) && e.phase !== 'dash';
+    if (e.aiHit > 0 && e.mv !== 'dig') e.aiHit *= Math.exp(-dt);      // (el que excava lo baja en dig())
     if (e.flying) return [dx, dy];
+    if (e.mv === 'ghost') { const h = ghostHide(e, dt); if (h) return h; }
     const q = iq();
     // Pared por un lado fijo (sin camino y chocando).
     if (e.aiWall && (e.aiWall.t -= dt) > 0) {
@@ -124,6 +137,9 @@ G.EnemyAI = (() => {
    */
   function after(e, dt, pl, dist, spd, n, holding) {
     if (e.flying || e.under || e.jump || e.behavior === 'thief' || e.behavior === 'stampede') return;
+    // Curandero detrás de un tanque: quieto a propósito (no está atascado). Si choca, 2 s sin cubrirse.
+    if (e.aiCover) { holding = true; if (n) e.coverBan = clock() + 2; }
+    if (e.aiHide) holding = true;
     // (Confuso, con miedo, marioneta...: va a un punto de mentira (combat.js fakeAt), no a ti: no se le desatasca hacia él.)
     if (pl === e.uqFt) { e.aiW = null; e.aiStuckT = 0; return; }
     if (n) e.aiN = n;
@@ -309,10 +325,43 @@ G.EnemyAI = (() => {
    * Devuelve [vx, vy, anim].
    */
   function ranged(e, dt, pl, dist, spd, vx, vy) {
-    const range = e.def.range || 200, keep = range * 0.82;
+    const range = e.def.range || 200, shooter = SHOOTERS.has(e.behavior);
+    const keep = range * (shooter && e.hp < e.maxHp * 0.35 ? 0.95 : 0.82);
     const q = iq();
     let anim = 'Walk';
     const [ddx, ddy] = G.U.norm(pl.x - e.x, pl.y - e.y);
+    e.aiCover = false; e.aiOrbit = false;
+    if (e.aiHide) return [vx, vy, anim];                     // (fantasma escondiéndose: ni rodea ni dispara)
+    if (e.fleeCd > 0) e.fleeCd -= dt;
+    // Tirador al que se le echan encima: huye 1 s, más rápido y sin disparar.
+    if (shooter && q > 0 && !(e.fleeCd > 0) && dist < range * 0.45) { e.fleeT = 1; e.fleeCd = 5; }
+    if (e.fleeT > 0) {
+      e.fleeT -= dt;
+      const a = wetAway(e, pl) || G.Path.away(e, pl) || [-ddx, -ddy];
+      if (e.shotCd < 0.3) e.shotCd = 0.3;
+      return [a[0] * spd * 1.3, a[1] * spd * 1.3, anim];
+    }
+    // Curandero: detrás del tanque (si no, como los demás).
+    if (e.behavior === 'healer' && dist >= keep * 0.4) {
+      const g = coverGoal(e, pl, keep * 0.6);
+      if (g) {
+        e.aiCover = true;
+        let tx = g[0], ty = g[1];
+        // (Si está a otro lado de ti, va rodeándote a su distancia, no por delante de ti.)
+        const ah = Math.atan2(e.y - pl.y, e.x - pl.x), ag = Math.atan2(ty - pl.y, tx - pl.x);
+        const da = Math.atan2(Math.sin(ag - ah), Math.cos(ag - ah));
+        if (Math.abs(da) > 0.5) {
+          const R = Math.max(dist, Math.hypot(tx - pl.x, ty - pl.y), keep * 0.6), b = ah + Math.sign(da) * 0.6;
+          tx = pl.x + Math.cos(b) * R; ty = pl.y + Math.sin(b) * R;
+        }
+        const gx = tx - e.x, gy = ty - e.y, gd = Math.hypot(gx, gy);
+        if (gd > 18) { const s = spd * Math.min(1, gd / 60); vx = gx / gd * s; vy = gy / gd * s; }
+        else { vx = vy = 0; anim = 'Idle'; }
+        e.shotCd -= dt;
+        if (e.shotCd <= 0 && dist < range) { e.shotCd = e.def.shotCd || 2; e.special(pl, ddx, ddy); }
+        return [vx, vy, anim];
+      }
+    }
     // Línea de vista (los que disparan): cada 0,2 s. Sin ella no disparan y se acercan por el camino.
     let los = true;
     if (LOS_NEED.has(e.behavior)) {
@@ -326,7 +375,10 @@ G.EnemyAI = (() => {
       if (pd) { vx = pd[0] * spd; vy = pd[1] * spd; }
       if (e.shotCd < 0.4) e.shotCd = 0.4;
     } else if (dist < keep * 0.75) {
-      const a = G.Path.away(e, pl) || [-ddx, -ddy];
+      const a = wetAway(e, pl) || G.Path.away(e, pl) || [-ddx, -ddy];
+      vx = a[0] * spd * 0.8; vy = a[1] * spd * 0.8;
+    } else if (dist < keep && wetAway(e, pl)) {
+      const a = wetAway(e, pl);
       vx = a[0] * spd * 0.8; vy = a[1] * spd * 0.8;
     } else if (dist < keep) {
       if (q > 0.05) {
@@ -348,6 +400,70 @@ G.EnemyAI = (() => {
       e.aiAim = null;
     }
     return [vx, vy, anim];
+  }
+
+  /**
+   * Dónde se pone un curandero: detrás del aliado que mejor le tapa (tanque antes que nadie, si no el de cuerpo a
+   * cuerpo con más vida) a ≤ 280 px, en la recta tú → aliado y a min px de ti como poco. Se elige cada 0,5 s.
+   */
+  function coverGoal(e, pl, min) {
+    const c = clock();
+    if (e.coverBan > c && e.coverBan - c < 3) return null;
+    if (e.coverAt == null || c - e.coverAt > 0.5 || c < e.coverAt) {
+      e.coverAt = c; e.coverOf = null;
+      let best = 0;
+      for (const o of G.EnemyMgr.queryCircle(e.x, e.y, 280)) {
+        if (o === e || o.dead || o.boss || o.remote || o.under || MELEE_OUT.has(o.behavior) || o.behavior === 'runner' || o.behavior === 'bomber') continue;
+        const sc = o.maxHp * (o.behavior === 'tank' ? 3 : 1) / (1 + Math.sqrt(G.U.dist2(o.x, o.y, e.x, e.y)) / 150);
+        if (sc > best) { best = sc; e.coverOf = o; }
+      }
+    }
+    const o = e.coverOf;
+    if (!o || o.dead) return null;
+    const ox = o.x - pl.x, oy = o.y - pl.y, od = Math.hypot(ox, oy) || 1;
+    const k = Math.max(od + o.r + e.r + 24, min);
+    return [pl.x + ox / od * k, pl.y + oy / od * k];
+  }
+
+  /** Agua que guarda distancia: dirección al agua más cercana (1,5-3 casillas) que no quede hacia ti. Cada 1 s. */
+  function wetAway(e, pl) {
+    if (e.mv !== 'swim' || e.swimming || !/water|swamp/.test(G.World.liquidKind())) return null;
+    const c = clock();
+    if (e.wetAt == null || c - e.wetAt > 1 || c < e.wetAt) {
+      e.wetAt = c; e.wetTo = null;
+      const TS = G.World.TS, [ax, ay] = G.U.norm(e.x - pl.x, e.y - pl.y);
+      for (const k of [1.5, 3]) {
+        for (const [ux, uy] of DIRS) {
+          if (ux * ax + uy * ay < -0.2) continue;
+          const x = e.x + ux * k * TS, y = e.y + uy * k * TS;
+          if (G.World.isLiquid(x, y) && G.World.walkable(Math.floor(x / TS), Math.floor(y / TS))) { e.wetTo = [x, y]; break; }
+        }
+        if (e.wetTo) break;
+      }
+    }
+    return e.wetTo ? G.U.norm(e.wetTo[0] - e.x, e.wetTo[1] - e.y) : null;
+  }
+
+  /**
+   * Fantasma herido (20 % de su vida en ~1 s): a la pared más cercana (≤ 2 casillas) a esconderse. Recarga 8 s.
+   * Devuelve la dirección mientras va (o [0, 0] dentro) y null si no se esconde.
+   */
+  function ghostHide(e, dt) {
+    if (e.hideCd > 0) e.hideCd -= dt;
+    const h = e.aiHide;
+    if (h) {
+      if ((h.t -= dt) <= 0 || !e.noClip || e.wallT > 1.3) { e.aiHide = null; return null; }
+      if (e.inWall) return [0, 0];
+      return G.U.norm(h.x - e.x, h.y - e.y);
+    }
+    if (!e.noClip || e.hideCd > 0 || !(e.aiHit > e.maxHp * 0.2)) return null;
+    e.hideCd = 8;
+    const TS = G.World.TS;
+    for (const k of [1, 2]) for (const [ux, uy] of DIRS) {
+      const x = e.x + ux * k * TS, y = e.y + uy * k * TS;
+      if (G.World.isWall(x, y)) { e.aiHide = { x, y, t: 1.2 + 1.5 }; return G.U.norm(x - e.x, y - e.y); }
+    }
+    return null;
   }
 
   /** Embestida: ¿puede empezar a apuntar? (no si la recta hasta ti choca). */
