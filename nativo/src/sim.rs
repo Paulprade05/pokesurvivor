@@ -19,6 +19,13 @@
 //!
 //! Fase 2d: las pasivas de las cartas de nivel (`levelup.js` STATS y PASSIVES, sin rareza):
 //! hasta 4 distintas, cada una con su tope; críticos, imán de experiencia y defensa del enemigo.
+//!
+//! Fase 2e: cada familia de ataques con su forma propia (`ataques.rs`: las 35 de combat.js) y los
+//! pasivos de área, duración, cantidad y velocidad (`PASSIVE_RULES`); potenciadores y escudos.
+//! El bioma empieza en el Bosque Umbrío y cambia cada 240 s, como la web.
+
+mod ataques;
+pub use ataques::{Buff, Field, Fx, Look, Shot};
 
 use crate::datos::{self, Datos, MoveStats};
 use crate::director::Director;
@@ -92,31 +99,13 @@ impl Rng {
     }
 }
 
-/// Cómo golpea un ataque (agrupa las ~35 familias de la web).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shape {
-    /// Proyectiles hacia el más cercano.
-    Shot,
-    /// Golpe en arco delante (cuerpo a cuerpo).
-    Arc,
-    /// Golpe en círculo alrededor.
-    Ring,
-}
-
-pub fn shape_of(kind: &str) -> Option<Shape> {
-    Some(match kind {
-        "buff" => return None,
-        "projectile" | "homing" | "bounce" | "ricochet" | "knife" | "lob" | "chain" | "boomerang" | "beam" | "column" | "wings" => Shape::Shot,
-        "melee" | "sweep" | "cone" | "cross" | "shove" | "dash" | "charge" | "spin" | "wipe" | "stun" => Shape::Arc,
-        _ => Shape::Ring,
-    })
-}
-
 #[derive(Clone, Debug)]
 pub struct OwnedMove {
     pub id: String,
     pub lvl: u32,
     pub cd: f32,
+    /// Escudos guardados (familia ward).
+    pub charges: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -146,6 +135,12 @@ pub struct Player {
     pub pass: Vec<(&'static str, u32)>,
     /// Radio del imán de experiencia (78 en la web).
     pub magnet: f32,
+    /// Hacia dónde apunta (rad): al enemigo más cercano o hacia donde mira.
+    pub aim: f32,
+    /// Potenciadores activos (Danza Espada, Agilidad...).
+    pub buffs: Vec<Buff>,
+    /// Cuándo fue la última embestida (para su invulnerabilidad).
+    pub dash_at: Option<f32>,
 }
 
 pub const MAX_MOVES: usize = 4;
@@ -165,8 +160,8 @@ pub struct PassiveDef {
 }
 
 /// Las de levelup.js (STATS y PASSIVES), con sus textos tal cual para que salgan traducidos.
-/// Fuera de momento: Persistencia (aún no hay duraciones) y la rareza de las cartas.
-pub const PASSIVES: [PassiveDef; 12] = [
+/// Fuera de momento: la rareza de las cartas.
+pub const PASSIVES: [PassiveDef; 13] = [
     PassiveDef { id: "hp", title: "Vigor", desc: "+20 de vida máxima (y la recupera).", max: 10 },
     PassiveDef { id: "atk", title: "Potencia", desc: "+10% de daño con todos los movimientos.", max: 10 },
     PassiveDef { id: "spd", title: "Carrera", desc: "+7% de velocidad de movimiento.", max: 10 },
@@ -175,6 +170,7 @@ pub const PASSIVES: [PassiveDef; 12] = [
     PassiveDef { id: "rgn", title: "Síntesis", desc: "+0.9 de vida regenerada por segundo.", max: 10 },
     PassiveDef { id: "mag", title: "Imán", desc: "+30% de radio de recogida de experiencia.", max: 10 },
     PassiveDef { id: "xp", title: "Aprendizaje", desc: "+12% de experiencia ganada.", max: 10 },
+    PassiveDef { id: "dur", title: "Persistencia", desc: "+12% de duración: charcos, aliados, aves, rayos que giran, minas, torretas, potenciadores y aturdir.", max: 10 },
     PassiveDef { id: "area", title: "Amplitud", desc: "+10% de área en todos los ataques: radio, grosor y tamaño.", max: 10 },
     PassiveDef { id: "amt", title: "Réplica", desc: "+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +4 por ataque, contando la evolución (+6 en Sin fin).", max: 4 },
     PassiveDef { id: "pspd", title: "Propulsión", desc: "+10% de velocidad de los proyectiles y de todo lo que gira.", max: 10 },
@@ -191,20 +187,27 @@ impl Player {
         self.pass.iter().find(|(k, _)| *k == id).map(|(_, n)| *n as f32).unwrap_or(0.0)
     }
     pub fn atk_mul(&self) -> f32 {
-        1.0 + 0.10 * self.n("atk")
+        (1.0 + 0.10 * self.n("atk")) * (1.0 + self.buff_k("atk"))
     }
     pub fn spd_mul(&self) -> f32 {
-        1.0 + 0.07 * self.n("spd")
+        (1.0 + 0.07 * self.n("spd")) * (1.0 + self.buff_k("spd"))
     }
     pub fn cd_mul(&self) -> f32 {
         0.92f32.powf(self.n("cd"))
     }
     /// Reducción de daño (Coraza; techo 0,75).
     pub fn dmg_reduce(&self) -> f32 {
-        (0.06 * self.n("def")).min(0.75)
+        ((0.06 * self.n("def")).min(0.75) + self.buff_k("def")).min(0.85)
     }
     pub fn regen(&self) -> f32 {
-        0.9 * self.n("rgn")
+        0.9 * self.n("rgn") + self.buff_k("regen")
+    }
+    /// Persistencia y Propulsión (multiplicadores de duración y de velocidad).
+    pub fn dur_k(&self) -> f32 {
+        1.0 + 0.12 * self.n("dur")
+    }
+    pub fn pspd_k(&self) -> f32 {
+        1.0 + 0.10 * self.n("pspd")
     }
     pub fn xp_mul(&self) -> f32 {
         1.0 + 0.12 * self.n("xp")
@@ -255,6 +258,8 @@ pub struct Enemy {
     /// Cuánto le entra de un ataque físico y de uno especial (su defensa, `G.Stats.taken`).
     pub taken_ph: f32,
     pub taken_sp: f32,
+    /// Empujón que le queda (se frena ×0,0015 por segundo, como enemy.js).
+    pub kv: V2,
 }
 
 impl Enemy {
@@ -315,37 +320,11 @@ fn hit_enemy(e: &mut Enemy, raw: f32, now: f32, st: &MoveStats) {
 }
 
 #[derive(Clone, Debug)]
-pub struct Shot {
-    pub pos: V2,
-    pub vel: V2,
-    pub life: f32,
-    pub dmg: f32,
-    pub r: f32,
-    pub typ: String,
-    pub pierce: i32,
-    pub hit: Vec<u32>,
-    pub cat: String,
-    /// Los números del ataque (para sus estados).
-    pub st: MoveStats,
-}
-
-#[derive(Clone, Debug)]
 pub struct FoeShot {
     pub pos: V2,
     pub vel: V2,
     pub life: f32,
     pub dmg: f32,
-}
-
-/// Sólo para dibujar: un golpe en arco o en círculo que se ve un momento.
-#[derive(Clone, Debug)]
-pub struct Swing {
-    pub pos: V2,
-    pub r: f32,
-    pub dir: f32,
-    pub arc: f32,
-    pub life: f32,
-    pub typ: String,
 }
 
 #[derive(Clone, Debug)]
@@ -374,7 +353,11 @@ pub struct World {
     pub enemies: Vec<Enemy>,
     pub shots: Vec<Shot>,
     pub foe_shots: Vec<FoeShot>,
-    pub swings: Vec<Swing>,
+    /// Lo que se queda en el mapa un rato (minas, charcos, remolinos...) y destellos que sólo se ven.
+    pub fields: Vec<Field>,
+    pub fx: Vec<Fx>,
+    /// Aguja: cuándo se puede volver a aturdir a cada enemigo (id, reloj).
+    sweep_stun: Vec<(u32, f32)>,
     pub gems: Vec<Gem>,
     pub kills: u32,
     pub over: bool,
@@ -385,8 +368,8 @@ pub struct World {
     spawn_acc: f32,
     boss_idx: usize,
     last_boss: f32,
-    /// Nombre del último jefe, para el aviso.
-    pub banner: Option<(String, f32)>,
+    /// Aviso grande en pantalla (jefe o bioma nuevo) y cuánto le queda.
+    pub banner: Option<(Banner, f32)>,
     /// Sin horda ni jefes (pruebas).
     pub spawn_off: bool,
     next_id: u32,
@@ -395,14 +378,28 @@ pub struct World {
     pub datos: Rc<Datos>,
     pub map: Map,
     pub dir: Director,
+    /// Modo prueba (`--prueba`): no le entra daño al jugador.
+    pub god: bool,
+    /// Ataques con los que empieza (`--ataques a,b`; vacío: el suyo).
+    pub start_moves: Vec<String>,
 }
+
+/// Lo que dice el aviso grande.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Banner {
+    /// «¡Jefe: X!»
+    Boss(String),
+    /// «— Bioma —» (índice en `Datos::biome_names`).
+    Biome(usize),
+}
+
+/// Cada 240 s el mapa cambia de bioma (game.js: `Math.floor(time / 240)`): el terreno es el mismo, cambia la hoja.
+pub const BIOME_EVERY: f32 = 240.0;
 
 pub const PLAYER_R: f32 = 12.0;
 pub const ENEMY_R: f32 = 12.0;
 /// Salen justo fuera de la vista (unas 15 casillas de alto a la vista).
 const SPAWN_R: f32 = 560.0;
-/// Biomas de la partida: los 21 de `G.TILESETS` sin la arena de Arceus (21).
-pub const BIOMES: u32 = 21;
 const BOSS_R: f32 = 22.0;
 /// Jefes: uno a la vez salvo que el siguiente lleve 60 s de retraso; nunca dos con menos de 45 s.
 const BOSS_GAP: f32 = 45.0;
@@ -446,14 +443,19 @@ impl World {
                 sa: p.as_ref().map(|p| p.sa).unwrap_or(1.0),
                 taken_ph: p.as_ref().map(|p| datos::guard(p.df)).unwrap_or(1.0),
                 taken_sp: p.as_ref().map(|p| datos::guard(p.sd)).unwrap_or(1.0),
-                moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0 }).collect(),
+                moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0, charges: 0 }).collect(),
                 pass: vec![],
                 magnet: 78.0,
+                aim: PI / 2.0,
+                buffs: vec![],
+                dash_at: None,
             },
             enemies: Vec::new(),
             shots: Vec::new(),
             foe_shots: Vec::new(),
-            swings: Vec::new(),
+            fields: Vec::new(),
+            fx: Vec::new(),
+            sweep_stun: Vec::new(),
             gems: Vec::new(),
             kills: 0,
             over: false,
@@ -466,7 +468,9 @@ impl World {
             spawn_off: false,
             next_id: 1,
             dir: Director::default(),
-            map: Map::new(seed as i32, (Rng::new(seed ^ 0x9e37).below(BIOMES as usize)) as usize),
+            god: false,
+            start_moves: vec![],
+            map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
             seed,
             datos,
@@ -477,7 +481,10 @@ impl World {
     pub fn step(&mut self, input: Input) {
         if self.over {
             if input.confirm {
+                let (god, moves) = (self.god, self.start_moves.clone());
                 *self = World::new(self.seed.wrapping_add(1), self.datos.clone(), self.player.dex);
+                self.god = god;
+                self.set_moves(moves);
             }
             return;
         }
@@ -486,11 +493,18 @@ impl World {
             return;
         }
         self.time += DT;
+        // Bioma: empieza en el 0 (Bosque Umbrío) y cambia cada 240 s, dando la vuelta (world.js setBiome).
+        let nb = self.datos.biome_names.len().max(1);
+        let b = (self.time / BIOME_EVERY) as usize % nb;
+        if b != self.map.biome {
+            self.map.biome = b;
+            self.banner = Some((Banner::Biome(b), 3.0));
+        }
         self.move_player(input);
         self.spawn();
         self.move_enemies();
         self.use_moves();
-        self.move_shots();
+        self.reap();
         self.collect();
         let frac = self.player.hp / self.player.hp_max;
         self.dir.update(DT, self.time, frac, self.player.level);
@@ -520,7 +534,17 @@ impl World {
         }
         p.hurt = (p.hurt - DT).max(0.0);
         p.iframe = (p.iframe - DT).max(0.0);
+        p.tick_buffs();
         p.hp = (p.hp + p.regen() * DT).min(p.hp_max);
+    }
+
+    /// Empieza con estos ataques (los que existan, hasta 4); vacío: deja el suyo.
+    pub fn set_moves(&mut self, ids: Vec<String>) {
+        let ok: Vec<String> = ids.into_iter().filter(|id| self.datos.mv(id).is_some_and(|m| !m.lvls.is_empty())).take(MAX_MOVES).collect();
+        if !ok.is_empty() {
+            self.player.moves = ok.iter().map(|id| OwnedMove { id: id.clone(), lvl: 1, cd: 0.0, charges: 0 }).collect();
+        }
+        self.start_moves = ok;
     }
 
     pub fn boss_alive(&self) -> bool {
@@ -552,7 +576,7 @@ impl World {
                 // Todos los jefes disparan (su firma propia llega en otra fase).
                 e.ranged = e.range > 0.0;
                 e.shot_cd = (b.foe.shot_cd * 1.5).max(1.0);
-                self.banner = Some((b.foe.name.clone(), 3.0));
+                self.banner = Some((Banner::Boss(b.foe.name.clone()), 3.0));
                 self.enemies.push(e);
             }
         }
@@ -651,6 +675,7 @@ impl World {
             st: Status::default(),
             taken_ph: mon.map(|p| datos::guard(p.df)).unwrap_or(1.0),
             taken_sp: mon.map(|p| datos::guard(p.sd)).unwrap_or(1.0),
+            kv: V2::default(),
         }
     }
 
@@ -707,6 +732,13 @@ impl World {
                 let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
                 e.pos = V2::new(x, y);
             }
+            // Empujón de los golpes (enemy.js: kx, ky; se frena ×0,0015 por segundo).
+            if e.kv.len() > 1.0 {
+                let st = e.kv.scale(DT);
+                let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
+                e.pos = V2::new(x, y);
+                e.kv = e.kv.scale(0.0015f32.powf(DT));
+            }
             e.flash = (e.flash - DT).max(0.0);
             e.touch_cd = (e.touch_cd - DT).max(0.0);
             let taken = if e.physical { tph } else { tsp };
@@ -741,7 +773,7 @@ impl World {
         }
         self.foe_shots.retain(|s| s.life > 0.0);
         // El golpe más fuerte y luego invulnerable 0,45 s (Player.hurt de la web).
-        if hit > 0.0 {
+        if hit > 0.0 && !self.god && !self.ward_block() {
             self.player.hp -= (hit * (1.0 - self.player.dmg_reduce())).max(1.0);
             self.player.hurt = 0.2;
             self.player.iframe = 0.45;
@@ -764,6 +796,7 @@ impl World {
     }
 
     /// Los números del ataque `i` del jugador a su nivel.
+    #[cfg(test)]
     pub fn move_stats(&self, i: usize) -> Option<MoveStats> {
         let om = self.player.moves.get(i)?;
         let m = self.datos.mv(&om.id)?;
@@ -775,115 +808,15 @@ impl World {
         let p = &self.player;
         p.atk
             * match cat {
-                "physical" => p.pa,
-                "special" => p.sa,
+                "physical" => p.pa * (1.0 + p.buff_k("patk")),
+                "special" => p.sa * (1.0 + p.buff_k("satk")),
                 _ => 1.0,
             }
     }
 
-    fn use_moves(&mut self) {
-        let pp = self.player.pos;
-        let near = self.enemies.iter().map(|e| (e.pos.sub(pp).len(), e.pos)).min_by(|a, b| a.0.total_cmp(&b.0));
-        let datos = self.datos.clone();
+    /// Los caídos: su gema y lo que cuenta el director.
+    fn reap(&mut self) {
         let now = self.time;
-        for i in 0..self.player.moves.len() {
-            self.player.moves[i].cd -= DT;
-            if self.player.moves[i].cd > 0.0 {
-                continue;
-            }
-            let Some(st) = self.move_stats(i) else { continue };
-            let Some(m) = datos.mv(&self.player.moves[i].id) else { continue };
-            let Some(shape) = shape_of(&m.kind) else { continue };
-            let p = &self.player;
-            let speed = st.speed.max(200.0) * (1.0 + 0.10 * p.n("pspd"));
-            let life = st.life.max(0.8);
-            let area = p.area();
-            let r = area
-                * match shape {
-                    Shape::Shot => 0.0,
-                    Shape::Arc => st.radius.max(60.0),
-                    Shape::Ring => st.radius.max(80.0),
-                };
-            let reach = if shape == Shape::Shot { (speed * life).min(420.0) } else { r + ENEMY_R };
-            let Some((dist, target)) = near else { continue };
-            if dist > reach {
-                continue;
-            }
-            let cd = (st.cd * self.player.cd_mul()).max(0.05);
-            let amt = self.player.n("amt").min(4.0);
-            self.player.moves[i].cd = cd;
-            let crit = self.rng.next_f32() < self.player.crit();
-            let dmg = st.dmg * self.atk_for(&m.cat) * self.player.atk_mul() * if crit { self.player.crit_mul() } else { 1.0 };
-            let cat = m.cat.clone();
-            let dir = target.sub(pp).norm();
-            if shape == Shape::Shot {
-                let n = (st.count.max(1.0) + amt) as i32;
-                let spread = if st.spread > 0.0 { st.spread } else { 0.12 };
-                for k in 0..n {
-                    let a = dir.angle() + (k as f32 - (n - 1) as f32 / 2.0) * spread;
-                    self.shots.push(Shot {
-                        pos: pp,
-                        vel: V2::from_angle(a).scale(speed),
-                        life,
-                        dmg,
-                        r: st.size.max(4.0) * area,
-                        cat: cat.clone(),
-                        typ: m.typ.clone(),
-                        pierce: st.pierce as i32,
-                        hit: vec![],
-                        st,
-                    });
-                }
-                continue;
-            }
-            let arc = if shape == Shape::Ring || st.arc >= 6.0 { TAU } else if st.arc > 0.0 { st.arc } else { 1.6 };
-            let da = dir.angle();
-            for e in &mut self.enemies {
-                let d = e.pos.sub(pp);
-                if d.len() > r + e.r {
-                    continue;
-                }
-                let off = (d.angle() - da + PI).rem_euclid(TAU) - PI;
-                if arc < TAU && off.abs() > arc / 2.0 {
-                    continue;
-                }
-                hit_enemy(e, dmg * datos.type_mult(&m.typ, &e.types) * e.taken(&cat), now, &st);
-                if st.knock > 0.0 && !e.boss {
-                    e.pos = e.pos.add_scaled(d.norm(), st.knock * 0.15);
-                }
-            }
-            self.swings.push(Swing { pos: pp, r, dir: da, arc, life: 0.18, typ: m.typ.clone() });
-        }
-        for s in &mut self.swings {
-            s.life -= DT;
-        }
-        self.swings.retain(|s| s.life > 0.0);
-    }
-
-    fn move_shots(&mut self) {
-        let datos = self.datos.clone();
-        let now = self.time;
-        for s in &mut self.shots {
-            s.pos = s.pos.add_scaled(s.vel, DT);
-            s.life -= DT;
-            if self.map.solid_at(s.pos.x, s.pos.y) {
-                s.life = 0.0;
-            }
-            for e in &mut self.enemies {
-                if s.life <= 0.0 {
-                    break;
-                }
-                if e.hp > 0.0 && !s.hit.contains(&e.id) && s.pos.sub(e.pos).len() < s.r + e.r {
-                    hit_enemy(e, s.dmg * datos.type_mult(&s.typ, &e.types) * e.taken(&s.cat), now, &s.st);
-                    s.hit.push(e.id);
-                    s.pierce -= 1;
-                    if s.pierce < 0 {
-                        s.life = 0.0;
-                    }
-                }
-            }
-        }
-        self.shots.retain(|s| s.life > 0.0);
         let before = self.enemies.len();
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
             self.gems.push(Gem { pos: e.pos, xp: e.xp });
@@ -932,7 +865,7 @@ impl World {
                 .datos
                 .pool_for(&self.player.types)
                 .into_iter()
-                .filter(|id| self.datos.mv(id).is_some_and(|m| shape_of(&m.kind).is_some() && !m.lvls.is_empty()))
+                .filter(|id| self.datos.mv(id).is_some_and(|m| ataques::FAMILIES.contains(&m.kind.as_str()) && !m.lvls.is_empty()))
                 .filter(|id| !self.player.moves.iter().any(|o| &o.id == id))
                 .collect();
             for _ in 0..6 {
@@ -991,7 +924,7 @@ impl World {
         let card = o.cards[o.sel].clone();
         self.offer = None;
         match card {
-            Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0 }),
+            Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0, charges: 0 }),
             Card::Up(i) => self.player.moves[i].lvl += 1,
             Card::Stat(id) => {
                 let p = &mut self.player;
@@ -1070,6 +1003,7 @@ mod tests {
             st: Status::default(),
             taken_ph: 1.0,
             taken_sp: 1.0,
+            kv: V2::default(),
         }
     }
 
@@ -1276,7 +1210,7 @@ mod tests {
         let b = w.enemies.iter().find(|e| e.boss).expect("no salió el jefe");
         assert_eq!(b.dex, b0.foe.dex);
         assert!(b.hp_max >= b0.foe.hp);
-        assert_eq!(w.banner.as_ref().map(|b| b.0.clone()), Some(b0.foe.name.clone()));
+        assert_eq!(w.banner.as_ref().map(|b| b.0.clone()), Some(Banner::Boss(b0.foe.name.clone())));
     }
 
     #[test]
@@ -1354,16 +1288,6 @@ mod tests {
         }
         let (t, _) = w.card_text(&Card::Stat("atk"), true);
         assert!(t.starts_with("Power") || t.contains("4/10"), "{t}");
-    }
-
-    #[test]
-    fn todas_las_familias_tienen_forma() {
-        let d = datos::real();
-        for m in &d.moves {
-            if m.kind != "buff" {
-                assert!(shape_of(&m.kind).is_some(), "{}", m.kind);
-            }
-        }
     }
 
     #[test]

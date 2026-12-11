@@ -79,27 +79,84 @@ pub struct Move {
     pub ups: Vec<String>,
     /// Los números del ataque en cada nivel, ya calculados por la web (`G.Moves.instance`).
     pub lvls: Vec<MoveStats>,
+    /// Columna: sobre ti («self») o en el enemigo («target»).
+    pub anchor: String,
+    /// Barrido: «exec» (Canto Mortal) o «cut» (Brecha Negra).
+    pub mode: String,
+    /// Potenciador: qué sube (patk, satk, spd, def, regen, atk).
+    pub stat: String,
 }
 
-/// Números de un ataque a un nivel. Lo que no tiene, a 0.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MoveStats {
-    pub cd: f32,
-    pub dmg: f32,
-    pub speed: f32,
-    pub count: f32,
-    pub spread: f32,
-    pub pierce: f32,
-    pub life: f32,
-    pub size: f32,
-    pub radius: f32,
-    pub arc: f32,
-    pub knock: f32,
-    /// Estados que pone al golpear (cargas de quemadura y veneno, fracción de ralentización, segundos de aturdir).
-    pub burn: f32,
-    pub poison: f32,
-    pub slow: f32,
-    pub stun: f32,
+/// Qué números de una familia cambian con los pasivos (`G.Moves.PASSIVE_RULES`): a ×Amplitud, ah ×(1+(A−1)/2),
+/// d ×Persistencia, s ×Propulsión, s2 ×Propulsión², si ÷Propulsión; n: +cantidad por carta de Réplica.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PassRule {
+    pub a: Vec<String>,
+    pub ah: Vec<String>,
+    pub d: Vec<String>,
+    pub s: Vec<String>,
+    pub s2: Vec<String>,
+    pub si: Vec<String>,
+    pub n: f32,
+}
+
+/// Números de un ataque a un nivel (`G.Moves.instance`). Lo que no tiene, a 0.
+/// (Los estados: cargas de quemadura y veneno, fracción de ralentización, segundos de aturdir.)
+macro_rules! move_stats {
+    ($($f:ident = $k:literal),* $(,)?) => {
+        #[derive(Clone, Copy, Debug, Default, PartialEq)]
+        pub struct MoveStats { $(pub $f: f32,)* }
+        impl MoveStats {
+            fn from_json(l: &Value) -> Self {
+                MoveStats { $($f: f(l, $k),)* }
+            }
+            /// El número de nombre `k` de la web (para las reglas de los pasivos, `PASSIVE_RULES`).
+            pub fn key_mut(&mut self, k: &str) -> Option<&mut f32> {
+                match k { $($k => Some(&mut self.$f),)* _ => None }
+            }
+        }
+    };
+}
+move_stats! {
+    cd = "cd",
+    dmg = "dmg",
+    speed = "speed",
+    count = "count",
+    spread = "spread",
+    pierce = "pierce",
+    life = "life",
+    size = "size",
+    radius = "radius",
+    arc = "arc",
+    knock = "knock",
+    burn = "burn",
+    poison = "poison",
+    slow = "slow",
+    stun = "stun",
+    width = "width",
+    amount = "amount",
+    dur = "dur",
+    stacks = "stacks",
+    homing = "homing",
+    bounce = "bounce",
+    rate = "rate",
+    range = "range",
+    hex = "hex",
+    charge = "charge",
+    pull = "pull",
+    grav = "grav",
+    cd_min = "cdMin",
+    curl = "curl",
+    height = "height",
+    turn = "turn",
+    pct = "pct",
+    delay = "delay",
+    ring = "ring",
+    knock_up = "knockUp",
+    drain = "drain",
+    blast = "blast",
+    heal = "heal",
+    zones = "zones",
 }
 
 /// Un punto de la curva de la horda (`CURVE` de export_nativo.cjs): multiplicadores por reloj.
@@ -134,10 +191,15 @@ pub struct Datos {
     pub start_move: HashMap<u32, String>,
     /// Carpeta de cada bioma en `assets/tiles-pmd/` (`G.TILESETS[bi].key`).
     pub tilesets: Vec<String>,
+    /// Nombre de cada bioma (`G.Tiles.BIOMES`, sin «Grieta · »).
+    pub biome_names: Vec<String>,
     /// Color de cada tipo (r, g, b de 0 a 1), de `G.U.TYPE_COLOR`.
     pub type_color: HashMap<String, (f32, f32, f32)>,
     /// Español → inglés.
     pub en: HashMap<String, String>,
+    /// Reglas de los pasivos por familia y tope de cantidad extra (`G.Moves.EXTRA_MAX`).
+    pub pass_rules: HashMap<String, PassRule>,
+    pub extra_max: f32,
 }
 
 fn f(v: &Value, k: &str) -> f32 {
@@ -211,23 +273,7 @@ impl Datos {
                 .and_then(Value::as_array)
                 .map(|a| {
                     a.iter()
-                        .map(|l| MoveStats {
-                            cd: f(l, "cd"),
-                            dmg: f(l, "dmg"),
-                            speed: f(l, "speed"),
-                            count: f(l, "count"),
-                            spread: f(l, "spread"),
-                            pierce: f(l, "pierce"),
-                            life: f(l, "life"),
-                            size: f(l, "size"),
-                            radius: f(l, "radius"),
-                            arc: f(l, "arc"),
-                            knock: f(l, "knock"),
-                            burn: f(l, "burn"),
-                            poison: f(l, "poison"),
-                            slow: f(l, "slow"),
-                            stun: f(l, "stun"),
-                        })
+                        .map(MoveStats::from_json)
                         .collect()
                 })
                 .unwrap_or_default()
@@ -247,6 +293,9 @@ impl Datos {
                 dmg: f(m, "dmg"),
                 radius: f(m, "radius"),
                 max_lvl: (f(m, "maxLvl") as u32).max(1),
+                anchor: s(m, "anchor"),
+                mode: s(m, "mode"),
+                stat: s(m, "stat"),
             })
             .collect();
         let cast = arr(&v, &["Enemies", "cast"])
@@ -298,7 +347,22 @@ impl Datos {
         let mut ts: Vec<(usize, String)> = arr(&v, &["TILESETS"]).iter().map(|t| (f(t, "bi") as usize, s(t, "key"))).collect();
         ts.sort();
         let tilesets = ts.into_iter().map(|(_, k)| k).collect();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, type_color, en };
+        let biome_names = arr(&v, &["BIOME_NAME"]).iter().filter_map(Value::as_str).map(|n| n.trim_start_matches("Grieta · ").to_string()).collect();
+        let strs = |r: &Value, k: &str| -> Vec<String> { arr(r, &[k]).iter().filter_map(Value::as_str).map(String::from).collect() };
+        let pass_rules = v
+            .get("Moves")
+            .and_then(|m| m.get("PASSIVE_RULES"))
+            .and_then(Value::as_object)
+            .map(|o| {
+                o.iter()
+                    .map(|(k, r)| {
+                        (k.clone(), PassRule { a: strs(r, "a"), ah: strs(r, "ah"), d: strs(r, "d"), s: strs(r, "s"), s2: strs(r, "s2"), si: strs(r, "si"), n: f(r, "n") })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let extra_max = v.get("Moves").map(|m| f(m, "EXTRA_MAX")).filter(|x| *x > 0.0).unwrap_or(4.0);
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, type_color, en, pass_rules, extra_max };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }
@@ -486,6 +550,21 @@ mod tests {
         assert!(d.type_color.contains_key("electric") && d.type_color.len() >= 18);
         assert_eq!(d.tilesets[0], "forest");
         assert!(d.tilesets.len() >= 21);
+        assert_eq!(d.biome_names.len(), d.tilesets.len());
+        assert_eq!(d.biome_names[0], "Bosque Umbrío");
+        assert_eq!(d.biome_names[3], "Pradera Eterna");
+        // Reglas de los pasivos (moves.js PASSIVE_RULES).
+        let b = &d.pass_rules["beam"];
+        assert_eq!(b.a, vec!["width"]);
+        assert_eq!(b.ah, vec!["radius"]);
+        assert_eq!(d.pass_rules["lob"].s2, vec!["grav"]);
+        assert_eq!(d.pass_rules["orbit"].n, 1.0);
+        assert_eq!(d.extra_max, 4.0);
+        let col = d.mv("waterfall").unwrap();
+        assert_eq!(col.anchor, "self");
+        assert!(col.lvls[0].height > 0.0 && col.lvls[0].width > 0.0);
+        assert_eq!(d.mv("perish-song").unwrap().mode, "exec");
+        assert_eq!(d.mv("agility").unwrap().stat, "spd");
     }
 
     #[test]

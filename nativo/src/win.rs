@@ -20,6 +20,7 @@ use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
+use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Input::XboxController::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -142,6 +143,49 @@ impl App {
         self.sprites.insert(dex, Sprite { file, anim, bmp });
     }
 
+    /// Una figura de un ataque (campos, destellos, escudos) en el color de su tipo; sin tipo, sombra negra.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_look(&self, rt: &ID2D1HwndRenderTarget, br: &ID2D1SolidColorBrush, d: &Datos, l: &sim::Look, typ: &str, a: f32, to_screen: &dyn Fn(V2) -> V2, zoom: f32) {
+        let (r, g, b) = if typ.is_empty() { (0.0, 0.0, 0.0) } else { tcol(d, typ) };
+        unsafe {
+            br.SetColor(&color(r, g, b, a));
+            let disc = |p: V2, rr: f32| {
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(p.x - rr, p.y - rr, p.x + rr, p.y + rr), radiusX: rr, radiusY: rr }, br);
+            };
+            match l {
+                sim::Look::Disc { pos, r } => disc(to_screen(*pos), r * zoom),
+                sim::Look::Ring { pos, r, w } => {
+                    let p = to_screen(*pos);
+                    let rr = r * zoom;
+                    rt.DrawRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(p.x - rr, p.y - rr, p.x + rr, p.y + rr), radiusX: rr, radiusY: rr }, br, w * zoom, None);
+                }
+                sim::Look::Rect { pos, hw, hh } => {
+                    let p = to_screen(*pos);
+                    rt.FillRectangle(&rect(p.x - hw * zoom, p.y - hh * zoom, p.x + hw * zoom, p.y + hh * zoom), br);
+                }
+                // Rayos y arcos: una fila de círculos (así no hace falta Direct2D con matrices ni vectores).
+                sim::Look::Line { a, b, w } => {
+                    let (pa, pb) = (to_screen(*a), to_screen(*b));
+                    let len = pb.sub(pa).len();
+                    let rr = (w * zoom / 2.0).max(1.5);
+                    let n = ((len / rr).ceil() as i32).clamp(1, 200);
+                    for k in 0..=n {
+                        disc(pa.add_scaled(pb.sub(pa), k as f32 / n as f32), rr);
+                    }
+                }
+                sim::Look::Arc { pos, r, dir, arc } => {
+                    let p = to_screen(*pos);
+                    let rr = r * zoom;
+                    let n = ((arc * rr / (3.0 * zoom)).ceil() as i32).clamp(2, 80);
+                    for k in 0..=n {
+                        let ang = dir - arc / 2.0 + arc * k as f32 / n as f32;
+                        disc(p.add_scaled(V2::from_angle(ang), rr * 0.85), 2.5 * zoom);
+                    }
+                }
+            }
+        }
+    }
+
     fn draw(&mut self, w: &World, fps: f32) -> Result<()> {
         if self.gpu.is_none() {
             self.make_gpu()?;
@@ -204,6 +248,12 @@ impl App {
                 }
             }
 
+            // Ataques: lo que está en el suelo (charcos, zonas, columnas, minas sin armar...).
+            let looks = w.looks();
+            for (l, t, a) in looks.iter().filter(|x| x.2 <= 0.35) {
+                self.draw_look(rt, br, &w.datos, l, t, *a, &to_screen, zoom);
+            }
+
             // Gemas.
             br.SetColor(&color(0.45, 0.85, 1.0, 1.0));
             for gm in &w.gems {
@@ -249,23 +299,32 @@ impl App {
                 }
             }
 
-            // Golpes en arco o en círculo: un aro del color del tipo un momento.
-            for sw in &w.swings {
-                let (r, g, b) = tcol(&w.datos, &sw.typ);
-                br.SetColor(&color(r, g, b, (sw.life / 0.18).min(1.0) * 0.7));
-                let c = if sw.arc < 6.0 { to_screen(sw.pos.add_scaled(V2::from_angle(sw.dir), sw.r * 0.55)) } else { to_screen(sw.pos) };
-                let rr = if sw.arc < 6.0 { sw.r * 0.5 } else { sw.r } * zoom;
-                rt.DrawRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(c.x - rr, c.y - rr, c.x + rr, c.y + rr), radiusX: rr, radiusY: rr }, br, 3.0 * zoom, None);
+            // Ataques: lo de encima (rayos, aros, aves, escudos...).
+            for (l, t, a) in looks.iter().filter(|x| x.2 > 0.35) {
+                self.draw_look(rt, br, &w.datos, l, t, *a, &to_screen, zoom);
             }
 
             // Disparos del jugador (color de su tipo) y de los enemigos (morado).
             let lift = 12.0 * zoom;
             for sh in &w.shots {
-                let (r, g, b) = tcol(&w.datos, &sh.typ);
-                br.SetColor(&color(r, g, b, 1.0));
+                // Estela, cuerpo del color del tipo y centro claro (la web los dibuja con sprites de VFX, más grandes).
+                let (r, g, b) = tcol(&w.datos, &sh.c.typ);
                 let s = to_screen(sh.pos);
-                let rr = sh.r * zoom * 0.7;
+                let rr = sh.r.max(5.0) * zoom * 1.1;
+                if sh.orb.is_none() {
+                    let back = sh.vel.scale(-0.05 * zoom);
+                    br.SetColor(&color(r, g, b, 0.35));
+                    for k in 1..=3 {
+                        let q = s.add_scaled(back, k as f32 / 3.0);
+                        let r2 = rr * (1.0 - k as f32 * 0.2);
+                        rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(q.x - r2, q.y - lift - r2, q.x + r2, q.y - lift + r2), radiusX: r2, radiusY: r2 }, br);
+                    }
+                }
+                br.SetColor(&color(r, g, b, 1.0));
                 rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - rr, s.y - lift - rr, s.x + rr, s.y - lift + rr), radiusX: rr, radiusY: rr }, br);
+                let c = rr * 0.45;
+                br.SetColor(&color(1.0, 1.0, 1.0, 0.85));
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - c, s.y - lift - c, s.x + c, s.y - lift + c), radiusX: c, radiusY: c }, br);
             }
             br.SetColor(&color(0.75, 0.35, 0.95, 1.0));
             for sh in &w.foe_shots {
@@ -317,9 +376,17 @@ impl App {
                 let name = w.datos.poke(b.dex).map(|p| p.name.clone()).unwrap_or_default();
                 rt.DrawText(&wide(&name), &self.text, &rect(x, 34.0, x + bw, 58.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
             }
-            if let Some((name, _)) = &w.banner {
-                br.SetColor(&color(1.0, 0.45, 0.42, 1.0));
-                let t = if self.en { format!("Boss: {name}!") } else { format!("¡Jefe: {name}!") };
+            if let Some((bn, _)) = &w.banner {
+                let t = match bn {
+                    sim::Banner::Boss(name) => {
+                        br.SetColor(&color(1.0, 0.45, 0.42, 1.0));
+                        if self.en { format!("Boss: {name}!") } else { format!("¡Jefe: {name}!") }
+                    }
+                    sim::Banner::Biome(b) => {
+                        let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
+                        format!("— {} —", w.datos.tr(n, self.en))
+                    }
+                };
                 rt.DrawText(&wide(&t), &self.text_big, &rect(0.0, ch * 0.22, cw, ch * 0.22 + 50.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
                 br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
             }
@@ -476,6 +543,23 @@ pub fn run() -> Result<()> {
 
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+        // Píxeles reales (sin esto, con la pantalla al 125-150 % Windows estira la imagen y la ve borrosa).
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        // Ventana 16:9 que quepa en el escritorio (sin la barra de tareas), centrada: el 85 % del sitio libre.
+        let mut work = RECT::default();
+        let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut work as *mut RECT as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0));
+        let (ww, wh) = ((work.right - work.left).max(640), (work.bottom - work.top).max(360));
+        let style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
+        let mut ch = (wh as f32 * 0.85) as i32;
+        let mut cw = ch * 16 / 9;
+        if cw > (ww as f32 * 0.85) as i32 {
+            cw = (ww as f32 * 0.85) as i32;
+            ch = cw * 9 / 16;
+        }
+        let mut outer = RECT { left: 0, top: 0, right: cw, bottom: ch };
+        let _ = AdjustWindowRectEx(&mut outer, style, false, WINDOW_EX_STYLE::default());
+        let (ow, oh) = ((outer.right - outer.left).min(ww), (outer.bottom - outer.top).min(wh));
+        let (ox, oy) = (work.left + (ww - ow) / 2, work.top + (wh - oh) / 2);
         let instance = GetModuleHandleW(None)?;
         let class = w!("PokeSurvivorNativo");
         let wc = WNDCLASSW {
@@ -492,11 +576,11 @@ pub fn run() -> Result<()> {
             WINDOW_EX_STYLE::default(),
             class,
             w!("PokéSurvivor nativo (prototipo)"),
-            WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            1280,
-            720,
+            style,
+            ox,
+            oy,
+            ow,
+            oh,
             None,
             None,
             Some(instance.into()),
@@ -513,7 +597,21 @@ pub fn run() -> Result<()> {
 
         let en = std::env::args().any(|a| a == "--en") || (!std::env::args().any(|a| a == "--es") && GetUserDefaultUILanguage() & 0xff == 0x09);
         let mut app = App { hwnd, d2d, wic, text, text_big, text_small, en, gpu: None, tiles: None, sprites: HashMap::new(), root, meta_src };
+        // Todas las hojas de la horda y los jefes, ya al empezar (cargarlas al salir cada uno daba tirones).
+        app.make_gpu()?;
+        app.ensure_sprite(START);
+        for dex in datos.cast.iter().flat_map(|t| t.list.iter().map(|f| f.dex)).chain(datos.bosses.iter().map(|b| b.foe.dex)) {
+            app.ensure_sprite(dex);
+        }
         let mut world = World::new(1, Rc::new(datos), START);
+        // Para probar: `--prueba` (no le entra daño) y `--ataques id1,id2` (empieza con esos, hasta 4).
+        let args: Vec<String> = std::env::args().collect();
+        world.god = args.iter().any(|a| a == "--prueba");
+        if let Some(i) = args.iter().position(|a| a == "--ataques") {
+            if let Some(list) = args.get(i + 1) {
+                world.set_moves(list.split(',').map(|x| x.trim().to_string()).collect());
+            }
+        }
         let mut held = Held::default();
         let mut acc = 0.0f32;
         let mut last = Instant::now();

@@ -81,6 +81,8 @@ if (E && E.scale) {
       sc.spd, E.xpAt(t), rate(t), capAt(t), bs.hp, bs.dmg * E.earlyK(t)].map(r4));
   }
 }
+// Nombre de cada bioma (world/tiles.js, el orden de G.World.setBiome: cambia cada 240 s).
+try { load('js/world/tiles.js'); out.BIOME_NAME = G.Tiles.BIOMES.map(b => b.name); } catch (e) { bad.push('tiles.js: ' + e.message); }
 out.TYPE_COLOR = G.U && G.U.TYPE_COLOR; out.TYPE_NAME = G.U && G.U.TYPE_NAME;
 out.EN = EN;
 const dir = path.join(ROOT, 'nativo', 'datos');
