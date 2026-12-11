@@ -353,7 +353,7 @@ impl World {
         self.enemies.iter().enumerate().filter(|(_, e)| e.hp > 0.0 && e.pos.sub(p).len() <= r + e.r).map(|(i, _)| i).collect()
     }
 
-    fn rand(&mut self, a: f32, b: f32) -> f32 {
+    pub(super) fn rand(&mut self, a: f32, b: f32) -> f32 {
         a + (b - a) * self.rng.next_f32()
     }
 

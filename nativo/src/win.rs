@@ -249,6 +249,10 @@ impl App {
             }
 
             // Ataques: lo que está en el suelo (charcos, zonas, columnas, minas sin armar...).
+            // Avisos de los enemigos en el suelo (debajo de todo) y luego lo de los ataques.
+            for (l, t, a) in w.hazard_looks() {
+                self.draw_look(rt, br, &w.datos, &l, &t, a, &to_screen, zoom);
+            }
             let looks = w.looks();
             for (l, t, a) in looks.iter().filter(|x| x.2 <= 0.35) {
                 self.draw_look(rt, br, &w.datos, l, t, *a, &to_screen, zoom);
@@ -264,15 +268,20 @@ impl App {
 
             // Pokémon, de arriba abajo para que el de delante tape al de detrás.
             // (y, dex, posición, mirada, andando, destello, tamaño): los jefes ×1,6 y las élites ×1,2.
-            let mut order: Vec<(f32, u32, V2, V2, bool, f32, f32)> = w
+            // (y, dex, posición, mirada, andando, destello, tamaño, altura del salto)
+            let mut order: Vec<(f32, u32, V2, V2, bool, f32, f32, f32)> = w
                 .enemies
                 .iter()
-                .map(|e| (e.pos.y, e.dex, e.pos, e.face, true, e.flash, if e.boss { 1.6 } else if e.elite { 1.2 } else { 1.0 }))
+                .map(|e| {
+                    let lift = e.ai.as_ref().map(|a| a.lift()).unwrap_or(0.0);
+                    (e.pos.y, e.dex, e.pos, e.face, true, e.flash, if e.boss { 1.6 } else if e.elite { 1.2 } else { 1.0 }, lift)
+                })
                 .collect();
-            order.push((w.player.pos.y, w.player.dex, w.player.pos, w.player.face, w.player.moving, w.player.hurt, 1.0));
+            order.push((w.player.pos.y, w.player.dex, w.player.pos, w.player.face, w.player.moving, w.player.hurt, 1.0, 0.0));
             order.sort_by(|a, b| a.0.total_cmp(&b.0));
-            for (_, si, pos, face, moving, flash, k) in order {
+            for (_, si, pos, face, moving, flash, k, up) in order {
                 let s = to_screen(pos);
+                let s_up = V2::new(s.x, s.y - up * zoom);
                 let zoom = zoom * k;
                 let az = zoom * 2.0; // arte ×2 en el mundo
                 // Sombra.
@@ -288,14 +297,14 @@ impl App {
                     let r = meta::row_for(face.x, face.y).min(a.rows - 1);
                     let src = rect((f * a.w) as f32, (r * a.h) as f32, ((f + 1) * a.w) as f32, ((r + 1) * a.h) as f32);
                     let dx = s.x - a.ax * az;
-                    let dy = s.y - a.ay * az;
+                    let dy = s_up.y - a.ay * az;
                     let dst = rect(dx, dy, dx + a.w as f32 * az, dy + a.h as f32 * az);
                     let op = if flash > 0.0 && (frame60 / 3) % 2 == 0 { 0.45 } else { 1.0 };
                     rt.DrawBitmap(bmp, Some(&dst), op, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src));
                 } else {
                     br.SetColor(&if si == w.player.dex { color(1.0, 0.85, 0.2, 1.0) } else { color(0.6, 0.4, 0.7, 1.0) });
                     let r = 10.0 * zoom;
-                    rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - r, s.y - 2.0 * r, s.x + r, s.y), radiusX: r, radiusY: r }, br);
+                    rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - r, s_up.y - 2.0 * r, s.x + r, s_up.y), radiusX: r, radiusY: r }, br);
                 }
             }
 
@@ -326,11 +335,16 @@ impl App {
                 br.SetColor(&color(1.0, 1.0, 1.0, 0.85));
                 rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - c, s.y - lift - c, s.x + c, s.y - lift + c), radiusX: c, radiusY: c }, br);
             }
-            br.SetColor(&color(0.75, 0.35, 0.95, 1.0));
+            // Disparos de los enemigos: borde rosa (#ff7a9e de la web) y el color de su tipo dentro.
             for sh in &w.foe_shots {
                 let s = to_screen(sh.pos);
-                let rr = 4.0 * zoom;
+                let rr = sh.r * zoom;
+                br.SetColor(&color(1.0, 0.48, 0.62, 1.0));
                 rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - rr, s.y - lift - rr, s.x + rr, s.y - lift + rr), radiusX: rr, radiusY: rr }, br);
+                let (r, g, b) = tcol(&w.datos, &sh.typ);
+                let c = rr * 0.65;
+                br.SetColor(&color(r, g, b, 1.0));
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - c, s.y - lift - c, s.x + c, s.y - lift + c), radiusX: c, radiusY: c }, br);
             }
 
             // Vida de los enemigos tocados.

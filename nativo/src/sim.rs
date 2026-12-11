@@ -25,7 +25,9 @@
 //! El bioma empieza en el Bosque Umbrío y cambia cada 240 s, como la web.
 
 mod ataques;
+mod jefes;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
+pub use jefes::{BossAi, Hazard};
 
 use crate::datos::{self, Datos, MoveStats};
 use crate::director::Director;
@@ -264,6 +266,8 @@ pub struct Enemy {
     pub kv: V2,
     /// Sólo los jefes: fases, tope de daño por segundo y desgaste (enemy.js armBoss).
     pub bs: Option<BossState>,
+    /// Sólo los jefes: su cabeza (ataques de cerca y de lejos, salto...).
+    pub ai: Option<BossAi>,
 }
 
 /// Lo de un jefe (2.0, bloque 3 de la web): fases con un momento intocable entre una y otra (la última, furia),
@@ -395,7 +399,11 @@ pub struct FoeShot {
     pub pos: V2,
     pub vel: V2,
     pub life: f32,
+    /// Daño antes de tu defensa y tus tipos (se calcula al golpear, como Player.hurt).
     pub dmg: f32,
+    pub r: f32,
+    pub typ: String,
+    pub physical: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -429,6 +437,11 @@ pub struct World {
     /// Lo que se queda en el mapa un rato (minas, charcos, remolinos...) y destellos que sólo se ven.
     pub fields: Vec<Field>,
     pub fx: Vec<Fx>,
+    /// Avisos en el suelo de los enemigos (hazards.js) y cuándo golpeó cada grupo.
+    pub hazards: Vec<Hazard>,
+    grp_hit: Vec<(u32, f32)>,
+    hz_clock: f32,
+    grp_seq: u32,
     /// Aguja: cuándo se puede volver a aturdir a cada enemigo (id, reloj).
     sweep_stun: Vec<(u32, f32)>,
     /// Medidor de daño a un solo enemigo (judgment.js): lo de este segundo por enemigo y lo mejor de cada segundo (120 s).
@@ -534,6 +547,10 @@ impl World {
             shots: Vec::new(),
             foe_shots: Vec::new(),
             fields: Vec::new(),
+            hazards: Vec::new(),
+            grp_hit: Vec::new(),
+            hz_clock: 0.0,
+            grp_seq: 0,
             fx: Vec::new(),
             sweep_stun: Vec::new(),
             dps_hits: Vec::new(),
@@ -585,7 +602,9 @@ impl World {
         }
         self.move_player(input);
         self.spawn();
+        self.boss_ai();
         self.move_enemies();
+        self.tick_hazards();
         self.use_moves();
         self.tick_bosses();
         self.sample_dps();
@@ -677,6 +696,9 @@ impl World {
                 // Desde 3/4 de su tiempo objetivo, cada vez recibe más daño (hasta ×4) y se agota solo.
                 b.wear_k = (1.0 + (ft - b.ttk * 0.75).max(0.0) / b.ttk * 2.5).min(4.0);
                 if b.wear_k > 1.0 && b.phase_t <= 0.0 && e.hp > 0.0 {
+                    if let Some(ai) = e.ai.as_mut() {
+                        ai.wear();
+                    }
                     b.wear_acc += e.hp_max * 0.008 * (b.wear_k - 1.0) * DT;
                     if b.wear_acc >= 1.0 {
                         let n = b.wear_acc.floor();
@@ -705,10 +727,15 @@ impl World {
                     // Última fase: furia (más rápido y dispara más seguido).
                     b.fury = true;
                     e.speed *= 1.15;
-                    e.shot_cd *= 0.7;
+                    if let Some(ai) = e.ai.as_mut() {
+                        ai.enrage();
+                    }
                     say = Some(Banner::Fury(name));
                 } else {
                     say = Some(Banner::Phase(name));
+                }
+                if let Some(ai) = e.ai.as_mut() {
+                    ai.phase();
                 }
             }
         }
@@ -863,15 +890,18 @@ impl World {
             taken_sp: mon.map(|p| datos::guard(p.sd)).unwrap_or(1.0),
             kv: V2::default(),
             bs: None,
+            ai: None,
         }
     }
 
     fn move_enemies(&mut self) {
         let pp = self.player.pos;
-        let (tph, tsp) = (self.player.taken_ph, self.player.taken_sp);
         let can_hurt = self.player.iframe <= 0.0;
-        let mut hit = 0.0f32;
-        for e in &mut self.enemies {
+        // El golpe que más quitaría (toque o disparo): (lo que entra, daño, tipo, físico).
+        let mut hit: Option<(f32, f32, String, bool)> = None;
+        let mut foe_shots = std::mem::take(&mut self.foe_shots);
+        let mut enemies = std::mem::take(&mut self.enemies);
+        for e in &mut enemies {
             let d = pp.sub(e.pos);
             let dist = d.len();
             e.face = d.norm();
@@ -914,13 +944,16 @@ impl World {
             if stunned {
                 e.st.stun_t -= DT;
             }
-            if !stunned && !(e.ranged && dist < e.range * 0.8) {
+            // Los jefes se mueven con su cabeza (jefes.rs); en el aire, ni empujón ni toque.
+            let boss_ai = e.ai.is_some();
+            let airborne = e.ai.as_ref().is_some_and(|a| a.jump.is_some());
+            if !stunned && !boss_ai && !(e.ranged && dist < e.range * 0.8) {
                 let st = e.face.scale(e.speed * (1.0 - e.st.slow) * DT);
                 let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
                 e.pos = V2::new(x, y);
             }
             // Empujón de los golpes (enemy.js: kx, ky; se frena ×0,0015 por segundo).
-            if e.kv.len() > 1.0 {
+            if e.kv.len() > 1.0 && !airborne {
                 let st = e.kv.scale(DT);
                 let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
                 e.pos = V2::new(x, y);
@@ -928,42 +961,52 @@ impl World {
             }
             e.flash = (e.flash - DT).max(0.0);
             e.touch_cd = (e.touch_cd - DT).max(0.0);
-            let taken = if e.physical { tph } else { tsp };
-            if e.ranged && !stunned {
+            let typ = e.types.first().cloned().unwrap_or_default();
+            if e.ranged && !stunned && !boss_ai {
                 e.cd -= DT;
                 if e.cd <= 0.0 && dist < e.range {
                     e.cd = e.shot_cd;
-                    // Los jefes, un abanico de 3.
-                    let n = if e.boss { 3 } else { 1 };
-                    for k in 0..n {
-                        let a = e.face.angle() + (k as f32 - (n - 1) as f32 / 2.0) * 0.25;
-                        self.foe_shots.push(FoeShot { pos: e.pos, vel: V2::from_angle(a).scale(FOE_SHOT_SPEED), life: 2.5, dmg: e.shot_dmg * taken });
-                    }
+                    foe_shots.push(FoeShot {
+                        pos: e.pos,
+                        vel: e.face.scale(FOE_SHOT_SPEED),
+                        life: 2.4,
+                        dmg: e.shot_dmg,
+                        r: 7.0,
+                        typ: typ.clone(),
+                        physical: e.physical,
+                    });
                 }
             }
             // Toque: como combat.js, cada enemigo pega como mucho cada 0,55 s.
-            if can_hurt && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + e.r {
+            if can_hurt && !airborne && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + e.r {
                 e.touch_cd = 0.55;
-                hit = hit.max(e.dmg * taken);
+                let eff = self.incoming(e.dmg, &typ, e.physical);
+                if hit.as_ref().is_none_or(|h| eff > h.0) {
+                    hit = Some((eff, e.dmg, typ, e.physical));
+                }
             }
         }
-        for s in &mut self.foe_shots {
+        self.enemies = enemies;
+        for s in &mut foe_shots {
             s.pos = s.pos.add_scaled(s.vel, DT);
             s.life -= DT;
             if self.map.solid_at(s.pos.x, s.pos.y) {
                 s.life = 0.0;
             }
-            if can_hurt && s.life > 0.0 && pp.sub(s.pos).len() < PLAYER_R + 4.0 {
-                hit = hit.max(s.dmg);
+            if can_hurt && s.life > 0.0 && pp.sub(s.pos).len() < PLAYER_R + s.r {
+                let eff = self.incoming(s.dmg, &s.typ, s.physical);
+                if hit.as_ref().is_none_or(|h| eff > h.0) {
+                    hit = Some((eff, s.dmg, s.typ.clone(), s.physical));
+                }
                 s.life = 0.0;
             }
         }
-        self.foe_shots.retain(|s| s.life > 0.0);
+        foe_shots.retain(|s| s.life > 0.0);
+        foe_shots.extend(std::mem::take(&mut self.foe_shots));
+        self.foe_shots = foe_shots;
         // El golpe más fuerte y luego invulnerable 0,45 s (Player.hurt de la web).
-        if hit > 0.0 && !self.god && !self.ward_block() {
-            self.player.hp -= (hit * (1.0 - self.player.dmg_reduce())).max(1.0);
-            self.player.hurt = 0.2;
-            self.player.iframe = 0.45;
+        if let Some((_, dmg, typ, ph)) = hit {
+            self.hurt_player(dmg, &typ, ph);
         }
         // Separación sencilla para que no se amontonen en un punto.
         let n = self.enemies.len();
@@ -1225,6 +1268,7 @@ mod tests {
             taken_sp: 1.0,
             kv: V2::default(),
             bs: None,
+            ai: None,
         }
     }
 
