@@ -6,6 +6,20 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-11', title: ["Cartas más claras y más ayudas", "Clearer cards and more help"], new: [
+    ["Ajustes › Juego › Cartas de nivel: Simples (de serie) o Detalladas. Las simples dicen lo que hace cada carta en una línea, sin los números de antes y después; las detalladas lo enseñan todo, como antes.",
+     "Settings › Game › Level-up cards: Simple (default) or Detailed. Simple cards say what each card does in one line, without the before and after numbers; detailed ones show everything, like before."],
+    ["Las cartas avisan de la sinergia: un ataque nuevo o su mejora dice siempre con qué pasiva evoluciona (marcada si ya la llevas) y una pasiva, qué ataques tuyos hace evolucionar.",
+     "Cards show synergies: a new move or its upgrade always says which passive it evolves with (checked if you already have it), and a passive says which of your moves it evolves."],
+    ["Pokédex: ficha de poder de cada Pokémon. El total de sus estadísticas repartido en lo oficial, su naturaleza y tus Mejoras, y las Mejoras que le has comprado con su nivel.",
+     "Pokédex: a power sheet for each Pokémon. Its stat total split into official stats, its nature and your Upgrades, plus the Upgrades you've bought it and their level."],
+    ["Al elegir la dificultad se ve su dureza real: vida y daño de los enemigos, cuántos salen y vida de los jefes (por ejemplo, Difícil ×1,35 de vida).",
+     "When picking the difficulty you see how hard it really is: enemy HP and damage, how many spawn and boss HP (for example, Hard ×1.35 HP)."],
+    ["Aldea: tablón en la plaza con los atajos «Ir a…» a cualquier sitio, además del botón de arriba.",
+     "Village: a board on the square with the «Go to…» shortcuts to anywhere, besides the button at the top."]],
+  chg: [
+    ["Kecleon y la máquina de rarezas en partida dicen el coste real: cada cosa que puedes pagar avisa de cuántas monedas menos te llevarás a la cuenta y cuántas te quedarán.",
+     "Kecleon and the rarity machine in a run show the real cost: everything you can afford says how many fewer coins you'll take to your account and how many will be left."]] },
   { d: '2026-12-10', title: ["Versión al día y textos revisados", "Up-to-date version and reviewed texts"], chg: [
     ["Cada enemigo usa su personalidad: los curanderos se ponen detrás del tanque más cercano para curarle; los que disparan huyen un momento si te les echas encima (desde el minuto 2) y, con poca vida, se quedan más lejos; los de tipo Agua se meten en el agua al alejarse, y los Fantasma se esconden en la pared más cercana cuando les quitas mucha vida de golpe.",
      "Every enemy plays to its personality: healers stand behind the nearest tank to heal it; shooters briefly run away if you rush them (from minute 2) and keep farther back when low on HP; Water types retreat into water, and Ghost types hide in the nearest wall when you take a big chunk of their HP at once."],

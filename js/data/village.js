@@ -59,6 +59,10 @@ G.VILLAGE = (() => {
     { id: 'settings', go: 'settings', name: 'Terminal de ajustes', act: 'Usar', sub: 'Sonido, gráficos y controles', icon: 'scope-lens',
       x: 19.4, y: 24.2, w: 1.6, h: 1, door: [19.6, 25.4], look: { kind: 'pc', glow: '#5ff0ff' },
       npc: { dex: 479, at: [17.6, 24.6], lines: ['¡Bzzt! Vivo dentro de este terminal. Y lo arreglo todo.', 'Sonido, gráficos, controles... ¡Lo que quieras!', '¡Bzzzt! Los cables de la aldea me hacen cosquillas.'] } },
+    // (Bloque 5 del cuestionario, 11-12-2026) El tablón de la aldea, en la plaza: abre «Ir a…» (los atajos a
+    // cualquier sitio sin recorrer la aldea; el mismo que el botón de arriba).
+    { id: 'quick', go: 'quick', name: 'Tablón de la aldea', act: 'Mirar', sub: 'Atajos a cualquier sitio', icon: 'flag',
+      x: 20, y: 17, w: 2.2, h: 0.8, door: [20, 18.1], look: { kind: 'board', glow: '#ffc04a' } },
     { id: 'compendium', go: 'compendium', name: 'Carpa del Compendio', act: 'Entrar', sub: 'Ataques, pasivas y objetos', icon: 'cards',
       x: 6.4, y: 21.6, w: 3.4, h: 3, door: [6.4, 24], look: { kind: 'pod', form: 'bulb', a: '#4a3a8a', glow: '#b07aff', r: 1.7 },
       npc: { dex: 178, at: [8.8, 24.2], lines: ['Lo veo todo: pasado, presente... y tus ataques.', 'El saber es la mejor arma de un explorador.', '...'] } },

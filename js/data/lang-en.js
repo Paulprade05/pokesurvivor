@@ -3465,5 +3465,15 @@ G.I18n.add({
   'Monedas normales · Cuenta para el ranking': 'Normal coins · Counts for the leaderboard',
   '×1,6 monedas · +10 % de experiencia · Cuenta para el ranking': '×1.6 coins · +10% experience · Counts for the leaderboard',
   // (v15-pulir-mando) Tienda Kecleon en PC: la Mochila debajo del puesto.
-  'Tu Mochila': 'Your Bag', 'Úsalo desde la ficha de cada Pokémon en la Pokédex.': "Use it from each Pokémon's page in the Pokédex."
+  'Tu Mochila': 'Your Bag', 'Úsalo desde la ficha de cada Pokémon en la Pokédex.': "Use it from each Pokémon's page in the Pokédex.",
+  // (Bloque 5 del cuestionario, 11-12-2026) Cartas simples o detalladas, dureza real, coste de Kecleon, ficha de poder y tablón.
+  'Cartas de nivel': 'Level-up cards', 'Simples': 'Simple', 'Detalladas': 'Detailed',
+  'Simples: lo que hace cada carta en una línea y con qué evoluciona. Detalladas: además, los números de antes y después, la rareza y lo que rinde con tu Pokémon.':
+    'Simple: what each card does in one line and what it evolves with. Detailed: also the before and after numbers, the rarity and how well it fits your Pokémon.',
+  'Vida enemigos': 'Enemy HP', 'Daño enemigos': 'Enemy damage', 'Aparición': 'Spawns', 'Vida jefes': 'Boss HP',
+  'Te llevarás {x} a la cuenta (−{x})': 'You will take {x} to your account (−{x})',
+  'Ficha de poder': 'Power sheet', 'Total de estadísticas': 'Stat total', 'Oficiales': 'Official', 'Tus Mejoras': 'Your Upgrades',
+  'Mejoras compradas: {x} de {x} niveles': 'Upgrades bought: {x} of {x} levels',
+  'Aún no le has comprado Mejoras: en la Carpa de Mejoras suben su vida, daño, defensa y más.': "You haven't bought it any Upgrades yet: in the Upgrades Tent they raise its HP, damage, defense and more.",
+  'Tablón de la aldea': 'Village board', 'Atajos a cualquier sitio': 'Shortcuts to anywhere'
 });

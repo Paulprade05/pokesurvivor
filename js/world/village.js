@@ -886,6 +886,7 @@ G.Village = (() => {
     else if (what === 'home') { if (!enterHome()) { if (G.HomeUI) G.HomeUI.open(); else return false; } }
     else if (what === 'settings') { const b = $('btn-settings'); if (b) b.click(); else return false; }
     else if (what === 'news') { const b = $('btn-news'); if (b) b.click(); else return false; }
+    else if (what === 'quick') setQuick(true);
     else if (what === 'partner') { const b = $('menu-stage'); if (b) b.click(); else return false; }
     else return false;
     return true;

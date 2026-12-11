@@ -360,16 +360,43 @@ G.RunUI = (() => {
    * números (no los dos) y como mucho 2 líneas de «antes → después». Lo completo sigue en la pausa.
    */
   const typeChip = m => `<span class="tag-chip" style="background:${typeCol(m)}">${G.U.TYPE_NAME[m.type] || ''}</span>`;
-  const evoShort = (m, ev) => (ev && (ev.has || ev.ready || ev.blocked) ? evoHtml(m, ev, 'pc-evo') : '');
+  /*
+   * (Bloque 5 del cuestionario, 11-12-2026) El dueño pidió cartas «más simples» con un ajuste (Ajustes › Juego › Cartas de
+   * nivel: 'simple' de serie o 'detail') y que avisen de la sinergia («evoluciona con X»). Simples: sin los cuadros de
+   * «antes → después», sin la nota de «rinde un N %» ni la línea de la rareza; el texto corto y una línea de sinergia.
+   * Detalladas: lo de antes, y además las pasivas enseñan también los ataques que aún puedes aprender y evoluciona con ella.
+   * La sinergia sale siempre (antes, en las de ataque sólo si ya llevabas su pasiva).
+   */
+  const simpleCards = () => G.Settings.get('cards') !== 'detail';
+  /** Simple: «Evoluciona con [icono] Potencia» (marcada si ya la llevas; tachada si ya no te cabe). */
+  function evoMini(m, ev) {
+    if (!m || m.evolved || !ev) return '';
+    const ok = `<span class="evo-ok">${G.UI.svg('check', 12)}</span>`, blocked = ev.blocked && !ev.has;
+    return `<span class="pc-evo evo-mini${ev.ready ? ' ready' : ev.has ? ' has' : blocked ? ' blocked' : ''}">`
+      + `<span class="evo-k">${ev.ready ? '¡Lista para evolucionar!' : 'Evoluciona con'}</span>`
+      + `<span class="evo-need">${G.Icons.html(ev.icon, 18)}<b>${ev.title}</b>${ev.has ? ok : ''}</span>`
+      + (blocked ? '<span class="evo-no">Sin hueco de pasiva</span>' : '') + '</span>';
+  }
+  const evoShort = (m, ev) => (!ev ? '' : simpleCards() ? evoMini(m, ev) : evoHtml(m, ev, 'pc-evo'));
+  const stripFit = d => String(d || '').replace(/ ?<span class="fit-low">[\s\S]*?<\/span>/, '');
   const lastSlot = (kind, used, max) => (used + 1 >= max ? slotNote(kind, used, max) : '');
   function levelCard(c) {
+    const o = levelCardFull(c);
+    if (!simpleCards()) return o;
+    // Simple: fuera los números de «antes → después» (salvo si es todo lo que dice), la nota de «rinde» y la línea de la rareza.
+    const out = Object.assign({}, o, { desc: stripFit(String(o.desc || '').replace(/<span class="pc-rar">[\s\S]*?<\/span><\/span>/, '')) });
+    if (out.desc.trim() || c.type === 'evo') out.cl = '';
+    if (!out.desc.trim() && c.desc) { out.desc = stripFit(c.desc); out.cl = ''; }
+    return out;
+  }
+  function levelCardFull(c) {
     const m = moveOf(c);
     const chips = m ? typeChip(m) : '';
     // Con qué evoluciona (las cartas de antes de esta versión no lo traen: se calcula aquí).
     let ev = m && (c.evo !== undefined ? c.evo : G.LevelUp.evoNeed(m, G.Game.player));
     // La mejora que lo deja al máximo con la carta ya cogida: al elegirla, queda listo.
     if (ev && c.type === 'up' && ev.has && m.lvl + 1 >= ev.lvl) ev = Object.assign({}, ev, { max: true, ready: true });
-    const evo = m ? evoShort(m, ev) : '';
+    const evo = m && c.type !== 'evo' ? evoShort(m, ev) : '';
     const pl = G.Game.player;
     if (c.type === 'evo') return { cls: 'evo', icon: c.icon, tile: 't-gold', badge: badge('EVOLUCIÓN', 'gold'), title: c.title, chips, desc: c.desc, evo,
                                    cl: buffBox(m, true) };
@@ -406,7 +433,7 @@ G.RunUI = (() => {
       title: c.title, chips: '', desc: c.desc + (c.rx ? `<span class="pc-rar">${G.Icons.html('luck', 20)}<span>${c.rx}</span></span>` : ''),
       // (1.5, bloque E) Lo que sube en número clásico: «At. Esp. 211 → 230» (Vigor, Potencia, Carrera, Coraza).
       cl: pl ? G.Classic.box(G.Classic.cardDelta(pl, id, c.x || 1)) : '',
-      evo: (c.evolves ? evolvesHtml(c.evolves, true) : unlocks ? `<span class="evo-hint">${c.tag}</span>` : '') + warn
+      evo: (c.evolves ? evolvesHtml(c.evolves, simpleCards()) : unlocks ? `<span class="evo-hint">${c.tag}</span>` : '') + warn
     };
   }
 

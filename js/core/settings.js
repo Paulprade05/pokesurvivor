@@ -38,6 +38,8 @@
  *   maxPick     'ask' | 'heal' | 'coin'           al subir de nivel con todo al máximo: sacar las dos cartas
  *                                                 (curarte un poco o monedas) o elegir siempre una sola (levelup.js)
  *
+ *   cards       'simple' | 'detail'               cartas de nivel simples (de serie) o con todos los números (run-ui.js; bloque 5, 11-12-2026)
+ *
  *   anim        true/false                        animaciones decorativas del mundo (world/anim.js): árboles, hierba, bichos,
  *                                                 agua, recogidas... Apagado, quieto y sin coste; los ataques se siguen viendo
  *
@@ -69,7 +71,7 @@ G.Settings = (() => {
   const DESK = typeof window !== 'undefined' && !!window.pokeEscritorio && window.pokeEscritorio.esEscritorio !== false;
   const DEF = { quality: 'auto', dmgNumbers: true, calm: false, fps: false, stick: 1, stickMode: 'fixed', stickV: 2, pad: null, gamepad: true, padRumble: true, aimManual: false,
     hpUnder: true, hudScale: 1, uiScale: 'auto', lowHpWarn: true, eco: false, ownFx: 1, hazardHi: false, cb: false, keys: null, padMap: null,
-    padP: null, tipVert: false, pmdTiles: true, ultra3d: true, maxPick: 'ask', blurPause: true, resumeCount: true, placeArrow: true, diff: 'normal', shareStats: true, anim: true, uiAnim: true, pixSmooth: null, zoom: 1, fpsCap: 60, glDraw: null };
+    padP: null, tipVert: false, pmdTiles: true, ultra3d: true, maxPick: 'ask', cards: 'simple', blurPause: true, resumeCount: true, placeArrow: true, diff: 'normal', shareStats: true, anim: true, uiAnim: true, pixSmooth: null, zoom: 1, fpsCap: 60, glDraw: null };
   let s = Object.assign({}, DEF);
   try {
     const old = JSON.parse(localStorage.getItem(KEY) || '{}');
