@@ -163,14 +163,31 @@ impl App {
                     let p = to_screen(*pos);
                     rt.FillRectangle(&rect(p.x - hw * zoom, p.y - hh * zoom, p.x + hw * zoom, p.y + hh * zoom), br);
                 }
-                // Rayos y arcos: una fila de círculos (así no hace falta Direct2D con matrices ni vectores).
+                // Rayos: un cuadrilátero liso (una geometría de Direct2D); los arcos, una fila de círculos.
                 sim::Look::Line { a, b, w } => {
                     let (pa, pb) = (to_screen(*a), to_screen(*b));
-                    let len = pb.sub(pa).len();
-                    let rr = (w * zoom / 2.0).max(1.5);
-                    let n = ((len / rr).ceil() as i32).clamp(1, 200);
-                    for k in 0..=n {
-                        disc(pa.add_scaled(pb.sub(pa), k as f32 / n as f32), rr);
+                    let d = pb.sub(pa);
+                    let len = d.len();
+                    if len < 0.5 {
+                        disc(pa, (w * zoom / 2.0).max(1.5));
+                        return;
+                    }
+                    let hw = (w * zoom / 2.0).max(1.0);
+                    let n = V2::new(-d.y / len * hw, d.x / len * hw);
+                    // El punto de Direct2D es un Vector2 (dos f32 seguidos, repr(C)) del crate windows-numerics;
+                    // para no añadirlo como dependencia se pasa un [f32; 2] con transmute (mismo tamaño y forma).
+                    let quad = [pa.add_scaled(n, 1.0), pb.add_scaled(n, 1.0), pb.sub(n), pa.sub(n)].map(|v| [v.x, v.y]);
+                    if let Ok(geo) = self.d2d.CreatePathGeometry() {
+                        if let Ok(sink) = geo.Open() {
+                            sink.BeginFigure(std::mem::transmute::<[f32; 2], _>(quad[0]), D2D1_FIGURE_BEGIN_FILLED);
+                            for q in &quad[1..] {
+                                sink.AddLine(std::mem::transmute::<[f32; 2], _>(*q));
+                            }
+                            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                            if sink.Close().is_ok() {
+                                rt.FillGeometry(&geo, br, None);
+                            }
+                        }
                     }
                 }
                 sim::Look::Arc { pos, r, dir, arc } => {
