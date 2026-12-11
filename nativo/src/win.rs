@@ -4,6 +4,7 @@
 use crate::datos::Datos;
 use crate::meta::{self, Anim};
 use std::collections::HashMap;
+use std::rc::Rc;
 use crate::sim::{self, Input, V2, World};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,6 +18,7 @@ use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::Globalization::GetUserDefaultUILanguage;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Input::XboxController::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -67,6 +69,9 @@ struct App {
     wic: IWICImagingFactory,
     text: IDWriteTextFormat,
     text_big: IDWriteTextFormat,
+    text_small: IDWriteTextFormat,
+    /// Textos en inglés (con `--en` o si Windows está en inglés).
+    en: bool,
     gpu: Option<Gpu>,
     /// Por número de Pokédex; se cargan la primera vez que salen.
     sprites: HashMap<u32, Sprite>,
@@ -80,6 +85,11 @@ fn color(r: f32, g: f32, b: f32, a: f32) -> D2D1_COLOR_F {
 
 fn rect(l: f32, t: f32, r: f32, b: f32) -> D2D_RECT_F {
     D2D_RECT_F { left: l, top: t, right: r, bottom: b }
+}
+
+/// Color de un tipo (blanco si no lo hay).
+fn tcol(d: &Datos, typ: &str) -> (f32, f32, f32) {
+    d.type_color.get(typ).copied().unwrap_or((1.0, 1.0, 1.0))
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -216,13 +226,39 @@ impl App {
                 }
             }
 
-            // Disparos.
-            br.SetColor(&color(1.0, 0.95, 0.4, 1.0));
+            // Golpes en arco o en círculo: un aro del color del tipo un momento.
+            for sw in &w.swings {
+                let (r, g, b) = tcol(&w.datos, &sw.typ);
+                br.SetColor(&color(r, g, b, (sw.life / 0.18).min(1.0) * 0.7));
+                let c = if sw.arc < 6.0 { to_screen(sw.pos.add_scaled(V2::from_angle(sw.dir), sw.r * 0.55)) } else { to_screen(sw.pos) };
+                let rr = if sw.arc < 6.0 { sw.r * 0.5 } else { sw.r } * zoom;
+                rt.DrawRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(c.x - rr, c.y - rr, c.x + rr, c.y + rr), radiusX: rr, radiusY: rr }, br, 3.0 * zoom, None);
+            }
+
+            // Disparos del jugador (color de su tipo) y de los enemigos (morado).
+            let lift = 12.0 * zoom;
             for sh in &w.shots {
+                let (r, g, b) = tcol(&w.datos, &sh.typ);
+                br.SetColor(&color(r, g, b, 1.0));
                 let s = to_screen(sh.pos);
-                let r = sim::SHOT_R * zoom * 0.7;
-                let lift = 12.0 * zoom;
-                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - r, s.y - lift - r, s.x + r, s.y - lift + r), radiusX: r, radiusY: r }, br);
+                let rr = sh.r * zoom * 0.7;
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - rr, s.y - lift - rr, s.x + rr, s.y - lift + rr), radiusX: rr, radiusY: rr }, br);
+            }
+            br.SetColor(&color(0.75, 0.35, 0.95, 1.0));
+            for sh in &w.foe_shots {
+                let s = to_screen(sh.pos);
+                let rr = 4.0 * zoom;
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - rr, s.y - lift - rr, s.x + rr, s.y - lift + rr), radiusX: rr, radiusY: rr }, br);
+            }
+
+            // Vida de los enemigos tocados.
+            for e in w.enemies.iter().filter(|e| e.hp < e.hp_max) {
+                let s = to_screen(e.pos);
+                let wbar = 20.0 * zoom;
+                br.SetColor(&color(0.0, 0.0, 0.0, 0.6));
+                rt.FillRectangle(&rect(s.x - wbar / 2.0, s.y + 3.0 * zoom, s.x + wbar / 2.0, s.y + 5.0 * zoom), br);
+                br.SetColor(&color(0.9, 0.25, 0.25, 1.0));
+                rt.FillRectangle(&rect(s.x - wbar / 2.0, s.y + 3.0 * zoom, s.x - wbar / 2.0 + wbar * (e.hp / e.hp_max).max(0.0), s.y + 5.0 * zoom), br);
             }
 
             // Interfaz: vida, experiencia, tiempo, FPS.
@@ -232,7 +268,7 @@ impl App {
             br.SetColor(&color(0.85, 0.2, 0.25, 1.0));
             rt.FillRectangle(&rect(24.0, 24.0, 24.0 + 304.0 * (p.hp / p.hp_max), 38.0), br);
             br.SetColor(&color(0.35, 0.75, 1.0, 1.0));
-            let xpk = p.xp / sim::xp_to_next(p.level);
+            let xpk = p.xp / p.xp_next;
             rt.FillRectangle(&rect(24.0, 42.0, 24.0 + 304.0 * xpk, 48.0), br);
             br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
             let secs = w.time as u32;
@@ -246,11 +282,54 @@ impl App {
                 fps
             );
             rt.DrawText(&wide(&hud), &self.text, &rect(24.0, 50.0, 900.0, 76.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            // Ataques que lleva, debajo de la vida.
+            let moves: Vec<String> = w
+                .player
+                .moves
+                .iter()
+                .filter_map(|o| w.datos.mv(&o.id).map(|m| format!("{} {}", w.datos.tr(&m.name, self.en), o.lvl)))
+                .collect();
+            rt.DrawText(&wide(&moves.join("   ")), &self.text, &rect(24.0, 76.0, 900.0, 100.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+
+            // Cartas de nivel: arriba/abajo para elegir, Intro o A para coger.
+            if let Some(o) = &w.offer {
+                br.SetColor(&color(0.0, 0.0, 0.0, 0.55));
+                rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
+                let cardw = 560.0f32.min(cw - 40.0);
+                let cardh = 96.0;
+                let x0 = (cw - cardw) / 2.0;
+                let y0 = ch / 2.0 - (o.cards.len() as f32 * (cardh + 14.0)) / 2.0;
+                br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
+                let head = if self.en { format!("Level {}! Choose one", p.level) } else { format!("¡Nivel {}! Elige una", p.level) };
+                rt.DrawText(&wide(&head), &self.text_big, &rect(0.0, y0 - 60.0, cw, y0 - 8.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+                for (i, c) in o.cards.iter().enumerate() {
+                    let y = y0 + i as f32 * (cardh + 14.0);
+                    let sel = i == o.sel;
+                    let typ = match c {
+                        sim::Card::New(id) => w.datos.mv(id).map(|m| m.typ.clone()),
+                        sim::Card::Up(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
+                        sim::Card::Heal => None,
+                    }
+                    .unwrap_or_default();
+                    let (r, g, b) = tcol(&w.datos, &typ);
+                    br.SetColor(&color(0.10, 0.12, 0.18, 0.95));
+                    let box_ = D2D1_ROUNDED_RECT { rect: rect(x0, y, x0 + cardw, y + cardh), radiusX: 12.0, radiusY: 12.0 };
+                    rt.FillRoundedRectangle(&box_, br);
+                    br.SetColor(&color(r, g, b, 1.0));
+                    rt.DrawRoundedRectangle(&box_, br, if sel { 5.0 } else { 2.0 }, None);
+                    let (title, text) = w.card_text(c, self.en);
+                    br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
+                    rt.DrawText(&wide(&title), &self.text, &rect(x0 + 18.0, y + 10.0, x0 + cardw - 18.0, y + 34.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+                    br.SetColor(&color(0.85, 0.88, 0.95, 1.0));
+                    rt.DrawText(&wide(&text), &self.text_small, &rect(x0 + 18.0, y + 38.0, x0 + cardw - 18.0, y + cardh - 6.0), br, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
+                }
+            }
+
             if w.over {
                 br.SetColor(&color(0.0, 0.0, 0.0, 0.6));
                 rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
                 br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
-                let t = format!("Fin de la partida · {} KO en {:02}:{:02}\nIntro / Start para otra", w.kills, secs / 60, secs % 60);
+                let t = if self.en { format!("Game over · {} KOs in {:02}:{:02}\nEnter / A for another", w.kills, secs / 60, secs % 60) } else { format!("Fin de la partida · {} KO en {:02}:{:02}\nIntro / A para otra", w.kills, secs / 60, secs % 60) };
                 rt.DrawText(&wide(&t), &self.text_big, &rect(0.0, ch / 2.0 - 60.0, cw, ch / 2.0 + 60.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
             }
 
@@ -281,10 +360,18 @@ fn key(vk: u8) -> bool {
     unsafe { (GetAsyncKeyState(vk as i32) as u16 & 0x8000) != 0 }
 }
 
+/// Botones «mantenidos» de este fotograma; `Input` lleva sólo los recién pulsados.
+#[derive(Clone, Copy, Default)]
+struct Held {
+    up: bool,
+    down: bool,
+    confirm: bool,
+}
+
 /// Teclado (WASD y flechas) + mando XInput (stick izquierdo y cruceta), mezclados.
-fn read_input(hwnd: HWND) -> Input {
+fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
     let mut mv = V2::default();
-    let mut restart = false;
+    let mut h = Held::default();
     if unsafe { GetForegroundWindow() } == hwnd {
         if key(b'A') || key(VK_LEFT.0 as u8) {
             mv.x -= 1.0;
@@ -294,11 +381,13 @@ fn read_input(hwnd: HWND) -> Input {
         }
         if key(b'W') || key(VK_UP.0 as u8) {
             mv.y -= 1.0;
+            h.up = true;
         }
         if key(b'S') || key(VK_DOWN.0 as u8) {
             mv.y += 1.0;
+            h.down = true;
         }
-        restart |= key(VK_RETURN.0 as u8);
+        h.confirm |= key(VK_RETURN.0 as u8) || key(VK_SPACE.0 as u8);
     }
     for pad in 0..4 {
         let mut st = XINPUT_STATE::default();
@@ -312,6 +401,8 @@ fn read_input(hwnd: HWND) -> Input {
         };
         mv.x += dz(gp.sThumbLX);
         mv.y -= dz(gp.sThumbLY);
+        h.up |= gp.sThumbLY > 20000;
+        h.down |= gp.sThumbLY < -20000;
         let b = gp.wButtons.0;
         if b & XINPUT_GAMEPAD_DPAD_LEFT.0 != 0 {
             mv.x -= 1.0;
@@ -321,13 +412,17 @@ fn read_input(hwnd: HWND) -> Input {
         }
         if b & XINPUT_GAMEPAD_DPAD_UP.0 != 0 {
             mv.y -= 1.0;
+            h.up = true;
         }
         if b & XINPUT_GAMEPAD_DPAD_DOWN.0 != 0 {
             mv.y += 1.0;
+            h.down = true;
         }
-        restart |= b & (XINPUT_GAMEPAD_START.0 | XINPUT_GAMEPAD_A.0) != 0;
+        h.confirm |= b & (XINPUT_GAMEPAD_START.0 | XINPUT_GAMEPAD_A.0) != 0;
     }
-    Input { mv, restart }
+    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm };
+    *prev = h;
+    input
 }
 
 pub fn run() -> Result<()> {
@@ -370,11 +465,14 @@ pub fn run() -> Result<()> {
         let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
         let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
         let text = dw.CreateTextFormat(w!("Segoe UI"), None, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 16.0, w!("es-es"))?;
+        let text_small = dw.CreateTextFormat(w!("Segoe UI"), None, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 14.0, w!("es-es"))?;
         let text_big = dw.CreateTextFormat(w!("Segoe UI"), None, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 32.0, w!("es-es"))?;
         text_big.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
 
-        let mut app = App { hwnd, d2d, wic, text, text_big, gpu: None, sprites: HashMap::new(), root, meta_src };
-        let mut world = World::new(1, &datos, START);
+        let en = std::env::args().any(|a| a == "--en") || (!std::env::args().any(|a| a == "--es") && GetUserDefaultUILanguage() & 0xff == 0x09);
+        let mut app = App { hwnd, d2d, wic, text, text_big, text_small, en, gpu: None, sprites: HashMap::new(), root, meta_src };
+        let mut world = World::new(1, Rc::new(datos), START);
+        let mut held = Held::default();
         let mut acc = 0.0f32;
         let mut last = Instant::now();
         let (mut fps, mut fps_n, mut fps_t) = (0.0f32, 0u32, Instant::now());
@@ -391,9 +489,13 @@ pub fn run() -> Result<()> {
             let now = Instant::now();
             acc = (acc + (now - last).as_secs_f32()).min(sim::DT * 5.0);
             last = now;
-            let input = read_input(hwnd);
+            // Lo recién pulsado vale para un solo paso (si no, una carta se elegiría dos veces).
+            let mut input = read_input(hwnd, &mut held);
             while acc >= sim::DT {
                 world.step(input);
+                input.up = false;
+                input.down = false;
+                input.confirm = false;
                 acc -= sim::DT;
             }
             app.draw(&world, fps)?; // EndDraw espera al vsync
