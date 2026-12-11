@@ -32,6 +32,7 @@ mod estados;
 mod jefes;
 mod mech;
 mod mech_psiquico;
+mod mech_veneno;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -523,6 +524,10 @@ pub struct World {
     pub boss_now: bool,
     /// Ataques con los que empieza (`--ataques a,b`; vacío: el suyo).
     pub start_moves: Vec<String>,
+    /// Ataques únicos: el siguiente golpe es crítico seguro (cruce de Veneno X...); golpe de un disparo; contador.
+    pub force_crit: bool,
+    pub in_shot: bool,
+    pub mx_seq: u32,
 }
 
 /// Lo que dice el aviso grande.
@@ -636,6 +641,9 @@ impl World {
             dir: Director::default(),
             god: false,
             boss_now: false,
+            force_crit: false,
+            in_shot: false,
+            mx_seq: 0,
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -711,8 +719,17 @@ impl World {
             mv = V2::default();
         }
         ps.imm = (ps.imm - DT).max(0.0);
-        let slow = if ps.slow > 0.0 { 0.5 } else { 1.0 };
+        let mut slow = if ps.slow > 0.0 { 0.5 } else { 1.0 };
         ps.slow = (ps.slow - DT).max(0.0);
+        // Ataques únicos: encerrado (Búnker) no se mueve; licuado (Armadura Ácida), al doble.
+        if ps.lock > 0.0 {
+            ps.lock -= DT;
+            mv = V2::default();
+        }
+        if ps.fast > 0.0 {
+            ps.fast -= DT;
+            slow *= 2.0;
+        }
         if ps.kick_t > 0.0 {
             ps.kick_t -= DT;
             let d = ps.kick.scale(DT);

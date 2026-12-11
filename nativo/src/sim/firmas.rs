@@ -237,6 +237,9 @@ pub struct PStatus {
     /// Empujón (velocidad y lo que le queda).
     pub kick: V2,
     pub kick_t: f32,
+    /// Ataques únicos: quieto (Búnker) y al doble de rápido (Armadura Ácida).
+    pub lock: f32,
+    pub fast: f32,
 }
 
 impl World {

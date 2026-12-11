@@ -398,7 +398,7 @@ impl World {
     /// Un golpe del ataque `c` al enemigo `ei` (combat.js hit): tipo, defensa, crítico, estados y empujón.
     pub fn hit(&mut self, ei: usize, dmg: f32, c: &Cast, dir: V2, knock: f32) -> f32 {
         let datos = self.datos.clone();
-        let crit = self.rng.next_f32() < self.player.crit();
+        let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit();
         let cm = self.player.crit_mul();
         let now = self.time;
         let e = &mut self.enemies[ei];
@@ -452,7 +452,7 @@ impl World {
         if c.typ == "ice" && wet && self.enemies[ei].st_has(super::estados::K::Wet) && self.enemies[ei].hp > 0.0 {
             self.st_add(ei, super::estados::K::Freeze, 0.9, 0.0, Default::default());
         }
-        if !c.sub {
+        if !c.sub && !self.in_shot {
             self.mech_after(c, ei, raw, crit);
         }
         raw
@@ -1561,6 +1561,7 @@ impl World {
             }
         }
         let Some((i, c)) = best else { return false };
+        self.mech_block(&Rc::new(c.clone()));
         if self.player.moves[i].charges >= Self::ward_max(&c) {
             self.player.moves[i].cd = self.cooldown(&c);
         }
@@ -1752,7 +1753,10 @@ impl World {
             }
             let dir = if p.vel.len() > 0.0 { p.vel } else { e.pos.sub(self.player.pos) };
             let k = self.mech_shot_k(p, ei);
+            self.force_crit = self.mech_shot_crit(p, ei);
+            self.in_shot = true;
             self.hit(ei, p.dmg * k, &c, dir, p.knock);
+            self.in_shot = false;
             if p.mx.is_some() || World::mech_pp(&c).is_none() {
                 self.mech_shot_hit(p, ei);
             }

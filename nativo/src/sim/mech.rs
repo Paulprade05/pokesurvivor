@@ -63,6 +63,11 @@ impl World {
             "psycho-cut" => Some(self.psycho_cut(c)),
             "extrasensory" => Some(self.extrasensory(c)),
             "photon-geyser" => Some(self.photon_geyser(c, target)),
+            "sludge" => Some(self.sludge_bomb(c, target)),
+            "poison-sting" => Some(self.poison_sting(c)),
+            "toxic" => Some(self.toxic(c)),
+            "toxic-spikes" => Some(self.toxic_spikes(c)),
+            "cross-poison" => Some(self.cross_poison(c, target)),
             _ => None,
         }
     }
@@ -75,6 +80,7 @@ impl World {
         match c.id.as_str() {
             "confusion" => Some(MxShot { tag: "wave", a: c.arr("wave", 0, 24.0), b: c.arr("wave", 1, 7.0), ..Default::default() }),
             "mist-ball" => Some(MxShot { tag: "mist", ..Default::default() }),
+            "sludge" | "acid-spray" => Some(MxShot { tag: "hit", ..Default::default() }),
             _ => None,
         }
     }
@@ -94,6 +100,7 @@ impl World {
                 false
             }
             "pend" => self.pend_upd(p),
+            "cross" => self.cross_upd(p),
             _ => false,
         }
     }
@@ -134,7 +141,9 @@ impl World {
                 let at = self.enemies[ei].pos;
                 self.mist_at(&c, at);
             }
-            _ => {}
+            _ => {
+                self.veneno_shot_hit(p, ei);
+            }
         }
     }
 
@@ -162,10 +171,25 @@ impl World {
             "wave" => self.esp_wave_upd(f, &mut mx),
             "mist" => self.mist_upd(f, &mut mx),
             "gey" => self.geyser_upd(f, &mut mx),
+            "pool" => self.pool_upd(f, &mut mx),
+            "bomb" => self.bomb_upd(f, &mut mx),
+            "slime" => self.slime_upd(f, &mut mx),
+            "patch" => self.patch_upd(f, &mut mx),
+            "gas" => self.gas_upd(f, &mut mx),
+            "tsp" => self.tsp_upd(f, &mut mx),
+            "xz" => self.xz_upd(f, &mut mx),
+            "bunker" | "acid" => self.bunker_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
         out
+    }
+
+    /// Al parar un golpe con un escudo (M.block).
+    pub(super) fn mech_block(&mut self, c: &Rc<Cast>) {
+        if c.id == "baneful-bunker" {
+            self.bunker_block(c);
+        }
     }
 
     /// Lo que añade a un campo de su familia (M.field).
@@ -221,6 +245,31 @@ impl World {
                         out.push((Look::Rect { pos: V2::new(p.x, p.y - h / 2.0), hw: w / 2.0, hh: h / 2.0 }, "electric".into(), 0.4 * a));
                         out.push((Look::Rect { pos: V2::new(p.x, p.y - h / 2.0), hw: w * 0.12, hh: h / 2.0 }, "normal".into(), 0.7 * a));
                         out.push((Look::Disc { pos: *p, r: w * 0.6 }, typ.clone(), 0.5 * a));
+                    }
+                }
+                "pool" | "patch" | "gas" | "bunker" | "acid" | "tsp" => {
+                    let a = ((f.life - f.t) * 2.0).min(f.t * 6.0).clamp(0.0, 1.0);
+                    let a = if f.life <= 0.0 { 1.0 } else { a };
+                    let k = if mx.tag == "tsp" && mx.k >= 2 { "grass" } else { "poison" };
+                    out.push((Look::Disc { pos: f.pos, r: f.r }, k.into(), 0.3 * a));
+                    if mx.tag == "tsp" {
+                        out.push((Look::Ring { pos: f.pos, r: f.r * 0.8, w: 2.0 }, "poison".into(), 0.6 * a));
+                    }
+                }
+                "slime" => {
+                    for (d, t) in &mx.pts {
+                        out.push((Look::Disc { pos: *d, r: 6.0 }, "poison".into(), 0.6 * (1.0 - t / 1.5).max(0.0)));
+                    }
+                }
+                "bomb" => {
+                    out.push((Look::Disc { pos: f.pos, r: 6.0 }, String::new(), 0.3));
+                    out.push((Look::Disc { pos: V2::new(f.pos.x, f.pos.y - mx.a - 6.0), r: 7.0 }, "poison".into(), 0.9));
+                }
+                "xz" => {
+                    let a = ((f.life - f.t) * 2.0).min(f.t * 8.0).clamp(0.0, 1.0);
+                    for b in [mx.a + 0.785, mx.a - 0.785] {
+                        let d = V2::new(b.cos() * f.r, b.sin() * f.r * 0.7);
+                        out.push((Look::Line { a: f.pos.sub(d), b: f.pos.add_scaled(d, 1.0), w: 8.0 }, "poison".into(), 0.6 * a));
                     }
                 }
                 _ => {}
