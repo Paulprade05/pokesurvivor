@@ -340,6 +340,9 @@ impl World {
 
     /// Hasta dónde llega un ataque para lanzarse (combat.js reach).
     fn reach(c: &Cast) -> f32 {
+        if let Some(r) = Self::mech_reach(c) {
+            return r;
+        }
         let s = &c.st;
         match c.kind.as_str() {
             "melee" => s.radius + 30.0,
@@ -519,6 +522,7 @@ impl World {
 
     /// Cada paso: recargas y lanzamientos de los ataques del jugador (combat.js tick / tickMove).
     pub fn use_moves(&mut self) {
+        self.tick_kos();
         // Hacia dónde apunta: al más cercano; sin nadie, hacia donde mira.
         let pp = self.player.pos;
         self.player.aim = match self.nearest(pp, 520.0) {
@@ -1759,12 +1763,16 @@ impl World {
         let mid = V2::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
         let half = b.sub(a).len() / 2.0;
         let c = p.c.clone();
+        let only = Self::mech_shot_only(p);
         for ei in self.in_circle(mid, half + p.r) {
             let e = &self.enemies[ei];
             if seg_dist2(a, b, e.pos) > (p.r + e.r).powi(2) {
                 continue;
             }
             let id = e.id;
+            if only.is_some_and(|o| o != id) {
+                continue;
+            }
             if p.orb.is_some() || p.ricochet {
                 if let Some(x) = p.log.iter_mut().find(|x| x.0 == id) {
                     if now - x.1 < p.rehit {

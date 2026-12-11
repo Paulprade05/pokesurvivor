@@ -69,7 +69,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)),
         }
     }
 
@@ -90,6 +90,8 @@ impl World {
             "rock-throw" => Some(MxShot { tag: "stone", ..Default::default() }),
             "power-gem" => Some(MxShot { tag: "gem", a: c.st.bounce, ..Default::default() }),
             "rollout" => Some(MxShot { tag: "roll", ..Default::default() }),
+            "shadow-ball" if c.evolved && c.num("phase", 0.0) > 0.0 => Some(MxShot { tag: "phase", ..Default::default() }),
+            "shadow-ball" | "astral-barrage" => Some(MxShot { tag: "hit", ..Default::default() }),
             _ => None,
         }
     }
@@ -124,6 +126,8 @@ impl World {
             }
             "blast" => self.blast_upd(p),
             "roll" => self.rollout_upd(p),
+            "phase" => self.phase_upd(p),
+            "lock" => self.lock_upd(p),
             _ => false,
         }
     }
@@ -180,7 +184,7 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei);
+                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei);
             }
         }
     }
@@ -199,6 +203,7 @@ impl World {
     pub(super) fn mech_after(&mut self, c: &Cast, ei: usize, _d: f32, crit: bool) {
         self.bicho_after(c, ei);
         self.lucha_after(c, ei, crit);
+        self.fantasma_after(c, ei);
     }
 
     /// Un paso de un campo propio → true: se acaba.
@@ -254,10 +259,22 @@ impl World {
             "srock" => self.srock_upd(f, &mut mx),
             "tomb" => self.tomb_upd(f, &mut mx),
             "gemback" => self.gemback_upd(f, &mut mx),
+            "sneak" => false,
+            "owind" => self.owind_upd(f, &mut mx),
+            "corona" => self.corona_upd(f, &mut mx),
+            "crack" => self.crack_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
         out
+    }
+
+    /// Hasta dónde llega para lanzarse, si no es lo de su familia (M.reach).
+    pub(super) fn mech_reach(c: &Cast) -> Option<f32> {
+        match c.id.as_str() {
+            "shadow-sneak" => Some(c.num("range", 200.0) + 20.0),
+            _ => None,
+        }
     }
 
     /// ¿Puede lanzarse ya? (M.ready: Terratemblor, sólo si andas)
@@ -457,7 +474,10 @@ impl World {
                         out.push((Look::Line { a: f.pos.sub(d), b: f.pos.add_scaled(d, 1.0), w: 8.0 }, "poison".into(), 0.6 * a));
                     }
                 }
-                _ => self.roca_looks(f, mx, out),
+                _ => {
+                    self.roca_looks(f, mx, out);
+                    self.fantasma_looks(f, mx, out);
+                }
             }
         }
     }

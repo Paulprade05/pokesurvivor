@@ -38,6 +38,7 @@ mod mech_volador;
 mod mech_bicho;
 mod mech_lucha;
 mod mech_roca;
+mod mech_fantasma;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -541,6 +542,9 @@ pub struct World {
     pub uq: std::collections::HashMap<&'static str, f32>,
     /// Piedras y rocas de tumba (walls3): paran los disparos enemigos.
     pub walls3: Vec<(V2, f32)>,
+    /// KO que llevabas cada segundo de los últimos 20 (Homenaje Póstumo).
+    pub kos: Vec<u32>,
+    pub ko_t: f32,
 }
 
 /// Lo que dice el aviso grande.
@@ -664,6 +668,8 @@ impl World {
             bite: (0.0, 0.0),
             uq: Default::default(),
             walls3: vec![],
+            kos: vec![],
+            ko_t: 0.0,
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
