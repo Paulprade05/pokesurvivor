@@ -95,7 +95,7 @@ pub struct Jump {
 
 /// El ataque que está lanzando (ai.cast de la web).
 #[derive(Clone, Debug, Default)]
-struct BCast {
+pub(super) struct BCast {
     id: &'static str,
     t: f32,
     wind: f32,
@@ -130,8 +130,8 @@ pub struct BossAi {
     far_like: f32,
     far: bool,
     mode_t: f32,
-    cd: f32,
-    cast: Option<BCast>,
+    pub(super) cd: f32,
+    pub(super) cast: Option<BCast>,
     pub fury: bool,
     side: f32,
     last: &'static str,
@@ -142,6 +142,8 @@ pub struct BossAi {
     minions: Vec<u32>,
     /// Carga un ataque (para dibujar el aro de aviso): color = su tipo.
     pub tell: f32,
+    /// Sus firmas (firmas.rs).
+    pub sg: super::firmas::SigState,
 }
 
 impl BossAi {
@@ -163,9 +165,22 @@ impl BossAi {
         }
     }
 
-    /// Cambia de fase: ataca ya (phaseShift: ai.cd = 0).
+    /// Cambia de fase: ataca ya y la firma también (phaseShift: ai.cd = 0, ai.sigT = 0); estrena la segunda.
     pub fn phase(&mut self) {
         self.cd = 0.0;
+        self.sg.t = 0.0;
+        if self.sg.sig2.is_some() {
+            self.sg.new2 = true;
+        }
+    }
+
+    pub(super) fn land_t_set(&mut self, t: f32) {
+        self.land_t = t;
+    }
+
+    /// Escondido o en el aire: ni se le da ni toca.
+    pub fn away(&self) -> bool {
+        self.jump.is_some() || self.sg.hidden
     }
 
     /// Desgaste: se te echa encima (bossTick: ai.mode = 'close').
@@ -189,7 +204,7 @@ fn type_col(t: &str) -> String {
 
 impl World {
     /// Golpe mínimo de los jefes según tu vida máxima: entra del minuto 12 al 20 (bossPct).
-    fn boss_pct(&self, p: f32) -> f32 {
+    pub(super) fn boss_pct(&self, p: f32) -> f32 {
         p * ((self.time - 720.0) / 480.0).clamp(0.0, 1.0)
     }
 
@@ -224,7 +239,7 @@ impl World {
         self.hazards.push(h);
     }
 
-    fn new_grp(&mut self) -> u32 {
+    pub(super) fn new_grp(&mut self) -> u32 {
         self.grp_seq += 1;
         self.grp_seq
     }
@@ -327,6 +342,7 @@ impl World {
             land_t: 0.0,
             minions: vec![],
             tell: 0.0,
+            sg: Default::default(),
         }
     }
 
@@ -342,7 +358,9 @@ impl World {
                 continue;
             }
             if self.enemies[i].ai.is_none() {
-                let ai = Self::boss_init(&self.enemies[i], &mut self.rng);
+                let mut ai = Self::boss_init(&self.enemies[i], &mut self.rng);
+                let (dex, types) = (self.enemies[i].dex, self.enemies[i].types.clone());
+                ai.sg = self.sig_init(dex, &types);
                 self.enemies[i].ai = Some(ai);
             }
             let mut ai = self.enemies[i].ai.take().unwrap();
@@ -354,7 +372,9 @@ impl World {
     fn boss_think(&mut self, i: usize, ai: &mut BossAi) {
         ai.tell = (ai.tell - DT).max(0.0);
         // Aturdido: corta lo que estaba lanzando (sus avisos sin caer se borran) y no hace nada.
+        let phase_i = self.enemies[i].bs.as_ref().map(|b| b.phase_i).unwrap_or(0);
         if self.enemies[i].st.stun_t > 0.0 {
+            self.sig_abort(i, ai, phase_i);
             if ai.cast.take().is_some() {
                 let id = self.enemies[i].id;
                 self.hazards.retain(|h| h.hit || h.owner != id);
@@ -376,18 +396,29 @@ impl World {
             }
             return;
         }
+        // Su firma, mientras dura: quieto (lo que hace va por lo programado).
+        if ai.sg.cast.is_some() {
+            if self.sig_tick(i, ai, phase_i) {
+                self.enemies[i].face = self.player.pos.sub(self.enemies[i].pos).norm();
+            }
+            return;
+        }
         let pp = self.player.pos;
         let e = &self.enemies[i];
         let d = pp.sub(e.pos);
         let dist = d.len();
         let dir = d.norm();
-        let spd = e.speed * (1.0 - e.st.slow);
+        let haste = if ai.sg.haste.1 > self.time { ai.sg.haste.0 } else { 1.0 };
+        let spd = e.speed * (1.0 - e.st.slow) * haste;
         let k = if ai.fury { 1.3 } else { 1.0 };
         if ai.sum_t > 0.0 {
             ai.sum_t -= DT;
         }
         let v = if ai.cast.is_some() {
             self.boss_cast(i, ai)
+        } else if World::sig_due(ai, k, dist) {
+            self.sig_start(i, ai, phase_i);
+            V2::default()
         } else {
             let crowd = self.crowd() as f32;
             ai.mode_t -= DT;
@@ -610,7 +641,7 @@ impl World {
     }
 
     /// Un disparo de jefe (fire): más grande que el de un enemigo normal.
-    fn boss_fire(&mut self, i: usize, a: f32, sp: f32, k: f32, r: f32, life: f32) {
+    pub(super) fn boss_fire(&mut self, i: usize, a: f32, sp: f32, k: f32, r: f32, life: f32) {
         if self.foe_shots.len() > MAX_FOE_SHOTS {
             return;
         }

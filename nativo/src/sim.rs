@@ -25,9 +25,11 @@
 //! El bioma empieza en el Bosque Umbrío y cambia cada 240 s, como la web.
 
 mod ataques;
+mod firmas;
 mod horda;
 mod jefes;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
+pub use firmas::{sig_name_en, PStatus, SField};
 pub use horda::FoeAi;
 pub use jefes::{BossAi, Hazard};
 
@@ -356,6 +358,16 @@ fn pct_hp(max_hp: f32) -> f32 {
 /// Un golpe del jugador a un enemigo: con su «defensa» del director, el destello y los estados del ataque.
 fn hit_enemy(e: &mut Enemy, raw: f32, now: f32, st: &MoveStats) {
     let mut d = raw * e.def_k;
+    // Firmas: escondido no se le da; con barrera recibe menos; expuesto, más.
+    if let Some(a) = e.ai.as_ref() {
+        if a.sg.hidden {
+            return;
+        }
+        d *= a.sg.k.max(0.0);
+        if a.sg.vuln.1 > now {
+            d *= a.sg.vuln.0;
+        }
+    }
     if let Some(b) = e.bs.as_mut() {
         // Entre fase y fase no se le puede dar; desgaste y tope de daño; un golpe que cruza el umbral se queda en él.
         if b.phase_t > 0.0 {
@@ -456,6 +468,10 @@ pub struct World {
     grp_hit: Vec<(u32, f32)>,
     hz_clock: f32,
     grp_seq: u32,
+    /// Firmas de los jefes: lo programado, lo que dejan en el suelo y lo que te han hecho.
+    sig_jobs: Vec<firmas::SigJob>,
+    pub sfields: Vec<SField>,
+    pub ps: PStatus,
     /// Aguja: cuándo se puede volver a aturdir a cada enemigo (id, reloj).
     sweep_stun: Vec<(u32, f32)>,
     /// Medidor de daño a un solo enemigo (judgment.js): lo de este segundo por enemigo y lo mejor de cada segundo (120 s).
@@ -500,6 +516,8 @@ pub enum Banner {
     /// «¡X cambia de fase!» y «¡X se ha enfurecido!»
     Phase(String),
     Fury(String),
+    /// «¡X usó Y!» (firma de un jefe).
+    Sig(String, String),
 }
 
 /// Cada 240 s el mapa cambia de bioma (game.js: `Math.floor(time / 240)`): el terreno es el mismo, cambia la hoja.
@@ -566,6 +584,9 @@ impl World {
             grp_hit: Vec::new(),
             hz_clock: 0.0,
             grp_seq: 0,
+            sig_jobs: Vec::new(),
+            sfields: Vec::new(),
+            ps: PStatus::default(),
             fx: Vec::new(),
             sweep_stun: Vec::new(),
             dps_hits: Vec::new(),
@@ -619,9 +640,11 @@ impl World {
         self.move_player(input);
         self.spawn();
         self.boss_ai();
+        self.tick_sig_jobs();
         self.horde_ai();
         self.move_enemies();
         self.tick_hazards();
+        self.tick_sfields();
         self.use_moves();
         self.tick_bosses();
         self.sample_dps();
@@ -646,10 +669,28 @@ impl World {
         if mv.len() > 1.0 {
             mv = mv.norm();
         }
+        // Dormido o congelado por una firma: no se mueve; frenado, a la mitad.
+        let ps = &mut self.ps;
+        if ps.stun > 0.0 {
+            ps.stun -= DT;
+            if ps.stun <= 0.0 {
+                ps.imm = 1.6;
+            }
+            mv = V2::default();
+        }
+        ps.imm = (ps.imm - DT).max(0.0);
+        let slow = if ps.slow > 0.0 { 0.5 } else { 1.0 };
+        ps.slow = (ps.slow - DT).max(0.0);
+        if ps.kick_t > 0.0 {
+            ps.kick_t -= DT;
+            let d = ps.kick.scale(DT);
+            let (x, y) = self.map.slide(p.pos.x, p.pos.y, d.x, d.y, PLAYER_R);
+            p.pos = V2::new(x, y);
+        }
         p.moving = mv.len() > 0.15;
         if p.moving {
             p.face = mv.norm();
-            let d = mv.scale(p.speed * p.spd_mul() * DT);
+            let d = mv.scale(p.speed * p.spd_mul() * slow * DT);
             let (x, y) = self.map.slide(p.pos.x, p.pos.y, d.x, d.y, PLAYER_R);
             p.pos = V2::new(x, y);
         }
@@ -701,6 +742,7 @@ impl World {
     /// Fases, tope y desgaste de los jefes (enemy.js bossTick y phaseShift).
     fn tick_bosses(&mut self) {
         let mut say = None;
+        let mut pushes = vec![];
         for e in &mut self.enemies {
             let Some(b) = e.bs.as_mut() else { continue };
             if b.phase_t > 0.0 {
@@ -754,7 +796,11 @@ impl World {
                 if let Some(ai) = e.ai.as_mut() {
                     ai.phase();
                 }
+                pushes.push(e.pos);
             }
+        }
+        for p in pushes {
+            self.sig_phase(p);
         }
         if let Some(b) = say {
             self.banner = Some((b, 2.2));
@@ -969,7 +1015,7 @@ impl World {
                 e.st.stun_t -= DT;
             }
             // Se mueven con su cabeza (jefes.rs y horda.rs); en el aire, ni empujón ni toque.
-            let airborne = e.ai.as_ref().is_some_and(|a| a.jump.is_some());
+            let airborne = e.ai.as_ref().is_some_and(|a| a.away());
             // Empujón de los golpes (enemy.js: kx, ky; se frena ×0,0015 por segundo).
             if e.kv.len() > 1.0 && !airborne {
                 let st = e.kv.scale(DT);

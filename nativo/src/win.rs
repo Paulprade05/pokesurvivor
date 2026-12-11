@@ -253,7 +253,8 @@ impl App {
             for (l, t, a) in w.hazard_looks() {
                 self.draw_look(rt, br, &w.datos, &l, &t, a, &to_screen, zoom);
             }
-            let looks = w.looks();
+            let mut looks = w.looks();
+            looks.extend(w.sig_looks());
             for (l, t, a) in looks.iter().filter(|x| x.2 <= 0.35) {
                 self.draw_look(rt, br, &w.datos, l, t, *a, &to_screen, zoom);
             }
@@ -272,6 +273,7 @@ impl App {
             let mut order: Vec<(f32, u32, V2, V2, bool, f32, f32, f32)> = w
                 .enemies
                 .iter()
+                .filter(|e| !e.ai.as_ref().is_some_and(|a| a.sg.hidden))
                 .map(|e| {
                     let lift = e.ai.as_ref().map(|a| a.lift()).unwrap_or(0.0);
                     (e.pos.y, e.dex, e.pos, e.face, true, e.flash, if e.boss { 1.6 } else if e.elite { 1.2 } else { 1.0 }, lift)
@@ -403,6 +405,11 @@ impl App {
                     sim::Banner::Fury(name) => {
                         br.SetColor(&color(1.0, 0.3, 0.3, 1.0));
                         if self.en { format!("{name} is enraged!") } else { format!("¡{name} se ha enfurecido!") }
+                    }
+                    sim::Banner::Sig(name, mv) => {
+                        br.SetColor(&color(0.85, 0.65, 1.0, 1.0));
+                        let mv = if self.en { sim::sig_name_en(mv).unwrap_or_else(|| w.datos.tr(mv, true)) } else { mv.as_str() };
+                        if self.en { format!("{name} used {mv}!") } else { format!("¡{name} usó {mv}!") }
                     }
                     sim::Banner::Biome(b) => {
                         let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
