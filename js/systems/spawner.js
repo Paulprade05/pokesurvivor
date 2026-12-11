@@ -614,5 +614,7 @@ G.Spawner = (() => {
            /** ¿Queda por salir algún jefe del calendario de la marca `mark` (s)? Para la grieta (rift.js): con jefe y grieta en la
             *  misma marca (minutos 5, 10, 15...), primero el jefe (07-11-2026, lo eligió el dueño). */
            bossDue(mark) { const B = G.Enemies.BOSSES; for (let i = bossIdx; i < B.length; i++) if (B[i].mark === mark) return true; return false; },
+           /** (Bloque 8) Pasas a ser el anfitrión en el segundo `t`: los jefes del calendario ya pasados no salen otra vez. */
+           adopt(t) { bossIdx = 0; while (G.Enemies.BOSSES[bossIdx] && G.Enemies.BOSSES[bossIdx].at <= t) bossIdx++; lastBossT = t; },
            debugBossesFrom(t) { bossIdx = 0; while (G.Enemies.BOSSES[bossIdx] && G.Enemies.BOSSES[bossIdx].at < t) bossIdx++; lastBossT = -Infinity; } };
 })();

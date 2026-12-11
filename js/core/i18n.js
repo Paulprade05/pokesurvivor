@@ -28,6 +28,7 @@ G.I18n = (() => {
   const cache = new Map();
   const nameTemplates = new Set([
     'Faltan por elegir: {x}', 'Esperando a {x}…', '{x} ha dejado la partida',
+    '{x} se ha ido: ahora eres el anfitrión', 'Tu red (o la de {x}) no permite conexión directa.', '{x} se ha ido: {x} es el anfitrión',
     '¡{x} necesita ayuda! · {x} m', 'Tu apodo es {x}', '¿Quitar a {x} de tus amigos?',
     'Solicitud enviada a {x}', 'Ahora eres amigo de {x}',
     'Estás en la sala de {x}. El anfitrión empezará la partida.', 'Invitación enviada a {x}',
