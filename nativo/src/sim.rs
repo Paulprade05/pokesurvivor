@@ -34,6 +34,7 @@ mod mech;
 mod mech_psiquico;
 mod mech_veneno;
 mod mech_tierra;
+mod mech_volador;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;

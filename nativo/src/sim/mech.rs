@@ -69,7 +69,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)),
         }
     }
 
@@ -83,6 +83,8 @@ impl World {
             "mist-ball" => Some(MxShot { tag: "mist", ..Default::default() }),
             "sludge" | "acid-spray" | "mud-shot" => Some(MxShot { tag: "hit", ..Default::default() }),
             "bone-club" => Some(MxShot { tag: "plant", ..Default::default() }),
+            "gust" | "air-slash" => Some(MxShot { tag: "hit", ..Default::default() }),
+            "feather-dance" => Some(MxShot { tag: "fd", ..Default::default() }),
             _ => None,
         }
     }
@@ -105,6 +107,7 @@ impl World {
             "cross" => self.cross_upd(p),
             "bone" => self.bone_upd(p),
             "plant" => self.plant_upd(p),
+            "seek" => self.seek_upd(p),
             _ => false,
         }
     }
@@ -146,8 +149,8 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                if !self.veneno_shot_hit(p, ei) {
-                    self.tierra_shot_hit(&c, ei);
+                if !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) {
+                    self.volador_shot_hit(p, ei);
                 }
             }
         }
@@ -193,6 +196,11 @@ impl World {
             "hoof" | "mag" => self.hoof_upd(f, &mut mx),
             "drill" => self.drill_upd(f, &mut mx),
             "post" => self.post_upd(f, &mut mx),
+            "recoil" => self.recoil_upd(f, &mut mx),
+            "acro" => self.acro_upd(f, &mut mx),
+            "tor" => self.tor_upd(f, &mut mx),
+            "aa" => self.aa_upd(f, &mut mx),
+            "birds" => self.birds_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
@@ -316,6 +324,22 @@ impl World {
                     out.push((Look::Rect { pos: V2::new(f.pos.x, f.pos.y - 12.0), hw: 3.0, hh: 12.0 }, "ground".into(), 0.9 * fade));
                     if f.c.evolved {
                         out.push((Look::Disc { pos: f.pos, r: 70.0 }, "ghost".into(), 0.2 * fade));
+                    }
+                }
+                "tor" => {
+                    out.push((Look::Disc { pos: f.pos, r: f.r }, "flying".into(), 0.2 * fade));
+                    for k in 0..4 {
+                        let h = k as f32 * 16.0;
+                        out.push((Look::Ring { pos: V2::new(f.pos.x, f.pos.y - h), r: 8.0 + k as f32 * 7.0, w: 2.0 }, "flying".into(), 0.6 * fade));
+                    }
+                }
+                "aa" => out.push((Look::Ring { pos: f.pos, r: PLAYER_R * (3.0 - 2.0 * f.t / 0.5), w: 3.0 }, "electric".into(), 0.5)),
+                "birds" => {
+                    for (b, (p, _)) in mx.pts.iter().enumerate() {
+                        let st = mx.ids.get(b * 4 + 1).copied().unwrap_or(0);
+                        let h = if st >= 2 { 10.0 } else { super::mech_volador::BIRD_H };
+                        out.push((Look::Disc { pos: *p, r: 5.0 }, String::new(), 0.22));
+                        out.push((Look::Arc { pos: V2::new(p.x, p.y - h), r: 8.0, dir: -PI / 2.0, arc: 2.4 }, if f.c.evolved { "dark".into() } else { "flying".into() }, 0.95));
                     }
                 }
                 "xz" => {

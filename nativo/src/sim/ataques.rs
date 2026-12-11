@@ -522,7 +522,11 @@ impl World {
         for i in 0..self.player.moves.len() {
             let Some(c) = self.baked(i) else { continue };
             if c.kind == "orbit" {
+                let c = self.mech_orbit(c);
                 self.orbit(&c);
+                if c.id == "gust" {
+                    self.gust_reflect(&c);
+                }
                 continue;
             }
             if c.kind == "ward" && self.player.moves[i].charges >= Self::ward_max(&c) {
@@ -1671,6 +1675,11 @@ impl World {
             self.shot_hits(p);
         }
         shots.append(&mut self.shots);
+        // Las plumas de Aerochorro que acaban (cada 8, un rayo).
+        let ended: Vec<Rc<Cast>> = shots.iter().filter(|s| s.life < 0.0 && s.mx.as_ref().is_some_and(|m| m.tag == "fd")).map(|s| s.c.clone()).collect();
+        for c in ended {
+            self.feather_end(&c);
+        }
         shots.retain(|s| s.life >= 0.0);
         self.shots = shots;
     }
