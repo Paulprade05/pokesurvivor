@@ -1,0 +1,22 @@
+//! PokéSurvivor nativo para Windows — prototipo del bloque 10.
+//! Sin navegador ni WebView2: ventana Win32, dibujo con Direct2D, mando con XInput.
+//! La simulación (`sim`) y los datos (`meta`) no dependen de Windows.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod meta;
+mod sim;
+#[cfg(windows)]
+mod win;
+
+#[cfg(windows)]
+fn main() {
+    if let Err(e) = win::run() {
+        eprintln!("PokéSurvivor nativo: {e}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("El prototipo nativo sólo abre ventana en Windows. Aquí: cargo test");
+}
