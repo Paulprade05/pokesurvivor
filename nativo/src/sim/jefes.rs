@@ -144,6 +144,8 @@ pub struct BossAi {
     pub tell: f32,
     /// Sus firmas (firmas.rs).
     pub sg: super::firmas::SigState,
+    /// Hasta cuándo no se le puede volver a cortar (interrupt: como mucho cada 4 s).
+    pub(super) int_at: f32,
 }
 
 impl BossAi {
@@ -344,6 +346,7 @@ impl World {
             minions: vec![],
             tell: 0.0,
             sg: Default::default(),
+            int_at: 0.0,
         }
     }
 
@@ -382,6 +385,23 @@ impl World {
                 ai.cd = 1.0;
             }
             return;
+        }
+        // Estados (los jefes no van por el aire ni con miedo ni de marioneta): confuso, encandilado o perdido,
+        // va a su sitio sin lanzar nada; enraizado no anda.
+        let sv = self.st_steer(i);
+        if let Some(g) = sv.goal {
+            if ai.jump.is_none() && ai.sg.cast.is_none() {
+                let e = &mut self.enemies[i];
+                let d = g.sub(e.pos);
+                if !sv.root && d.len() > 2.0 {
+                    let st = d.norm().scale(e.speed * (1.0 - e.st.slow) * DT);
+                    let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
+                    e.pos = V2::new(x, y);
+                    e.face = d.norm();
+                }
+                self.st_after(i);
+                return;
+            }
         }
         // Salto en el aire: sólo vuela.
         if let Some(j) = ai.jump.as_mut() {
@@ -462,13 +482,14 @@ impl World {
             }
             if ai.cast.is_some() || ai.jump.is_some() { V2::default() } else { v }
         };
-        if v.len() > 0.0 {
+        if v.len() > 0.0 && !sv.root {
             let e = &mut self.enemies[i];
             e.face = if ai.cast.is_some() { V2::from_angle(ai.cast.as_ref().unwrap().ang) } else { v.norm() };
             let st = v.scale(DT);
             let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
             e.pos = V2::new(x, y);
         }
+        self.st_after(i);
     }
 
     /// Uno de sus ataques de lejos, sin repetir el último si puede.

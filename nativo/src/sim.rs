@@ -28,9 +28,11 @@ mod ataques;
 mod evo;
 mod firmas;
 mod horda;
+mod estados;
 mod jefes;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
+pub use estados::Sts;
 pub use horda::FoeAi;
 pub use jefes::{BossAi, Hazard};
 
@@ -275,6 +277,8 @@ pub struct Enemy {
     pub ai: Option<BossAi>,
     /// Su personalidad (horda.rs): escudo, embestida, mecha, ayudantes...
     pub fa: FoeAi,
+    /// Estados de los ataques únicos (estados.rs): congelado, confuso, en el aire...
+    pub sts: Option<Box<Sts>>,
 }
 
 /// Lo de un jefe (2.0, bloque 3 de la web): fases con un momento intocable entre una y otra (la última, furia),
@@ -387,6 +391,8 @@ fn hit_enemy(e: &mut Enemy, raw: f32, now: f32, st: &MoveStats) {
             }
         }
     }
+    // Vulnerable y Espada Santa (estados.rs).
+    d *= e.st_hurt_k();
     // Escudo (escudero): absorbe primero.
     if e.fa.shield > 0.0 {
         let a = e.fa.shield.min(d);
@@ -664,6 +670,7 @@ impl World {
         self.horde_ai();
         self.move_enemies();
         self.tick_hazards();
+        self.tick_status();
         self.tick_sfields();
         self.use_moves();
         self.tick_bosses();
@@ -990,6 +997,7 @@ impl World {
                 skill_cd,
                 ..Default::default()
             },
+            sts: None,
         }
     }
 
@@ -1040,7 +1048,7 @@ impl World {
                 e.st.stun_t -= DT;
             }
             // Se mueven con su cabeza (jefes.rs y horda.rs); en el aire, ni empujón ni toque.
-            let airborne = e.ai.as_ref().is_some_and(|a| a.away());
+            let airborne = e.ai.as_ref().is_some_and(|a| a.away()) || e.st_carried();
             // Empujón de los golpes (enemy.js: kx, ky; se frena ×0,0015 por segundo).
             if e.kv.len() > 1.0 && !airborne {
                 let st = e.kv.scale(DT);
@@ -1052,7 +1060,7 @@ impl World {
             e.touch_cd = (e.touch_cd - DT).max(0.0);
             let typ = e.types.first().cloned().unwrap_or_default();
             // Toque: como combat.js, cada enemigo pega como mucho cada 0,55 s.
-            if can_hurt && !airborne && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + e.r {
+            if can_hurt && !airborne && !e.no_touch() && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + e.r {
                 e.touch_cd = 0.55;
                 let eff = self.incoming(e.dmg, &typ, e.physical);
                 if hit.as_ref().is_none_or(|h| eff > h.0) {
@@ -1306,6 +1314,9 @@ impl World {
 }
 
 #[cfg(test)]
+pub(crate) use tests::foe as tests_foe;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::datos;
@@ -1314,7 +1325,7 @@ mod tests {
         World::new(seed, Rc::new(datos::real()), 25)
     }
 
-    fn foe(x: f32, hp: f32, speed: f32) -> Enemy {
+    pub(crate) fn foe(x: f32, hp: f32, speed: f32) -> Enemy {
         Enemy {
             id: 9999,
             pos: V2::new(x, 0.0),
@@ -1347,6 +1358,7 @@ mod tests {
             bs: None,
             ai: None,
             fa: FoeAi::default(),
+            sts: None,
         }
     }
 

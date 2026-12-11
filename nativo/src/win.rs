@@ -292,7 +292,7 @@ impl App {
                 .iter()
                 .filter(|e| !e.ai.as_ref().is_some_and(|a| a.sg.hidden))
                 .map(|e| {
-                    let lift = e.ai.as_ref().map(|a| a.lift()).unwrap_or(0.0);
+                    let lift = e.ai.as_ref().map(|a| a.lift()).unwrap_or(0.0) + e.st_lift();
                     (e.pos.y, e.dex, e.pos, e.face, true, e.flash, if e.boss { 1.6 } else if e.elite { 1.2 } else { 1.0 }, lift)
                 })
                 .collect();
@@ -327,6 +327,10 @@ impl App {
                 }
             }
 
+            // Estados en el cuerpo (hielo, parálisis, raíces, confusión...).
+            for (l, t, a) in w.status_looks() {
+                self.draw_look(rt, br, &w.datos, &l, &t, a, &to_screen, zoom);
+            }
             // Ataques: lo de encima (rayos, aros, aves, escudos...).
             for (l, t, a) in looks.iter().filter(|x| x.2 > 0.35) {
                 self.draw_look(rt, br, &w.datos, l, t, *a, &to_screen, zoom);

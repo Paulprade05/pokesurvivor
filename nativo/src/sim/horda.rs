@@ -78,6 +78,26 @@ impl World {
                     e.fa.shield = 0.0;
                 }
             }
+            // Estados que se llevan la IA (estados.rs): en el aire o lanzado, nada; confuso, con miedo,
+            // marioneta, encandilado o perdido, va a su sitio y no hace lo suyo; enraizado no anda.
+            let sv = self.st_steer(i);
+            if sv.carried {
+                continue;
+            }
+            let e = &mut self.enemies[i];
+            if let Some(g) = sv.goal {
+                if e.st.stun_t <= 0.0 && !sv.root {
+                    let d = g.sub(e.pos);
+                    if d.len() > 2.0 {
+                        let st = d.norm().scale(e.speed * (1.0 - e.st.slow) * DT);
+                        let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
+                        e.pos = V2::new(x, y);
+                        e.face = d.norm();
+                    }
+                }
+                self.st_after(i);
+                continue;
+            }
             if e.st.stun_t > 0.0 {
                 // Aturdido: se le corta la embestida y la mecha.
                 match e.fa.phase {
@@ -168,6 +188,9 @@ impl World {
                 v = self.keep_away(i, q, dist, dir, spd, v, pv);
             }
             let e = &mut self.enemies[i];
+            if sv.root {
+                v = V2::default();
+            }
             if v.len() > 2.0 {
                 e.face = if e.fa.phase == 2 { e.fa.dash } else { v.norm() };
                 let st = v.scale(DT);
@@ -176,6 +199,7 @@ impl World {
             } else {
                 e.face = dir;
             }
+            self.st_after(i);
         }
     }
 
