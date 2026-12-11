@@ -25,6 +25,7 @@
 //! El bioma empieza en el Bosque Umbrío y cambia cada 240 s, como la web.
 
 mod ataques;
+mod evo;
 mod firmas;
 mod horda;
 mod jefes;
@@ -472,6 +473,14 @@ pub struct World {
     sig_jobs: Vec<firmas::SigJob>,
     pub sfields: Vec<SField>,
     pub ps: PStatus,
+    /// El Pokémon que elegiste (empiezas en la primera fase de su línea) y su evolución en la partida.
+    pub chosen: u32,
+    pub evo: evo::EvoState,
+    /// Ataques con los que empezaste (no cuentan para evolucionar por movimiento).
+    start_moves_set: Vec<String>,
+    /// Jefes derrotados y daño recibido (para las evoluciones que van por eso).
+    pub bosses_down: u32,
+    pub dmg_taken: f32,
     /// Aguja: cuándo se puede volver a aturdir a cada enemigo (id, reloj).
     sweep_stun: Vec<(u32, f32)>,
     /// Medidor de daño a un solo enemigo (judgment.js): lo de este segundo por enemigo y lo mejor de cada segundo (120 s).
@@ -518,6 +527,8 @@ pub enum Banner {
     Fury(String),
     /// «¡X usó Y!» (firma de un jefe).
     Sig(String, String),
+    /// «¡Has evolucionado a X!»
+    Evolved(String),
 }
 
 /// Cada 240 s el mapa cambia de bioma (game.js: `Math.floor(time / 240)`): el terreno es el mismo, cambia la hoja.
@@ -544,9 +555,13 @@ pub fn xp_for(level: u32) -> f32 {
 
 impl World {
     /// Partida nueva con el Pokémon `dex`: vida, velocidad, ataque, tipos y ataque inicial de los datos de la web.
-    pub fn new(seed: u32, datos: Rc<Datos>, dex: u32) -> Self {
+    pub fn new(seed: u32, datos: Rc<Datos>, chosen: u32) -> Self {
+        // Empiezas en la primera fase de su línea (G.Evo.start), con el ataque del que elegiste.
+        let plan = datos.evo_path(chosen);
+        let dex = plan[0];
         let p = datos.poke(dex).cloned();
-        let start = datos.start_move_for(dex);
+        let start = datos.start_move_for(chosen).or_else(|| datos.start_move_for(dex));
+        let start_moves_set: Vec<String> = start.iter().cloned().collect();
         let (hp, spd) = p.as_ref().map(|p| (p.hp, p.spd)).unwrap_or((100.0, 95.0));
         Self {
             time: 0.0,
@@ -587,6 +602,11 @@ impl World {
             sig_jobs: Vec::new(),
             sfields: Vec::new(),
             ps: PStatus::default(),
+            chosen,
+            evo: evo::EvoState { plan, ..Default::default() },
+            start_moves_set,
+            bosses_down: 0,
+            dmg_taken: 0.0,
             fx: Vec::new(),
             sweep_stun: Vec::new(),
             dps_hits: Vec::new(),
@@ -619,7 +639,7 @@ impl World {
         if self.over {
             if input.confirm {
                 let (god, moves) = (self.god, self.start_moves.clone());
-                *self = World::new(self.seed.wrapping_add(1), self.datos.clone(), self.player.dex);
+                *self = World::new(self.seed.wrapping_add(1), self.datos.clone(), self.chosen);
                 self.god = god;
                 self.set_moves(moves);
             }
@@ -650,6 +670,7 @@ impl World {
         self.sample_dps();
         self.reap();
         self.collect();
+        self.tick_evo();
         let frac = self.player.hp / self.player.hp_max;
         self.dir.update(DT, self.time, frac, self.player.level);
         if self.player.hp <= 0.0 {
@@ -706,6 +727,7 @@ impl World {
         if !ok.is_empty() {
             self.player.moves = ok.iter().map(|id| OwnedMove { id: id.clone(), lvl: 1, cd: 0.0, charges: 0, evolved: false }).collect();
         }
+        self.start_moves_set = ok.clone();
         self.start_moves = ok;
     }
 
@@ -1102,6 +1124,9 @@ impl World {
         let before = self.enemies.len();
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
             self.gems.push(Gem { pos: e.pos, xp: e.xp });
+            if e.boss {
+                self.bosses_down += 1;
+            }
             if let (false, Some(t0)) = (e.boss, e.hit_t0) {
                 self.dir.kill(e.hp_max, e.dmg_in, now - t0);
             }
@@ -1342,7 +1367,8 @@ mod tests {
         let w = nueva(1);
         assert_eq!(w.player.moves.len(), 1);
         assert_eq!(w.player.moves[0].id, "thunder-shock");
-        assert_eq!(w.player.hp_max, w.datos.poke(25).unwrap().hp);
+        // (Empieza de Pichu, la primera fase de Pikachu.)
+        assert_eq!(w.player.hp_max, w.datos.poke(172).unwrap().hp);
     }
 
     #[test]
@@ -1459,7 +1485,8 @@ mod tests {
         w.step(Input { confirm: true, ..quieto() });
         assert!(!w.over);
         assert_eq!(w.player.hp, w.player.hp_max);
-        assert_eq!(w.player.dex, 25);
+        assert_eq!(w.chosen, 25);
+        assert_eq!(w.player.dex, 172);
     }
 
     #[test]
@@ -1585,7 +1612,7 @@ mod tests {
         }
         assert!((w.player.atk_mul() - 1.3).abs() < 1e-5);
         assert!((w.player.dmg_reduce() - 0.12).abs() < 1e-5);
-        assert_eq!(w.player.hp_max, w.datos.poke(25).unwrap().hp + 20.0);
+        assert_eq!(w.player.hp_max, w.datos.poke(172).unwrap().hp + 20.0);
         assert_eq!(w.player.pass.len(), 3);
         w.gems.push(Gem { pos: V2::new(70.0, 0.0), xp: 1.0 });
         for _ in 0..30 {

@@ -292,7 +292,7 @@ impl App {
                     &D2D1_ROUNDED_RECT { rect: rect(s.x - 9.0 * az, s.y - 3.0 * az, s.x + 9.0 * az, s.y + 3.0 * az), radiusX: 9.0 * az, radiusY: 3.0 * az },
                     br,
                 );
-                let sp = &self.sprites[&si];
+                let Some(sp) = self.sprites.get(&si) else { continue };
                 let a = sp.anim;
                 if let Some(bmp) = &sp.bmp {
                     let f = if moving { (frame60 / a.dur.max(1)) % a.frames } else { 0 };
@@ -410,6 +410,10 @@ impl App {
                         br.SetColor(&color(0.85, 0.65, 1.0, 1.0));
                         let mv = if self.en { sim::sig_name_en(mv).unwrap_or_else(|| w.datos.tr(mv, true)) } else { mv.as_str() };
                         if self.en { format!("{name} used {mv}!") } else { format!("¡{name} usó {mv}!") }
+                    }
+                    sim::Banner::Evolved(name) => {
+                        br.SetColor(&color(0.55, 0.95, 1.0, 1.0));
+                        if self.en { format!("You evolved into {name}!") } else { format!("¡Has evolucionado a {name}!") }
                     }
                     sim::Banner::Biome(b) => {
                         let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
@@ -628,8 +632,11 @@ pub fn run() -> Result<()> {
         let mut app = App { hwnd, d2d, wic, text, text_big, text_small, en, gpu: None, tiles: None, sprites: HashMap::new(), root, meta_src };
         // Todas las hojas de la horda y los jefes, ya al empezar (cargarlas al salir cada uno daba tirones).
         app.make_gpu()?;
-        app.ensure_sprite(START);
-        for dex in datos.cast.iter().flat_map(|t| t.list.iter().map(|f| f.dex)).chain(datos.bosses.iter().map(|b| b.foe.dex)) {
+        // Tu línea entera (empiezas en la primera fase y evolucionas en partida).
+        for dex in datos.evo_family(START) {
+            app.ensure_sprite(dex);
+        }
+        for dex in datos.cast.iter().flat_map(|t| t.list.iter().flat_map(|f| [f.dex, f.minion]).filter(|&d| d > 0)).chain(datos.bosses.iter().map(|b| b.foe.dex)) {
             app.ensure_sprite(dex);
         }
         let mut world = World::new(1, Rc::new(datos), START);

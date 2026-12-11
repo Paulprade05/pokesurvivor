@@ -193,6 +193,19 @@ pub struct CurvePt {
     pub boss_dmg: f32,
 }
 
+/// Regla de evolución en partida (`G.EVO[dex]`): de `f`, por `k` (lv, move, trade, coins, steps, bosses, damage,
+/// kills, item, friend), a nivel `lv` del juego (o `q`: bebé), con `n` (cuántos) y `mv`/`mt` (movimiento o tipo).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EvoRule {
+    pub f: u32,
+    pub k: String,
+    pub lv: f32,
+    pub q: bool,
+    pub n: f32,
+    pub mv: String,
+    pub mt: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Datos {
     pub dex: Vec<Poke>,
@@ -214,6 +227,8 @@ pub struct Datos {
     pub type_color: HashMap<String, (f32, f32, f32)>,
     /// Español → inglés.
     pub en: HashMap<String, String>,
+    /// Cómo se llega a cada Pokémon en partida (`G.EVO`: de quién, por qué y a qué nivel).
+    pub evo: HashMap<u32, EvoRule>,
     /// Reglas de los pasivos por familia y tope de cantidad extra (`G.Moves.EXTRA_MAX`).
     pub pass_rules: HashMap<String, PassRule>,
     pub extra_max: f32,
@@ -388,7 +403,21 @@ impl Datos {
             })
             .unwrap_or_default();
         let extra_max = v.get("Moves").map(|m| f(m, "EXTRA_MAX")).filter(|x| *x > 0.0).unwrap_or(4.0);
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, type_color, en, pass_rules, extra_max };
+        let evo = v
+            .get("EVO")
+            .and_then(Value::as_object)
+            .map(|o| {
+                o.iter()
+                    .filter_map(|(k, r)| {
+                        Some((
+                            k.parse::<u32>().ok()?,
+                            EvoRule { f: f(r, "f") as u32, k: s(r, "k"), lv: f(r, "lv"), q: f(r, "q") > 0.0, n: f(r, "n"), mv: s(r, "mv"), mt: s(r, "mt") },
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, type_color, en, pass_rules, extra_max, evo };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }

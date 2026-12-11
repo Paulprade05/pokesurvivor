@@ -218,6 +218,7 @@ impl World {
             return 0.0;
         }
         let d = self.incoming(amount, typ, physical);
+        self.dmg_taken += d.min(self.player.hp.max(0.0));
         self.player.hp -= d;
         self.player.hurt = 0.2;
         self.player.iframe = 0.45;
@@ -227,7 +228,7 @@ impl World {
     /// Lo que entraría de un golpe (sin aplicarlo).
     pub fn incoming(&self, amount: f32, typ: &str, physical: bool) -> f32 {
         let p = &self.player;
-        let mut a = amount * if physical { p.taken_ph } else { p.taken_sp };
+        let mut a = amount * if physical { p.taken_ph } else { p.taken_sp } * self.young_k();
         if !typ.is_empty() {
             a *= self.datos.type_mult(typ, &p.types);
         }
