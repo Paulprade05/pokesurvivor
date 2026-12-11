@@ -5,9 +5,14 @@
  * Sólo salen FORMAS FINALES (26-10-2026, data/families.js): Charizard, no Charmander;
  * en una rama, cada final por su lado. Cada una con su rareza (la de la final).
  * Probabilidades por tirada:  Legendaria (5★) 1,5 % · Épica (4★) 6,5 % (como antes) y el
- * 92 % restante entre las demás finales del banner (1★-3★), con más peso cuanto más
- * comunes (W_LOW): como casi todas las finales son 3★, con las de antes (1★ 45 %) salía
- * Ditto una de cada dos tiradas en Kanto. Lo que da cada rareza en cada banner, ratesFor.
+ * 92 % restante entre Común 40 %, Poco común 30 % y Rara 22 % (LOW_PCT). Lo que da cada
+ * rareza en cada banner, ratesFor.
+ * Rarezas por región (11-12-2026, cuestionario): casi todas las finales eran 3★ (Galar y Alola
+ * sin ninguna Poco común; Sinnoh y Kalos sin Común), y una 1★ sola, como Ditto, salía muchísimo.
+ * Ahora, en cada banner, las finales 1★-3★ se reparten por estadísticas base (balanceLow): el
+ * 30 % más flojo es Común, el 30 % siguiente Poco común y el resto Rara. Las Épicas y las
+ * Legendarias no cambian (ni la rareza de las preevoluciones, que no salen en el gacha).
+ * Sólo salen Pokémon con arte (sprite en SPRITE_META); el shiny, sólo si tiene sprite shiny.
  * Garantías:
  *   - la tirada ×10 trae al menos un 4★ o superior
  *   - a las 70 tiradas sin 5★ en ese banner, el siguiente es 5★ seguro
@@ -34,15 +39,15 @@ G.Gacha = (() => {
   }
   // Sólo formas finales (26-10-2026): Legendaria y Épica como antes; el resto, a repartir (W_LOW).
   const TOP = [[5, 1.5], [4, 6.5]], LOW = 92;
-  // Peso de cada final común, poco común y rara. (Las 1★ y 2★ finales son pocas: sobre todo
-  // familias a medias en el juego, como Pikipek; con más peso, en Alola salía una de 4 comunes
-  // en el 37 % de las tiradas.)
-  const W_LOW = { 1: 2, 2: 1.5, 3: 1 };
+  // Común, poco común y rara: lo que se lleva cada una del 92 % (si un banner no tuviera alguna,
+  // su parte se reparte entre las otras). SPLIT: qué parte de las finales 1★-3★ es Común y Poco común.
+  const LOW_PCT = { 1: 40, 2: 30, 3: 22 }, SPLIT = [0.3, 0.3];
   const PITY_5 = 70;
   const SHINY_RATE = 1 / 100;
   // Repetidos: ahora casi todo lo que sale es 3★ (antes 1★ y 2★), así que una Rara repetida
   // da 30 (era 60) y una Poco común 25 (era 30): de media, lo mismo por tirada que antes.
-  const REFUND = { 1: 15, 2: 25, 3: 30, 4: 120, 5: 300, 6: 0 };
+  // (11-12-2026: con las rarezas repartidas salen más Comunes; 25/30/35 deja la media por tirada en ~26, como antes.)
+  const REFUND = { 1: 25, 2: 30, 3: 35, 4: 120, 5: 300, 6: 0 };
   const MEGA_RATE = 5 / 1000, MEGA_MIN = 1 / 1000, PITY_M = 1500, R_MEGA = 6;
   let forceShiny = 0;           // para pruebas y vídeos: las N próximas salen shiny
   let forceMega = 0;            // lo mismo, con la versión con mega
@@ -65,10 +70,27 @@ G.Gacha = (() => {
   const isFinal = dex => !G.Fam || G.Fam.isFinal(dex);
   function inBanner(p, gen) { return p.gen === gen && !!G.SPRITE_META[p.dex] && isFinal(p.dex); }
 
+  /**
+   * Reparte las rarezas 1★-3★ de las finales de cada banner por estadísticas base (ver arriba).
+   * Cambia p.rarity en G.DEX (Pokédex, gacha y repetidos ven la misma); nada más mira esas tres
+   * rarezas por separado (enemigos y tienda sólo distinguen < 4 o ≥ 4). Se hace una vez, al cargar.
+   */
+  let balanced = false;
+  function balanceLow() {
+    if (balanced || !G.DEX || !G.SPRITE_META) return;
+    balanced = true;
+    for (const b of BANNERS) {
+      const low = G.DEX.filter(p => inBanner(p, b.gen) && p.rarity <= 3).sort((x, y) => x.bst - y.bst || x.dex - y.dex);
+      const n1 = Math.round(low.length * SPLIT[0]), n2 = Math.round(low.length * (SPLIT[0] + SPLIT[1]));
+      low.forEach((p, i) => { p.rarity = i < n1 ? 1 : i < n2 ? 2 : 3; });
+    }
+  }
+
   /** Lo que puede salir en un banner (sólo formas finales), por rareza. */
   const POOLS = {};
   function pools(gen) {
     if (POOLS[gen]) return POOLS[gen];
+    balanceLow();
     const by = { 1: [], 2: [], 3: [], 4: [], 5: [] };
     for (const p of G.DEX) if (inBanner(p, gen) && by[p.rarity]) by[p.rarity].push(p);
     return (POOLS[gen] = by);
@@ -84,11 +106,11 @@ G.Gacha = (() => {
    */
   function ratesFor(gen) {
     const by = pools(gen), out = {};
-    const low = [1, 2, 3].reduce((a, r) => a + by[r].length * W_LOW[r], 0);
+    const low = [1, 2, 3].reduce((a, r) => a + (by[r].length ? LOW_PCT[r] : 0), 0);
     let top = 0;
     for (const [r, w] of TOP) if (by[r].length) { out[r] = w; top += w; }
     const lowPct = low ? LOW : 0, k = 100 / (top + lowPct || 1);
-    for (const r of [1, 2, 3]) out[r] = low ? lowPct * by[r].length * W_LOW[r] / low : 0;
+    for (const r of [1, 2, 3]) out[r] = low && by[r].length ? lowPct * LOW_PCT[r] / low : 0;
     for (const r in out) out[r] = Math.round(out[r] * k * 10) / 10;
     return [1, 2, 3, 4, 5].filter(r => out[r] > 0).map(r => [r, out[r]]);
   }
@@ -101,13 +123,13 @@ G.Gacha = (() => {
     let x = Math.random() * (min >= 4 ? 8 : 100);
     for (const [r, w] of TOP) { x -= w; if (x <= 0) { const t = pickTop(r) || pickTop(r === 5 ? 4 : 5); if (t) return t; } }
     if (min >= 4) return pickTop(4) || pickTop(5) || rollMon(gen, 1);
-    // Común, poco común o rara: cada una con su peso.
-    const low = [].concat(...[1, 2, 3].map(r => by[r].map(p => [p, W_LOW[r]])));
+    // Común, poco común o rara: cada una con su parte (LOW_PCT) y, dentro, cualquiera igual.
+    const low = [1, 2, 3].filter(r => by[r].length);
     if (!low.length) return pickTop(4) || pickTop(5);
-    let y = Math.random() * low.reduce((a, [, w]) => a + w, 0);
-    for (const [p, w] of low) { y -= w; if (y <= 0) return { rarity: p.rarity, mon: p }; }
-    const p = low[low.length - 1][0];
-    return { rarity: p.rarity, mon: p };
+    let y = Math.random() * low.reduce((a, r) => a + LOW_PCT[r], 0);
+    for (const r of low) { y -= LOW_PCT[r]; if (y <= 0) return { rarity: r, mon: G.U.pick(by[r]) }; }
+    const r = low[low.length - 1];
+    return { rarity: r, mon: G.U.pick(by[r]) };
   }
 
   // ---------------- versión con mega ----------------
@@ -145,7 +167,7 @@ G.Gacha = (() => {
 
   /**
    * Hace `n` tiradas en el banner `gen` sobre el guardado `save` (lo modifica).
-   * Devuelve null si no hay monedas, o la lista de resultados:
+   * Devuelve null si no hay tickets, o la lista de resultados:
    *   { dex, rarity, shiny, isNew, refund }, y además mega (su id) si es una versión con mega
    */
   function pull(save, n, gen = 1, use = 't1') {
@@ -198,8 +220,10 @@ G.Gacha = (() => {
     return out;
   }
 
+  balanceLow();   // al cargar, antes de que la Pokédex enseñe las rarezas
+
   return { debugForceShiny(n = 1) { forceShiny = n; }, debugForceMega(n = 1) { forceMega = n; },
-           costOf, PITY_5, PITY_M, MEGA_RATE, MEGA_MIN, megaRate, R_MEGA, SHINY_RATE, REFUND, RARITY_NAME, RARITY_COLOR, BANNERS,
+           costOf, PITY_5, LOW_PCT, PITY_M, MEGA_RATE, MEGA_MIN, megaRate, R_MEGA, SHINY_RATE, REFUND, RARITY_NAME, RARITY_COLOR, BANNERS,
            /** (Por compatibilidad: las del banner de Kanto. Las de cada uno, ratesFor(gen).) */
            get RATES() { return ratesFor(1); },
            pool, all, ratesFor, featured, pull, megasIn, megaPool, megaOpen };

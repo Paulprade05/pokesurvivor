@@ -8,10 +8,16 @@
  *   value   datos -> cuánto vale; con mode 'max' se queda el mayor, con
  *           'add' (por defecto) se suma (1 si no hay value)
  *   param   'type': sortea un tipo Pokémon para la misión
+ *
+ * Revisión con los jefes nuevos (11-12-2026, cuestionario): desde el minuto 12 los jefes del
+ * calendario tienen 3 fases y dos firmas (spawner.js, bossPhases). Nuevas: «jefe a partir del
+ * minuto 12» (diaria) y «llega a la Sentencia» (semanal). Las de antes no cambian (las partidas
+ * guardadas las tienen sorteadas; nunca se quita una plantilla).
  */
 G.MissionDefs = (() => {
   const T = t => G.U.TYPE_NAME[t];
   const min = d => Math.floor(d.time / 60);
+  const BIG_MIN = 12;   // desde aquí los jefes del calendario tienen 3 fases (spawner.js, bossPhases)
 
   const daily = [
     { id: 'kill', ev: 'kill', goals: [300, 500, 800], reward: { t1: 2, coins: 150 },
@@ -24,6 +30,8 @@ G.MissionDefs = (() => {
       text: n => `Llega al nivel ${n} en una run` },
     { id: 'boss', ev: 'kill', match: d => d.boss, goals: [1, 2], reward: { t1: 3, coins: 250 },
       text: n => (n === 1 ? 'Derrota a un jefe' : `Derrota a ${n} jefes`) },
+    { id: 'bossBig', ev: 'kill', match: d => d.big, goals: [1], reward: { t1: 4, coins: 300 },
+      text: () => `Derrota a un jefe a partir del minuto ${BIG_MIN}` },
     { id: 'chest', ev: 'chest', goals: [1, 2], reward: { t1: 2, coins: 200 },
       text: n => (n === 1 ? 'Abre un cofre con candado' : `Abre ${n} cofres con candado`) },
     { id: 'coins', ev: 'runEnd', value: d => d.coins, goals: [100, 200, 300], reward: { t1: 2, coins: 150 },
@@ -47,6 +55,8 @@ G.MissionDefs = (() => {
       text: n => `Aguanta ${n} minutos en una run` },
     { id: 'wevolve', ev: 'evolve', goals: [3, 5], reward: { t10: 1, coins: 900 },
       text: n => `Evoluciona ${n} movimientos` },
+    { id: 'wjudge', ev: 'judge', goals: [1], reward: { t10: 1, coins: 1200 },
+      text: () => 'Llega a la Sentencia de Arceus' },
     { id: 'wdaily', ev: 'missionDone', match: d => d.daily, goals: [8, 12], reward: { t10: 1, coins: 800 },
       text: n => `Completa ${n} misiones diarias` }
   ];
@@ -54,5 +64,5 @@ G.MissionDefs = (() => {
   const BY = {};
   for (const m of daily.concat(weekly)) BY[m.id] = m;
 
-  return { daily, weekly, BY };
+  return { daily, weekly, BY, BIG_MIN };
 })();

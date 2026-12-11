@@ -197,7 +197,8 @@ test('gacha: 1000 tiradas en cada banner, sólo formas finales y con su rareza',
     }
     // Ninguna rareza se come las tiradas (antes, Ditto salía en el 45 % de las de Kanto).
     const most = Math.max(...Object.values(by));
-    assert.ok(by[3] > 400, b.name + ' ' + JSON.stringify(by));
+    // (11-12-2026) Común 40 %, Poco común 30 %, Rara 22 % en todos los banners (gacha.js, LOW_PCT).
+    for (const [r, lo, hi] of [[1, 280, 470], [2, 200, 360], [3, 130, 290]]) assert.ok(by[r] >= lo && by[r] <= hi, b.name + ' ' + JSON.stringify(by));
     assert.ok(most < 950);
     // Legendarias: 1,5 % y el pity a las 70 → entre 10 y 40 de 1000.
     assert.ok((by[5] || 0) >= 10 && (by[5] || 0) <= 45, b.name + ' ' + JSON.stringify(by));
