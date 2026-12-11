@@ -1,6 +1,6 @@
 # PokéSurvivor nativo para Windows (prototipo, bloque 10)
 
-Estado: **ruta A en marcha** (el dueño eligió el 11-12-2026 pasar todo el juego a nativo hasta igualar la web; luego sólo se seguirá el nativo). Fase 0 (prototipo) y fase 1 (datos) hechas. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
+Estado: **ruta A en marcha** (el dueño eligió el 11-12-2026 pasar todo el juego a nativo hasta igualar la web; luego sólo se seguirá el nativo). Fase 0 (prototipo), fase 1 (datos) y fase 2a (combate con los ataques de la web) hechas. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
 
 ## Qué es
 Un juego de Windows **sin navegador**: ventana Win32, dibujo por GPU con Direct2D, texto con DirectWrite,
@@ -11,6 +11,11 @@ Hace una partida mínima (desde la fase 1, con la horda de la web: quién sale, 
 Rattata y Pidgey cada vez más rápido y le persiguen, dispara solo al más cercano, sueltan gemas, sube de nivel
 (dispara más rápido) y al morir se reinicia con Intro o Start. Usa los sprites y los datos de la web
 (`assets/pokemon/*/Walk.png` y `js/data/sprites-meta.js`) sin copiarlos.
+
+## Cómo se juega (fase 2a)
+- Mover: WASD, flechas, stick o cruceta. Los ataques salen solos hacia el enemigo más cercano.
+- Al subir de nivel salen hasta 3 cartas: arriba/abajo para elegir e Intro, Espacio, A o Start para coger. Hasta 4 ataques.
+- `--en` para jugar en inglés (o Windows en inglés); `--es` para forzar español.
 
 ## Partes
 - `datos/juego.json`: los datos de `js/data` (Pokédex, ataques, enemigos, jefes, tipos, tienda, mejoras, textos en inglés...). **Generado** por `tools/export_nativo.cjs`, que lo llama `tools/build.js`: no se edita a mano.

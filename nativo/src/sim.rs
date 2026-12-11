@@ -1,14 +1,17 @@
-//! Simulación del prototipo nativo: no sabe nada de Windows ni de cómo se dibuja.
+//! Simulación de la partida nativa: no sabe nada de Windows ni de cómo se dibuja.
 //! Paso fijo de 1/60 s, como la web. Se prueba en Linux con `cargo test`.
 //!
-//! Es un núcleo mínimo (moverse, enemigos que persiguen, disparo automático al más
-//! cercano, gemas de experiencia y subir de nivel), no el combate de `js/systems/combat.js`.
-//! Desde la fase 1 los enemigos (quién sale, cuándo, vida, velocidad, daño y experiencia)
-//! salen de los datos de la web (`datos.rs`).
-//! Sirve para medir el camino nativo; el plan para portar el juego entero está en el vault
-//! («Versión nativa de Windows»).
+//! Fase 2a (ruta A): el combate usa los datos de la web (`datos.rs`):
+//! - Ataques de verdad con sus números por nivel (`G.Moves.instance`) y la tabla de tipos.
+//!   Cada familia (`kind`) se agrupa en tres formas: disparos, golpe en arco y golpe en círculo
+//!   (los efectos propios de cada ataque, como quemar o empujar, llegan en la fase 2b).
+//! - Experiencia con la curva de la web (`Player.xpFor`) y cartas de nivel: ataque nuevo
+//!   (hasta 4) o subir uno que ya tienes, con el texto de su mejora.
+//! - Horda de la web por tiempo; los enemigos «ranged» se quedan a distancia y disparan.
 
-use crate::datos::{CastTier, Datos};
+use crate::datos::{self, Datos, MoveStats};
+use std::f32::consts::{PI, TAU};
+use std::rc::Rc;
 
 pub const DT: f32 = 1.0 / 60.0;
 
@@ -35,14 +38,25 @@ impl V2 {
     pub fn add_scaled(self, o: Self, k: f32) -> Self {
         Self::new(self.x + o.x * k, self.y + o.y * k)
     }
+    pub fn scale(self, k: f32) -> Self {
+        Self::new(self.x * k, self.y * k)
+    }
+    pub fn angle(self) -> f32 {
+        self.y.atan2(self.x)
+    }
+    pub fn from_angle(a: f32) -> Self {
+        Self::new(a.cos(), a.sin())
+    }
 }
 
-/// Lo que llega del teclado o del mando, ya mezclado.
+/// Lo que llega del teclado o del mando, ya mezclado. Los botones son «recién pulsados».
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Input {
     /// Dirección de movimiento, de -1 a 1 en cada eje.
     pub mv: V2,
-    pub restart: bool,
+    pub up: bool,
+    pub down: bool,
+    pub confirm: bool,
 }
 
 /// Generador xorshift32: partidas reproducibles con la misma semilla.
@@ -60,6 +74,36 @@ impl Rng {
         self.0 = x;
         (x >> 8) as f32 / (1u32 << 24) as f32
     }
+    pub fn below(&mut self, n: usize) -> usize {
+        ((self.next_f32() * n as f32) as usize).min(n.saturating_sub(1))
+    }
+}
+
+/// Cómo golpea un ataque (agrupa las ~35 familias de la web).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// Proyectiles hacia el más cercano.
+    Shot,
+    /// Golpe en arco delante (cuerpo a cuerpo).
+    Arc,
+    /// Golpe en círculo alrededor.
+    Ring,
+}
+
+pub fn shape_of(kind: &str) -> Option<Shape> {
+    Some(match kind {
+        "buff" => return None,
+        "projectile" | "homing" | "bounce" | "ricochet" | "knife" | "lob" | "chain" | "boomerang" | "beam" | "column" | "wings" => Shape::Shot,
+        "melee" | "sweep" | "cone" | "cross" | "shove" | "dash" | "charge" | "spin" | "wipe" | "stun" => Shape::Arc,
+        _ => Shape::Ring,
+    })
+}
+
+#[derive(Clone, Debug)]
+pub struct OwnedMove {
+    pub id: String,
+    pub lvl: u32,
+    pub cd: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -72,24 +116,45 @@ pub struct Player {
     pub speed: f32,
     pub level: u32,
     pub xp: f32,
-    pub shot_cd: f32,
-    pub shot_every: f32,
+    pub xp_next: f32,
     pub hurt: f32,
     /// Invulnerable tras un golpe (s).
     pub iframe: f32,
     pub dex: u32,
+    pub types: Vec<String>,
+    pub atk: f32,
+    pub pa: f32,
+    pub sa: f32,
+    /// Cuánto le entra de un golpe físico y de uno especial (`G.Stats.taken`).
+    pub taken_ph: f32,
+    pub taken_sp: f32,
+    pub moves: Vec<OwnedMove>,
 }
+
+pub const MAX_MOVES: usize = 4;
 
 #[derive(Clone, Debug)]
 pub struct Enemy {
+    pub id: u32,
     pub pos: V2,
     pub face: V2,
     pub hp: f32,
+    pub hp_max: f32,
     pub speed: f32,
     pub dex: u32,
     pub dmg: f32,
     pub xp: f32,
     pub flash: f32,
+    pub types: Vec<String>,
+    pub ranged: bool,
+    pub shot_dmg: f32,
+    pub shot_cd: f32,
+    pub range: f32,
+    pub cd: f32,
+    /// Su golpe es físico (si no, especial).
+    pub physical: bool,
+    /// Espera entre toques (en la web, 0,55 s).
+    pub touch_cd: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -98,6 +163,29 @@ pub struct Shot {
     pub vel: V2,
     pub life: f32,
     pub dmg: f32,
+    pub r: f32,
+    pub typ: String,
+    pub pierce: i32,
+    pub hit: Vec<u32>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FoeShot {
+    pub pos: V2,
+    pub vel: V2,
+    pub life: f32,
+    pub dmg: f32,
+}
+
+/// Sólo para dibujar: un golpe en arco o en círculo que se ve un momento.
+#[derive(Clone, Debug)]
+pub struct Swing {
+    pub pos: V2,
+    pub r: f32,
+    pub dir: f32,
+    pub arc: f32,
+    pub life: f32,
+    pub typ: String,
 }
 
 #[derive(Clone, Debug)]
@@ -106,43 +194,59 @@ pub struct Gem {
     pub xp: f32,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum Card {
+    New(String),
+    Up(usize),
+    Heal,
+}
+
 #[derive(Clone, Debug)]
+pub struct Offer {
+    pub cards: Vec<Card>,
+    pub sel: usize,
+}
+
 pub struct World {
     pub time: f32,
     pub player: Player,
     pub enemies: Vec<Enemy>,
     pub shots: Vec<Shot>,
+    pub foe_shots: Vec<FoeShot>,
+    pub swings: Vec<Swing>,
     pub gems: Vec<Gem>,
     pub kills: u32,
     pub over: bool,
+    /// Cartas de nivel en pantalla: la partida espera.
+    pub offer: Option<Offer>,
+    pending_levels: u32,
     spawn_cd: f32,
+    next_id: u32,
     rng: Rng,
     seed: u32,
-    cast: Vec<CastTier>,
-    start: (u32, f32, f32),
+    pub datos: Rc<Datos>,
 }
 
 pub const PLAYER_R: f32 = 12.0;
 pub const ENEMY_R: f32 = 12.0;
-pub const SHOT_R: f32 = 5.0;
 pub const PICKUP_R: f32 = 48.0;
 const SPAWN_R: f32 = 420.0;
 const MAX_ENEMIES: usize = 400;
+const FOE_SHOT_SPEED: f32 = 160.0;
 
-/// Experiencia para pasar de nivel (provisional: la curva de la web llega en la fase 2).
-pub fn xp_to_next(level: u32) -> f32 {
-    10.0 + level as f32 * 8.0
+/// Experiencia para pasar del nivel `level` al siguiente (`Player.xpFor` de la web).
+pub fn xp_for(level: u32) -> f32 {
+    let l = level as f64;
+    let base = ((8.0 + l * 6.0 + l.powf(1.75) * 1.6) * 4.0).floor();
+    (base * (1.0 + 2.0 * ((l - 1.0) / 9.0).min(1.0) + 0.1 * (l - 10.0).max(0.0))).floor() as f32
 }
 
 impl World {
-    /// Partida nueva con el Pokémon `dex` (vida y velocidad de la Pokédex de la web).
-    pub fn new(seed: u32, datos: &Datos, dex: u32) -> Self {
-        let (hp, spd) = datos.poke(dex).map(|p| (p.hp, p.spd)).unwrap_or((100.0, 95.0));
-        Self::with(seed, datos.cast.clone(), (dex, hp, spd))
-    }
-
-    fn with(seed: u32, cast: Vec<CastTier>, start: (u32, f32, f32)) -> Self {
-        let (dex, hp, spd) = start;
+    /// Partida nueva con el Pokémon `dex`: vida, velocidad, ataque, tipos y ataque inicial de los datos de la web.
+    pub fn new(seed: u32, datos: Rc<Datos>, dex: u32) -> Self {
+        let p = datos.poke(dex).cloned();
+        let start = datos.start_move_for(dex);
+        let (hp, spd) = p.as_ref().map(|p| (p.hp, p.spd)).unwrap_or((100.0, 95.0));
         Self {
             time: 0.0,
             player: Player {
@@ -154,43 +258,61 @@ impl World {
                 speed: spd,
                 level: 1,
                 xp: 0.0,
-                shot_cd: 0.0,
-                shot_every: 0.55,
+                xp_next: xp_for(1),
                 hurt: 0.0,
                 iframe: 0.0,
                 dex,
+                types: p.as_ref().map(|p| p.types.clone()).unwrap_or_default(),
+                atk: p.as_ref().map(|p| p.atk).unwrap_or(1.0),
+                pa: p.as_ref().map(|p| p.pa).unwrap_or(1.0),
+                sa: p.as_ref().map(|p| p.sa).unwrap_or(1.0),
+                taken_ph: p.as_ref().map(|p| datos::guard(p.df)).unwrap_or(1.0),
+                taken_sp: p.as_ref().map(|p| datos::guard(p.sd)).unwrap_or(1.0),
+                moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0 }).collect(),
             },
             enemies: Vec::new(),
             shots: Vec::new(),
+            foe_shots: Vec::new(),
+            swings: Vec::new(),
             gems: Vec::new(),
             kills: 0,
             over: false,
+            offer: None,
+            pending_levels: 0,
             spawn_cd: 0.5,
+            next_id: 1,
             rng: Rng::new(seed),
             seed,
-            cast,
-            start,
+            datos,
         }
     }
 
     /// Un paso de 1/60 s.
     pub fn step(&mut self, input: Input) {
         if self.over {
-            if input.restart {
-                *self = World::with(self.seed.wrapping_add(1), std::mem::take(&mut self.cast), self.start);
+            if input.confirm {
+                *self = World::new(self.seed.wrapping_add(1), self.datos.clone(), self.player.dex);
             }
+            return;
+        }
+        if self.offer.is_some() {
+            self.choose(input);
             return;
         }
         self.time += DT;
         self.move_player(input);
         self.spawn();
         self.move_enemies();
-        self.shoot();
+        self.use_moves();
         self.move_shots();
         self.collect();
         if self.player.hp <= 0.0 {
             self.player.hp = 0.0;
             self.over = true;
+        }
+        if self.pending_levels > 0 && self.offer.is_none() && !self.over {
+            self.pending_levels -= 1;
+            self.offer = Some(self.make_offer());
         }
     }
 
@@ -207,7 +329,6 @@ impl World {
         }
         p.hurt = (p.hurt - DT).max(0.0);
         p.iframe = (p.iframe - DT).max(0.0);
-        p.shot_cd -= DT;
     }
 
     fn spawn(&mut self) {
@@ -215,36 +336,86 @@ impl World {
         if self.spawn_cd > 0.0 || self.enemies.len() >= MAX_ENEMIES {
             return;
         }
-        // Cada vez salen más a menudo: 1 s al principio, 0,12 s a los 5 minutos.
+        // Cada vez salen más a menudo: 1 s al principio, 0,12 s a los 5 minutos (provisional: la curva de la web en la fase 2b).
         self.spawn_cd = (1.0 - self.time / 340.0).max(0.12);
-        let a = self.rng.next_f32() * std::f32::consts::TAU;
-        let t = self.time;
-        let list = self.cast.iter().rev().find(|c| c.from <= t).or(self.cast.first()).map(|c| c.list.as_slice()).unwrap_or(&[]);
+        let a = self.rng.next_f32() * TAU;
+        let list = self.datos.cast_at(self.time);
         if list.is_empty() {
             return;
         }
-        let f = &list[((self.rng.next_f32() * list.len() as f32) as usize).min(list.len() - 1)];
-        let pos = self.player.pos.add_scaled(V2::new(a.cos(), a.sin()), SPAWN_R);
-        self.enemies.push(Enemy { pos, face: V2::new(0.0, 1.0), hp: f.hp, speed: f.spd, dex: f.dex, dmg: f.dmg, xp: f.xp, flash: 0.0 });
+        let f = list[self.rng.below(list.len())].clone();
+        let pos = self.player.pos.add_scaled(V2::from_angle(a), SPAWN_R);
+        let mon = self.datos.poke(f.dex);
+        let types = mon.map(|p| p.types.clone()).unwrap_or_default();
+        let physical = mon.is_none_or(|p| p.side() == "physical");
+        let id = self.next_id;
+        self.next_id += 1;
+        let shot_cd = f.shot_cd.max(0.5);
+        self.enemies.push(Enemy {
+            id,
+            pos,
+            face: V2::new(0.0, 1.0),
+            hp: f.hp,
+            hp_max: f.hp,
+            speed: f.spd,
+            dex: f.dex,
+            dmg: f.dmg,
+            xp: f.xp,
+            flash: 0.0,
+            types,
+            ranged: f.behavior == "ranged",
+            shot_dmg: f.shot_dmg,
+            shot_cd,
+            range: f.range,
+            cd: shot_cd * 0.5,
+            physical,
+            touch_cd: 0.0,
+        });
     }
 
     fn move_enemies(&mut self) {
         let pp = self.player.pos;
+        let (tph, tsp) = (self.player.taken_ph, self.player.taken_sp);
+        let can_hurt = self.player.iframe <= 0.0;
         let mut hit = 0.0f32;
         for e in &mut self.enemies {
             let d = pp.sub(e.pos);
+            let dist = d.len();
             e.face = d.norm();
-            e.pos = e.pos.add_scaled(e.face, e.speed * DT);
+            // Los de distancia se paran a ~80 % de su alcance y disparan; el resto persigue.
+            if !(e.ranged && dist < e.range * 0.8) {
+                e.pos = e.pos.add_scaled(e.face, e.speed * DT);
+            }
             e.flash = (e.flash - DT).max(0.0);
-            if pp.sub(e.pos).len() < PLAYER_R + ENEMY_R {
-                hit = hit.max(e.dmg);
+            e.touch_cd = (e.touch_cd - DT).max(0.0);
+            let taken = if e.physical { tph } else { tsp };
+            if e.ranged {
+                e.cd -= DT;
+                if e.cd <= 0.0 && dist < e.range {
+                    e.cd = e.shot_cd;
+                    self.foe_shots.push(FoeShot { pos: e.pos, vel: e.face.scale(FOE_SHOT_SPEED), life: 2.5, dmg: e.shot_dmg * taken });
+                }
+            }
+            // Toque: como combat.js, cada enemigo pega como mucho cada 0,55 s.
+            if can_hurt && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + ENEMY_R {
+                e.touch_cd = 0.55;
+                hit = hit.max(e.dmg * taken);
             }
         }
-        // Al tocarle, el golpe más fuerte y luego un momento invulnerable.
-        if hit > 0.0 && self.player.iframe <= 0.0 {
-            self.player.hp -= hit;
+        for s in &mut self.foe_shots {
+            s.pos = s.pos.add_scaled(s.vel, DT);
+            s.life -= DT;
+            if can_hurt && s.life > 0.0 && pp.sub(s.pos).len() < PLAYER_R + 4.0 {
+                hit = hit.max(s.dmg);
+                s.life = 0.0;
+            }
+        }
+        self.foe_shots.retain(|s| s.life > 0.0);
+        // El golpe más fuerte y luego invulnerable 0,45 s (Player.hurt de la web).
+        if hit > 0.0 {
+            self.player.hp -= hit.max(1.0);
             self.player.hurt = 0.2;
-            self.player.iframe = 0.6;
+            self.player.iframe = 0.45;
         }
         // Separación sencilla para que no se amontonen en un punto.
         let n = self.enemies.len();
@@ -262,37 +433,111 @@ impl World {
         }
     }
 
-    fn shoot(&mut self) {
-        if self.player.shot_cd > 0.0 {
-            return;
-        }
+    /// Los números del ataque `i` del jugador a su nivel.
+    pub fn move_stats(&self, i: usize) -> Option<MoveStats> {
+        let om = self.player.moves.get(i)?;
+        let m = self.datos.mv(&om.id)?;
+        m.lvls.get(om.lvl as usize - 1).copied()
+    }
+
+    /// Lo que pega un ataque antes del tipo (atkFor de la web sin buffs ni vitaminas).
+    pub fn atk_for(&self, cat: &str) -> f32 {
+        let p = &self.player;
+        p.atk
+            * match cat {
+                "physical" => p.pa,
+                "special" => p.sa,
+                _ => 1.0,
+            }
+    }
+
+    fn use_moves(&mut self) {
         let pp = self.player.pos;
-        let near = self
-            .enemies
-            .iter()
-            .map(|e| (e.pos.sub(pp).len(), e.pos))
-            .filter(|(d, _)| *d < 360.0)
-            .min_by(|a, b| a.0.total_cmp(&b.0));
-        if let Some((_, target)) = near {
-            self.player.shot_cd = self.player.shot_every;
-            self.shots.push(Shot {
-                pos: pp,
-                vel: V2::default().add_scaled(target.sub(pp).norm(), 280.0),
-                life: 1.6,
-                dmg: 10.0,
-            });
+        let near = self.enemies.iter().map(|e| (e.pos.sub(pp).len(), e.pos)).min_by(|a, b| a.0.total_cmp(&b.0));
+        let datos = self.datos.clone();
+        for i in 0..self.player.moves.len() {
+            self.player.moves[i].cd -= DT;
+            if self.player.moves[i].cd > 0.0 {
+                continue;
+            }
+            let Some(st) = self.move_stats(i) else { continue };
+            let Some(m) = datos.mv(&self.player.moves[i].id) else { continue };
+            let Some(shape) = shape_of(&m.kind) else { continue };
+            let speed = st.speed.max(200.0);
+            let life = st.life.max(0.8);
+            let r = match shape {
+                Shape::Shot => 0.0,
+                Shape::Arc => st.radius.max(60.0),
+                Shape::Ring => st.radius.max(80.0),
+            };
+            let reach = if shape == Shape::Shot { (speed * life).min(420.0) } else { r + ENEMY_R };
+            let Some((dist, target)) = near else { continue };
+            if dist > reach {
+                continue;
+            }
+            self.player.moves[i].cd = st.cd.max(0.08);
+            let dmg = st.dmg * self.atk_for(&m.cat);
+            let dir = target.sub(pp).norm();
+            if shape == Shape::Shot {
+                let n = st.count.max(1.0) as i32;
+                let spread = if st.spread > 0.0 { st.spread } else { 0.12 };
+                for k in 0..n {
+                    let a = dir.angle() + (k as f32 - (n - 1) as f32 / 2.0) * spread;
+                    self.shots.push(Shot {
+                        pos: pp,
+                        vel: V2::from_angle(a).scale(speed),
+                        life,
+                        dmg,
+                        r: st.size.max(4.0),
+                        typ: m.typ.clone(),
+                        pierce: st.pierce as i32,
+                        hit: vec![],
+                    });
+                }
+                continue;
+            }
+            let arc = if shape == Shape::Ring || st.arc >= 6.0 { TAU } else if st.arc > 0.0 { st.arc } else { 1.6 };
+            let da = dir.angle();
+            for e in &mut self.enemies {
+                let d = e.pos.sub(pp);
+                if d.len() > r + ENEMY_R {
+                    continue;
+                }
+                let off = (d.angle() - da + PI).rem_euclid(TAU) - PI;
+                if arc < TAU && off.abs() > arc / 2.0 {
+                    continue;
+                }
+                e.hp -= dmg * datos.type_mult(&m.typ, &e.types);
+                e.flash = 0.1;
+                if st.knock > 0.0 {
+                    e.pos = e.pos.add_scaled(d.norm(), st.knock * 0.15);
+                }
+            }
+            self.swings.push(Swing { pos: pp, r, dir: da, arc, life: 0.18, typ: m.typ.clone() });
         }
+        for s in &mut self.swings {
+            s.life -= DT;
+        }
+        self.swings.retain(|s| s.life > 0.0);
     }
 
     fn move_shots(&mut self) {
+        let datos = self.datos.clone();
         for s in &mut self.shots {
             s.pos = s.pos.add_scaled(s.vel, DT);
             s.life -= DT;
             for e in &mut self.enemies {
-                if e.hp > 0.0 && s.life > 0.0 && s.pos.sub(e.pos).len() < SHOT_R + ENEMY_R {
-                    e.hp -= s.dmg;
+                if s.life <= 0.0 {
+                    break;
+                }
+                if e.hp > 0.0 && !s.hit.contains(&e.id) && s.pos.sub(e.pos).len() < s.r + ENEMY_R {
+                    e.hp -= s.dmg * datos.type_mult(&s.typ, &e.types);
                     e.flash = 0.1;
-                    s.life = 0.0;
+                    s.hit.push(e.id);
+                    s.pierce -= 1;
+                    if s.pierce < 0 {
+                        s.life = 0.0;
+                    }
                 }
             }
         }
@@ -317,12 +562,81 @@ impl World {
         });
         let p = &mut self.player;
         p.xp += got;
-        while p.xp >= xp_to_next(p.level) {
-            p.xp -= xp_to_next(p.level);
+        while p.xp >= p.xp_next {
+            p.xp -= p.xp_next;
             p.level += 1;
-            // Subir de nivel: dispara más rápido y cura un poco (en el juego real, las cartas).
-            p.shot_every = (p.shot_every * 0.9).max(0.12);
-            p.hp = (p.hp + 15.0).min(p.hp_max);
+            p.xp_next = xp_for(p.level);
+            self.pending_levels += 1;
+        }
+    }
+
+    /// Hasta tres cartas: ataques nuevos de su tipo (si le queda hueco) y mejoras de los que tiene.
+    fn make_offer(&mut self) -> Offer {
+        let mut all: Vec<Card> = vec![];
+        if self.player.moves.len() < MAX_MOVES {
+            for id in self.datos.pool_for(&self.player.types) {
+                let ok = self.datos.mv(&id).is_some_and(|m| shape_of(&m.kind).is_some() && !m.lvls.is_empty());
+                if ok && !self.player.moves.iter().any(|o| o.id == id) {
+                    all.push(Card::New(id));
+                }
+            }
+        }
+        for (i, o) in self.player.moves.iter().enumerate() {
+            if self.datos.mv(&o.id).is_some_and(|m| o.lvl < m.max_lvl) {
+                // Las mejoras pesan más que cada ataque nuevo suelto (en la web, 8 frente a 10 repartido entre muchos).
+                for _ in 0..3 {
+                    all.push(Card::Up(i));
+                }
+            }
+        }
+        let mut cards = vec![];
+        while cards.len() < 3 && !all.is_empty() {
+            let c = all.swap_remove(self.rng.below(all.len()));
+            all.retain(|x| *x != c);
+            cards.push(c);
+        }
+        if cards.is_empty() {
+            cards.push(Card::Heal);
+        }
+        Offer { cards, sel: 0 }
+    }
+
+    fn choose(&mut self, input: Input) {
+        let Some(o) = self.offer.as_mut() else { return };
+        let n = o.cards.len();
+        if input.up {
+            o.sel = (o.sel + n - 1) % n;
+        }
+        if input.down {
+            o.sel = (o.sel + 1) % n;
+        }
+        if !input.confirm {
+            return;
+        }
+        let card = o.cards[o.sel].clone();
+        self.offer = None;
+        match card {
+            Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0 }),
+            Card::Up(i) => self.player.moves[i].lvl += 1,
+            Card::Heal => self.player.hp = (self.player.hp + self.player.hp_max * 0.3).min(self.player.hp_max),
+        }
+    }
+
+    /// Título y texto de una carta (`en` = en inglés si hay traducción).
+    pub fn card_text(&self, c: &Card, en: bool) -> (String, String) {
+        let d = &self.datos;
+        match c {
+            Card::New(id) => {
+                let m = d.mv(id).unwrap();
+                (format!("{} ({})", d.tr(&m.name, en), if en { "new" } else { "nuevo" }), d.tr(&m.desc, en).to_string())
+            }
+            Card::Up(i) => {
+                let o = &self.player.moves[*i];
+                let m = d.mv(&o.id).unwrap();
+                let up = m.ups.get(o.lvl as usize - 1).map(String::as_str).unwrap_or("");
+                (format!("{}  Nv.{} > {}", d.tr(&m.name, en), o.lvl, o.lvl + 1), d.tr(up, en).to_string())
+            }
+            Card::Heal => (if en { "Heal" } else { "Curar" }.into(), if en { "Recover 30% HP" } else { "Recupera un 30 % de vida" }.into()),
         }
     }
 }
@@ -333,11 +647,50 @@ mod tests {
     use crate::datos;
 
     fn nueva(seed: u32) -> World {
-        World::new(seed, &datos::real(), 25)
+        World::new(seed, Rc::new(datos::real()), 25)
     }
 
     fn foe(x: f32, hp: f32, speed: f32) -> Enemy {
-        Enemy { pos: V2::new(x, 0.0), face: V2::default(), hp, speed, dex: 19, dmg: 5.0, xp: 1.0, flash: 0.0 }
+        Enemy {
+            id: 9999,
+            pos: V2::new(x, 0.0),
+            face: V2::default(),
+            hp,
+            hp_max: hp,
+            speed,
+            dex: 19,
+            dmg: 5.0,
+            xp: 1.0,
+            flash: 0.0,
+            types: vec!["normal".into()],
+            ranged: false,
+            shot_dmg: 0.0,
+            shot_cd: 1.0,
+            range: 0.0,
+            cd: 0.0,
+            physical: true,
+            touch_cd: 0.0,
+        }
+    }
+
+    fn quieto() -> Input {
+        Input::default()
+    }
+
+    #[test]
+    fn curva_de_experiencia_de_la_web() {
+        // Player.xpFor(1) = floor((8 + 6 + 1.6) * 4) = 62.
+        assert_eq!(xp_for(1), 62.0);
+        let base = ((8.0 + 60.0 + 10f64.powf(1.75) * 1.6) * 4.0f64).floor();
+        assert_eq!(xp_for(10), (base * 3.0).floor() as f32);
+    }
+
+    #[test]
+    fn empieza_con_su_ataque() {
+        let w = nueva(1);
+        assert_eq!(w.player.moves.len(), 1);
+        assert_eq!(w.player.moves[0].id, "thunder-shock");
+        assert_eq!(w.player.hp_max, w.datos.poke(25).unwrap().hp);
     }
 
     #[test]
@@ -346,75 +699,143 @@ mod tests {
         let mut b = nueva(7);
         for i in 0..3600 {
             let mv = V2::new(((i / 120) % 3) as f32 - 1.0, 0.0);
-            a.step(Input { mv, restart: false });
-            b.step(Input { mv, restart: false });
+            let inp = Input { mv, confirm: i % 30 == 0, ..quieto() };
+            a.step(inp);
+            b.step(inp);
         }
         assert_eq!(a.kills, b.kills);
         assert_eq!(a.player.pos, b.player.pos);
         assert_eq!(a.enemies.len(), b.enemies.len());
+        assert_eq!(a.player.level, b.player.level);
     }
 
     #[test]
     fn los_enemigos_persiguen_y_hacen_dano() {
         let mut w = nueva(1);
-        w.player.shot_every = 999.0; // sin disparar
-        w.player.shot_cd = 999.0;
+        w.player.moves.clear(); // sin atacar
         for _ in 0..60 * 30 {
-            w.step(Input::default());
+            w.step(quieto());
         }
         assert!(w.player.hp < w.player.hp_max, "nadie llegó a tocar al jugador");
     }
 
     #[test]
-    fn disparar_mata_y_da_experiencia() {
+    fn el_ataque_mata_y_da_experiencia() {
         let mut w = nueva(3);
-        w.enemies.push(foe(100.0, 10.0, 0.0));
         w.spawn_cd = 999.0;
+        w.enemies.push(foe(100.0, 10.0, 0.0));
         for _ in 0..60 {
-            w.step(Input::default());
+            w.step(quieto());
         }
         assert_eq!(w.kills, 1);
         assert_eq!(w.gems.len(), 1);
-        // Ir a por la gema.
         for _ in 0..90 {
-            w.step(Input { mv: V2::new(1.0, 0.0), restart: false });
+            w.step(Input { mv: V2::new(1.0, 0.0), ..quieto() });
         }
         assert_eq!(w.player.xp, 1.0);
     }
 
     #[test]
-    fn sube_de_nivel_y_dispara_mas_rapido() {
+    fn el_tipo_cuenta() {
+        // Impactrueno contra Tierra (×0) no hace nada; contra Agua (×2) el doble.
+        let mut w = nueva(4);
+        w.spawn_cd = 999.0;
+        let mut a = foe(100.0, 1000.0, 0.0);
+        a.types = vec!["ground".into()];
+        w.enemies.push(a);
+        for _ in 0..120 {
+            w.step(quieto());
+        }
+        assert_eq!(w.enemies[0].hp, 1000.0);
+        w.enemies[0].types = vec!["water".into()];
+        w.shots.clear();
+        w.player.moves[0].cd = 0.0;
+        let st = w.move_stats(0).unwrap();
+        let one = st.dmg * w.atk_for("special") * 2.0;
+        for _ in 0..20 {
+            w.step(quieto());
+        }
+        let lost = 1000.0 - w.enemies[0].hp;
+        assert!((lost - one).abs() < 0.01, "perdió {lost}, un golpe ×2 = {one}");
+    }
+
+    #[test]
+    fn sube_de_nivel_y_elige_carta() {
         let mut w = nueva(5);
         w.spawn_cd = 999.0;
-        w.gems.push(Gem { pos: V2::default(), xp: xp_to_next(1) });
-        w.step(Input::default());
+        w.gems.push(Gem { pos: V2::default(), xp: xp_for(1) });
+        w.step(quieto());
         assert_eq!(w.player.level, 2);
-        assert!(w.player.shot_every < 0.55);
+        let o = w.offer.clone().expect("sin cartas");
+        assert!(!o.cards.is_empty() && o.cards.len() <= 3);
+        // La partida espera mientras hay cartas.
+        let t = w.time;
+        w.step(quieto());
+        assert_eq!(w.time, t);
+        let (title, text) = w.card_text(&o.cards[0], false);
+        assert!(!title.is_empty() && !text.is_empty());
+        w.step(Input { confirm: true, ..quieto() });
+        assert!(w.offer.is_none());
+        assert!(w.player.moves.len() == 2 || w.player.moves[0].lvl == 2, "la carta no hizo nada");
+    }
+
+    #[test]
+    fn los_de_distancia_disparan() {
+        let mut w = nueva(6);
+        w.spawn_cd = 999.0;
+        w.player.moves.clear();
+        let mut e = foe(150.0, 100.0, 40.0);
+        e.ranged = true;
+        e.range = 200.0;
+        e.shot_dmg = 7.0;
+        e.shot_cd = 1.0;
+        w.enemies.push(e);
+        for _ in 0..60 * 3 {
+            w.step(quieto());
+        }
+        assert!(w.enemies[0].pos.len() > 100.0, "se acercó demasiado");
+        assert!(w.player.hp < w.player.hp_max, "no le dio ningún disparo");
     }
 
     #[test]
     fn se_acaba_y_se_reinicia() {
         let mut w = nueva(9);
         w.player.hp = 0.0;
-        w.step(Input::default());
+        w.step(quieto());
         assert!(w.over);
-        w.step(Input { mv: V2::default(), restart: true });
+        w.step(Input { confirm: true, ..quieto() });
         assert!(!w.over);
-        assert_eq!(w.player.dex, 25);
         assert_eq!(w.player.hp, w.player.hp_max);
+        assert_eq!(w.player.dex, 25);
     }
 
     #[test]
     fn enemigos_de_la_web() {
-        let d = datos::real();
-        let mut w = World::new(2, &d, 25);
-        assert_eq!(w.player.hp_max, d.poke(25).unwrap().hp);
+        let mut w = nueva(2);
         for _ in 0..60 * 5 {
-            w.step(Input::default());
+            w.step(quieto());
         }
         assert!(!w.enemies.is_empty());
-        let first: Vec<u32> = d.cast_at(0.0).iter().map(|f| f.dex).collect();
+        let first: Vec<u32> = w.datos.cast_at(0.0).iter().map(|f| f.dex).collect();
         assert!(w.enemies.iter().all(|e| first.contains(&e.dex)), "salió alguno que no está en la lista del principio");
+    }
+
+    #[test]
+    fn una_partida_de_5_minutos_avanza() {
+        // Pikachu dando vueltas (huye en círculo, como el bot sencillo) y eligiendo siempre la primera carta.
+        let mut w = nueva(12);
+        for i in 0..60 * 300 {
+            let a = i as f32 / 60.0 * 0.6;
+            w.step(Input { confirm: i % 10 == 0, mv: V2::new(-a.sin(), a.cos()), ..quieto() });
+            if w.over {
+                break;
+            }
+        }
+        eprintln!("t {:.0} s, nivel {}, KO {}, xp {:.0}/{:.0}, gemas {}, fin {}", w.time, w.player.level, w.kills, w.player.xp, w.player.xp_next, w.gems.len(), w.over);
+        // Sin mejoras ni bot de verdad cae pronto (en la web, sin mejoras, la primera caída es ~2,5 min con el bot).
+        assert!(w.time > 45.0, "cayó a los {:.0} s", w.time);
+        assert!(w.player.level >= 2, "nivel {}", w.player.level);
+        assert!(w.kills > 30, "{} KO", w.kills);
     }
 
     #[test]
@@ -422,12 +843,12 @@ mod tests {
         let mut w = nueva(11);
         for i in 0..400 {
             let a = i as f32 * 0.1;
-            w.enemies.push(Enemy { pos: V2::new(a.cos() * 300.0, a.sin() * 300.0), ..foe(0.0, 1e9, 40.0) });
+            w.enemies.push(Enemy { id: i, pos: V2::new(a.cos() * 300.0, a.sin() * 300.0), ..foe(0.0, 1e9, 40.0) });
         }
         w.player.hp = 1e9;
         let t = std::time::Instant::now();
         for _ in 0..600 {
-            w.step(Input::default());
+            w.step(Input { confirm: true, ..quieto() });
         }
         let ms = t.elapsed().as_secs_f64() * 1000.0 / 600.0;
         eprintln!("400 enemigos: {ms:.3} ms por paso");

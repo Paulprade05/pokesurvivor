@@ -13,6 +13,25 @@ pub struct Poke {
     pub types: Vec<String>,
     pub hp: f32,
     pub spd: f32,
+    /// Ataque base y cuánto rinde con ataques físicos (pa) y especiales (sa).
+    pub atk: f32,
+    pub pa: f32,
+    pub sa: f32,
+    /// Defensa física y especial base.
+    pub df: f32,
+    pub sd: f32,
+}
+
+impl Poke {
+    /// Lado fuerte (`G.Stats.sideOf`): físico salvo que el especial rinda más.
+    pub fn side(&self) -> &'static str {
+        if self.sa > self.pa { "special" } else { "physical" }
+    }
+}
+
+/// Multiplicador del daño que recibe quien tiene esa defensa base (`G.Stats.taken`).
+pub fn guard(def: f32) -> f32 {
+    (75.0 / def.max(5.0)).powf(0.35).clamp(0.78, 1.25)
 }
 
 /// Un enemigo de la lista de la horda (`G.Enemies.cast`).
@@ -49,10 +68,33 @@ pub struct Move {
     pub name: String,
     pub typ: String,
     pub kind: String,
+    pub desc: String,
+    /// physical, special o vacío (potenciadores).
+    pub cat: String,
     pub cd: f32,
     pub dmg: f32,
     pub radius: f32,
     pub max_lvl: u32,
+    /// Texto de cada mejora (la del nivel n → n+1 es `ups[n-1]`).
+    pub ups: Vec<String>,
+    /// Los números del ataque en cada nivel, ya calculados por la web (`G.Moves.instance`).
+    pub lvls: Vec<MoveStats>,
+}
+
+/// Números de un ataque a un nivel. Lo que no tiene, a 0.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MoveStats {
+    pub cd: f32,
+    pub dmg: f32,
+    pub speed: f32,
+    pub count: f32,
+    pub spread: f32,
+    pub pierce: f32,
+    pub life: f32,
+    pub size: f32,
+    pub radius: f32,
+    pub arc: f32,
+    pub knock: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -63,6 +105,12 @@ pub struct Datos {
     pub bosses: Vec<Boss>,
     /// Ataque → defensa → multiplicador (sólo lo que no es ×1).
     pub chart: HashMap<String, HashMap<String, f32>>,
+    /// Ataques que pueden salir por tipo (`G.Moves.POOL`).
+    pub pool: HashMap<String, Vec<String>>,
+    /// Ataque inicial de los iniciales (`G.STARTER_BY`).
+    pub start_move: HashMap<u32, String>,
+    /// Color de cada tipo (r, g, b de 0 a 1), de `G.U.TYPE_COLOR`.
+    pub type_color: HashMap<String, (f32, f32, f32)>,
     /// Español → inglés.
     pub en: HashMap<String, String>,
 }
@@ -82,6 +130,16 @@ fn arr<'a>(v: &'a Value, path: &[&str]) -> &'a [Value] {
         }
     }
     cur.as_array().map(Vec::as_slice).unwrap_or(&[])
+}
+
+/// "#rrggbb" → (r, g, b) de 0 a 1.
+pub fn hex(s: &str) -> Option<(f32, f32, f32)> {
+    let h = s.strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let c = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok().map(|x| x as f32 / 255.0);
+    Some((c(0)?, c(2)?, c(4)?))
 }
 
 fn foe(v: &Value) -> Foe {
@@ -115,8 +173,36 @@ impl Datos {
                 types: arr(p, &["types"]).iter().filter_map(|t| t.as_str().map(String::from)).collect(),
                 hp: f(p, "hp"),
                 spd: f(p, "spd"),
+                atk: f(p, "atk"),
+                pa: f(p, "pa"),
+                sa: f(p, "sa"),
+                df: f(p, "df"),
+                sd: f(p, "sd"),
             })
             .collect();
+        let lvls = |id: &str| -> Vec<MoveStats> {
+            v.get("MOVE_LVL")
+                .and_then(|x| x.get(id))
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .map(|l| MoveStats {
+                            cd: f(l, "cd"),
+                            dmg: f(l, "dmg"),
+                            speed: f(l, "speed"),
+                            count: f(l, "count"),
+                            spread: f(l, "spread"),
+                            pierce: f(l, "pierce"),
+                            life: f(l, "life"),
+                            size: f(l, "size"),
+                            radius: f(l, "radius"),
+                            arc: f(l, "arc"),
+                            knock: f(l, "knock"),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
         let moves = arr(&v, &["Moves", "ALL"])
             .iter()
             .map(|m| Move {
@@ -124,6 +210,10 @@ impl Datos {
                 name: s(m, "name"),
                 typ: s(m, "type"),
                 kind: s(m, "kind"),
+                desc: s(m, "desc"),
+                cat: s(m, "cat"),
+                ups: arr(m, &["ups"]).iter().map(|u| s(u, "t")).collect(),
+                lvls: lvls(&s(m, "id")),
                 cd: f(m, "cd"),
                 dmg: f(m, "dmg"),
                 radius: f(m, "radius"),
@@ -153,7 +243,23 @@ impl Datos {
             .and_then(Value::as_object)
             .map(|o| o.iter().filter_map(|(k, x)| x.as_str().map(|x| (k.clone(), x.to_string()))).collect())
             .unwrap_or_default();
-        let d = Datos { dex, moves, cast, bosses, chart, en };
+        let pool = v
+            .get("Moves")
+            .and_then(|m| m.get("POOL"))
+            .and_then(Value::as_object)
+            .map(|o| o.iter().map(|(k, l)| (k.clone(), l.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default())).collect())
+            .unwrap_or_default();
+        let start_move = v
+            .get("STARTER_BY")
+            .and_then(Value::as_object)
+            .map(|o| o.iter().filter_map(|(k, x)| Some((k.parse().ok()?, x.get("start")?.as_str()?.to_string()))).collect())
+            .unwrap_or_default();
+        let type_color = v
+            .get("TYPE_COLOR")
+            .and_then(Value::as_object)
+            .map(|o| o.iter().filter_map(|(k, x)| Some((k.clone(), hex(x.as_str()?)?))).collect())
+            .unwrap_or_default();
+        let d = Datos { dex, moves, cast, bosses, chart, pool, start_move, type_color, en };
         if d.dex.is_empty() || d.cast.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }
@@ -166,6 +272,33 @@ impl Datos {
 
     pub fn mv(&self, id: &str) -> Option<&Move> {
         self.moves.iter().find(|m| m.id == id)
+    }
+
+    /// Ataques que le pueden salir a un Pokémon: los normales y los de sus tipos (`G.Moves.poolFor`, sin los enseñados).
+    pub fn pool_for(&self, types: &[String]) -> Vec<String> {
+        let mut out: Vec<String> = vec![];
+        for t in std::iter::once("normal").chain(types.iter().map(String::as_str)) {
+            for id in self.pool.get(t).into_iter().flatten() {
+                if !out.contains(id) {
+                    out.push(id.clone());
+                }
+            }
+        }
+        out
+    }
+
+    /// Ataque con el que empieza: el suyo si es inicial; si no, el primero de su tipo que ataque.
+    pub fn start_move_for(&self, dex: u32) -> Option<String> {
+        if let Some(m) = self.start_move.get(&dex) {
+            return Some(m.clone());
+        }
+        let p = self.poke(dex)?;
+        p.types
+            .iter()
+            .chain(std::iter::once(&"normal".to_string()))
+            .flat_map(|t| self.pool.get(t).into_iter().flatten())
+            .find(|id| self.mv(id).is_some_and(|m| m.kind != "buff" && !m.lvls.is_empty()))
+            .cloned()
     }
 
     /// La lista de enemigos que toca en el segundo `t` (la última cuyo `from` ya pasó).
@@ -207,6 +340,16 @@ mod tests {
         assert_eq!(t.kind, "melee");
         assert!(t.cd > 0.0 && t.dmg > 0.0);
         assert!(!d.bosses.is_empty());
+        // Los números de cada nivel vienen de la web: Impactrueno a nivel 2 lanza 2.
+        let ts = d.mv("thunder-shock").unwrap();
+        assert_eq!(ts.lvls.len(), ts.max_lvl as usize);
+        assert_eq!(ts.lvls[0].count, 1.0);
+        assert_eq!(ts.lvls[1].count, 2.0);
+        assert_eq!(ts.ups.len(), ts.max_lvl as usize - 1);
+        assert_eq!(d.start_move_for(25).as_deref(), Some("thunder-shock"));
+        assert_eq!(d.start_move_for(1).as_deref(), Some("vine-whip"));
+        let pool = d.pool_for(&pika.types);
+        assert!(pool.contains(&"tackle".to_string()) && pool.contains(&"thunder-shock".to_string()));
     }
 
     #[test]
@@ -227,6 +370,13 @@ mod tests {
         assert_eq!(d.type_mult("normal", &["ghost".into()]), 0.0);
         assert_eq!(d.type_mult("water", &["fire".into(), "ground".into()]), 4.0);
         assert_eq!(d.type_mult("electric", &["normal".into()]), 1.0);
+    }
+
+    #[test]
+    fn colores_de_tipo() {
+        let d = real();
+        assert_eq!(hex("#ff0080"), Some((1.0, 0.0, 128.0 / 255.0)));
+        assert!(d.type_color.contains_key("electric") && d.type_color.len() >= 18);
     }
 
     #[test]

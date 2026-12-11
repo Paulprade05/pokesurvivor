@@ -46,6 +46,18 @@ for (const k of Object.keys(G).sort()) {
     if (v !== undefined && !(v && typeof v === 'object' && Object.keys(v).length === 0)) out[k] = v;
   } catch (e) { bad.push(k + ': ' + e.message); }
 }
+// Cada ataque ya calculado en cada nivel (G.Moves.instance: escalera de mejoras y equilibrio DMG_K), sólo los números.
+if (G.Moves && G.Moves.instance) {
+  out.MOVE_LVL = {};
+  for (const m of G.Moves.ALL) {
+    out.MOVE_LVL[m.id] = [];
+    for (let l = 1; l <= (m.maxLvl || 1); l++) {
+      const s = G.Moves.instance(m.id, l), nums = {};
+      for (const k in s) if (typeof s[k] === 'number') nums[k] = Math.round(s[k] * 1e4) / 1e4;
+      out.MOVE_LVL[m.id].push(nums);
+    }
+  }
+}
 out.TYPE_COLOR = G.U && G.U.TYPE_COLOR; out.TYPE_NAME = G.U && G.U.TYPE_NAME;
 out.EN = EN;
 const dir = path.join(ROOT, 'nativo', 'datos');
