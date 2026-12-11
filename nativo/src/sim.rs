@@ -262,6 +262,57 @@ pub struct Enemy {
     pub taken_sp: f32,
     /// Empujón que le queda (se frena ×0,0015 por segundo, como enemy.js).
     pub kv: V2,
+    /// Sólo los jefes: fases, tope de daño por segundo y desgaste (enemy.js armBoss).
+    pub bs: Option<BossState>,
+}
+
+/// Lo de un jefe (2.0, bloque 3 de la web): fases con un momento intocable entre una y otra (la última, furia),
+/// tope blando de daño por segundo (lo que pasa del depósito cuenta ×0,15) y desgaste si la pelea se alarga.
+#[derive(Clone, Debug, Default)]
+pub struct BossState {
+    pub phases: Vec<f32>,
+    pub phase_i: usize,
+    /// Intocable mientras cambia de fase (2,1 s).
+    pub phase_t: f32,
+    pub cap_rate: f32,
+    pub cap_max: f32,
+    pub cap_pool: f32,
+    pub ttk: f32,
+    pub fight_t: Option<f32>,
+    pub wear_k: f32,
+    pub wear_acc: f32,
+    pub fury: bool,
+    /// Ha cruzado un umbral en este golpe: toca cambiar de fase.
+    pub shift: bool,
+}
+
+/// Lo que pasa del depósito del tope de daño cuenta así (enemy.js CAP_OVER).
+const CAP_OVER: f32 = 0.15;
+/// Segundos objetivo de la pelea con un jefe por reloj (enemies.js BOSS_TTK).
+const BOSS_TTK: [(f32, f32); 5] = [(180.0, 15.0), (540.0, 22.0), (900.0, 32.0), (1260.0, 42.0), (1620.0, 45.0)];
+
+fn tab(t_: &[(f32, f32)], t: f32) -> f32 {
+    if t <= t_[0].0 {
+        return t_[0].1;
+    }
+    for w in t_.windows(2) {
+        let ((t0, v0), (t1, v1)) = (w[0], w[1]);
+        if t <= t1 {
+            return v0 + (v1 - v0) * (t - t0) / (t1 - t0);
+        }
+    }
+    t_[t_.len() - 1].1
+}
+
+/// Fases por reloj (spawner.js bossPhases): hasta el minuto 5, una al 50 %; hasta el 12, al 66 y 33 %; luego 75, 50 y 25 %.
+pub fn boss_phases(t: f32) -> Vec<f32> {
+    if t < 300.0 {
+        vec![0.5]
+    } else if t < 720.0 {
+        vec![0.66, 0.33]
+    } else {
+        vec![0.75, 0.5, 0.25]
+    }
 }
 
 impl Enemy {
@@ -296,7 +347,25 @@ fn pct_hp(max_hp: f32) -> f32 {
 
 /// Un golpe del jugador a un enemigo: con su «defensa» del director, el destello y los estados del ataque.
 fn hit_enemy(e: &mut Enemy, raw: f32, now: f32, st: &MoveStats) {
-    let d = raw * e.def_k;
+    let mut d = raw * e.def_k;
+    if let Some(b) = e.bs.as_mut() {
+        // Entre fase y fase no se le puede dar; desgaste y tope de daño; un golpe que cruza el umbral se queda en él.
+        if b.phase_t > 0.0 {
+            return;
+        }
+        b.fight_t.get_or_insert(0.0);
+        d *= b.wear_k;
+        let take = b.cap_pool.max(0.0).min(d);
+        b.cap_pool -= take;
+        d = take + (d - take) * CAP_OVER;
+        if let Some(&th) = b.phases.get(b.phase_i) {
+            let th = (e.hp_max * th).ceil();
+            if e.hp - d <= th {
+                d = (e.hp - th).max(0.0);
+                b.shift = true;
+            }
+        }
+    }
     e.hp -= d;
     e.flash = 0.1;
     if e.hit_t0.is_none() {
@@ -362,6 +431,10 @@ pub struct World {
     pub fx: Vec<Fx>,
     /// Aguja: cuándo se puede volver a aturdir a cada enemigo (id, reloj).
     sweep_stun: Vec<(u32, f32)>,
+    /// Medidor de daño a un solo enemigo (judgment.js): lo de este segundo por enemigo y lo mejor de cada segundo (120 s).
+    dps_hits: Vec<(u32, f32)>,
+    dps_t: f32,
+    dps_long: Vec<f32>,
     pub gems: Vec<Gem>,
     pub kills: u32,
     pub over: bool,
@@ -395,6 +468,9 @@ pub enum Banner {
     Boss(String),
     /// «— Bioma —» (índice en `Datos::biome_names`).
     Biome(usize),
+    /// «¡X cambia de fase!» y «¡X se ha enfurecido!»
+    Phase(String),
+    Fury(String),
 }
 
 /// Cada 240 s el mapa cambia de bioma (game.js: `Math.floor(time / 240)`): el terreno es el mismo, cambia la hoja.
@@ -460,6 +536,9 @@ impl World {
             fields: Vec::new(),
             fx: Vec::new(),
             sweep_stun: Vec::new(),
+            dps_hits: Vec::new(),
+            dps_t: 0.0,
+            dps_long: Vec::new(),
             gems: Vec::new(),
             kills: 0,
             over: false,
@@ -508,6 +587,8 @@ impl World {
         self.spawn();
         self.move_enemies();
         self.use_moves();
+        self.tick_bosses();
+        self.sample_dps();
         self.reap();
         self.collect();
         let frac = self.player.hp / self.player.hp_max;
@@ -551,6 +632,91 @@ impl World {
         self.start_moves = ok;
     }
 
+    /// Apunta daño hecho a un enemigo (para el medidor).
+    pub fn note_dmg(&mut self, id: u32, d: f32) {
+        match self.dps_hits.iter_mut().find(|x| x.0 == id) {
+            Some(x) => x.1 += d,
+            None => self.dps_hits.push((id, d)),
+        }
+    }
+
+    fn sample_dps(&mut self) {
+        self.dps_t += DT;
+        if self.dps_t < 1.0 {
+            return;
+        }
+        let best = self.dps_hits.iter().map(|x| x.1).fold(0.0f32, f32::max);
+        self.dps_long.push(best / self.dps_t);
+        if self.dps_long.len() > 120 {
+            self.dps_long.remove(0);
+        }
+        self.dps_hits.clear();
+        self.dps_t = 0.0;
+    }
+
+    /// Daño por segundo a un solo enemigo: la media de los 8 mejores segundos de los últimos 120 (judgment.js longDps).
+    pub fn long_dps(&self) -> f32 {
+        let mut v = self.dps_long.clone();
+        v.sort_by(|a, b| b.total_cmp(a));
+        v.truncate(8);
+        if v.is_empty() { 0.0 } else { v.iter().sum::<f32>() / v.len() as f32 }
+    }
+
+    /// Fases, tope y desgaste de los jefes (enemy.js bossTick y phaseShift).
+    fn tick_bosses(&mut self) {
+        let mut say = None;
+        for e in &mut self.enemies {
+            let Some(b) = e.bs.as_mut() else { continue };
+            if b.phase_t > 0.0 {
+                b.phase_t -= DT;
+            }
+            b.cap_pool = (b.cap_pool + b.cap_rate * DT).min(b.cap_max);
+            if let Some(ft) = b.fight_t.as_mut() {
+                *ft += DT;
+                let ft = *ft;
+                // Desde 3/4 de su tiempo objetivo, cada vez recibe más daño (hasta ×4) y se agota solo.
+                b.wear_k = (1.0 + (ft - b.ttk * 0.75).max(0.0) / b.ttk * 2.5).min(4.0);
+                if b.wear_k > 1.0 && b.phase_t <= 0.0 && e.hp > 0.0 {
+                    b.wear_acc += e.hp_max * 0.008 * (b.wear_k - 1.0) * DT;
+                    if b.wear_acc >= 1.0 {
+                        let n = b.wear_acc.floor();
+                        b.wear_acc -= n;
+                        let mut loss = n.min(e.hp - 1.0).max(0.0);
+                        if let Some(&th) = b.phases.get(b.phase_i) {
+                            let th = (e.hp_max * th).ceil();
+                            if e.hp - loss <= th {
+                                loss = (e.hp - th).max(0.0);
+                                b.shift = true;
+                            }
+                        }
+                        e.hp -= loss;
+                        if e.hp <= 1.0 && b.phase_i >= b.phases.len() {
+                            e.hp = 0.0;
+                        }
+                    }
+                }
+            }
+            if b.shift {
+                b.shift = false;
+                b.phase_i += 1;
+                b.phase_t = 2.1;
+                let name = self.datos.poke(e.dex).map(|p| p.name.clone()).unwrap_or_default();
+                if b.phase_i >= b.phases.len() && !b.fury {
+                    // Última fase: furia (más rápido y dispara más seguido).
+                    b.fury = true;
+                    e.speed *= 1.15;
+                    e.shot_cd *= 0.7;
+                    say = Some(Banner::Fury(name));
+                } else {
+                    say = Some(Banner::Phase(name));
+                }
+            }
+        }
+        if let Some(b) = say {
+            self.banner = Some((b, 2.2));
+        }
+    }
+
     pub fn boss_alive(&self) -> bool {
         self.enemies.iter().any(|e| e.boss)
     }
@@ -573,8 +739,24 @@ impl World {
                 e.boss = true;
                 e.r = BOSS_R;
                 // Los jefes: su vida va con tu nivel (lvHp), sin la parte del director ni «defensa».
-                e.hp_max = (b.foe.hp * c.boss_hp * self.dir.lv_hp()).round();
+                // Su vida es un techo (enemies.js bossCap): se baja a lo que tardarías ~BOSS_TTK s con tu daño a un
+                // solo enemigo (lo mejor de los últimos 120 s) y tu nivel, como mucho al 30 %.
+                let cur = b.foe.hp * c.boss_hp * self.dir.lv_hp();
+                let dps = self.long_dps();
+                let ttk = tab(&BOSS_TTK, t);
+                let hp = if dps > 0.0 { (cur * 0.3).max(cur.min(dps * 0.4 * ttk * self.dir.lv_hp())) } else { cur };
+                e.hp_max = hp.round().max(1.0);
                 e.hp = e.hp_max;
+                let cap = e.hp_max / (0.6 * ttk * 0.25);
+                e.bs = Some(BossState {
+                    phases: boss_phases(t),
+                    ttk,
+                    cap_rate: cap,
+                    cap_max: e.hp_max * 0.1,
+                    cap_pool: e.hp_max * 0.1,
+                    wear_k: 1.0,
+                    ..Default::default()
+                });
                 e.def_k = 1.0;
                 e.xp = b.foe.xp;
                 // Todos los jefes disparan (su firma propia llega en otra fase).
@@ -680,6 +862,7 @@ impl World {
             taken_ph: mon.map(|p| datos::guard(p.df)).unwrap_or(1.0),
             taken_sp: mon.map(|p| datos::guard(p.sd)).unwrap_or(1.0),
             kv: V2::default(),
+            bs: None,
         }
     }
 
@@ -1041,6 +1224,7 @@ mod tests {
             taken_ph: 1.0,
             taken_sp: 1.0,
             kv: V2::default(),
+            bs: None,
         }
     }
 

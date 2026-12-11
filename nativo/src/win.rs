@@ -382,6 +382,14 @@ impl App {
                         br.SetColor(&color(1.0, 0.45, 0.42, 1.0));
                         if self.en { format!("Boss: {name}!") } else { format!("¡Jefe: {name}!") }
                     }
+                    sim::Banner::Phase(name) => {
+                        br.SetColor(&color(1.0, 0.75, 0.4, 1.0));
+                        if self.en { format!("{name} changes phase!") } else { format!("¡{name} cambia de fase!") }
+                    }
+                    sim::Banner::Fury(name) => {
+                        br.SetColor(&color(1.0, 0.3, 0.3, 1.0));
+                        if self.en { format!("{name} is enraged!") } else { format!("¡{name} se ha enfurecido!") }
+                    }
                     sim::Banner::Biome(b) => {
                         let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
                         format!("— {} —", w.datos.tr(n, self.en))

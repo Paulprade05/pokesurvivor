@@ -369,9 +369,11 @@ impl World {
         }
         let raw = dmg * datos.type_mult(&c.typ, &e.types) * e.taken(&c.cat) * if crit { cm } else { 1.0 };
         hit_enemy(e, raw, now, &c.st);
+        let id = e.id;
         if knock > 0.0 && !e.boss && dir.len() > 0.0 {
             e.kv = e.kv.add_scaled(dir.norm(), knock);
         }
+        self.note_dmg(id, raw);
         raw
     }
 
@@ -1861,6 +1863,16 @@ mod tests {
         assert_eq!(w.baked(0).unwrap().st.count, a_count("water-gun") + 4.0);
     }
 
+    impl World {
+        fn baked_for(&mut self, id: &str) -> Cast {
+            let keep = self.player.moves.clone();
+            self.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false }];
+            let c = self.baked(0).unwrap();
+            self.player.moves = keep;
+            c
+        }
+    }
+
     fn a_count(id: &str) -> f32 {
         datos::real().mv(id).unwrap().lvls[0].count
     }
@@ -1956,6 +1968,37 @@ mod tests {
         assert!(!w.can_evolve(0));
         let (t, _) = w.card_text(&Card::Evo(0), false);
         assert_eq!(t, "Pistola Agua → Escaldar");
+    }
+
+    #[test]
+    fn jefe_con_fases_tope_y_furia() {
+        let mut w = mundo_con("tackle");
+        w.player.moves.clear();
+        pon_enemigo(&mut w, V2::new(300.0, 0.0));
+        let e = &mut w.enemies[0];
+        e.boss = true;
+        e.hp_max = 10000.0;
+        e.hp = 10000.0;
+        e.bs = Some(BossState { phases: vec![0.5], ttk: 15.0, cap_rate: 1e9, cap_max: 1e9, cap_pool: 1e9, wear_k: 1.0, ..Default::default() });
+        let c = w.baked_for("tackle");
+        // Un golpe enorme se queda en el umbral del 50 % y cambia de fase.
+        w.hit(0, 1e6, &c, V2::default(), 0.0);
+        assert_eq!(w.enemies[0].hp, 5000.0);
+        w.step(Input::default());
+        assert!(w.enemies[0].bs.as_ref().unwrap().phase_t > 2.0);
+        assert!(matches!(w.banner, Some((Banner::Fury(_), _))), "la última fase es furia");
+        // Intocable mientras cambia de fase.
+        w.hit(0, 1e6, &c, V2::default(), 0.0);
+        assert_eq!(w.enemies[0].hp, 5000.0);
+        // Tope de daño: con el depósito vacío, sólo entra el 15 %.
+        let b = w.enemies[0].bs.as_mut().unwrap();
+        b.phase_t = 0.0;
+        b.cap_pool = 0.0;
+        b.cap_rate = 0.0;
+        w.hit(0, 1000.0, &c, V2::default(), 0.0);
+        let lost = 5000.0 - w.enemies[0].hp;
+        let e = &w.enemies[0];
+        assert!((lost - 1000.0 * e.def_k * 0.15 * w.datos.type_mult(&c.typ, &e.types) * e.taken(&c.cat)).abs() < 1.0, "{lost}");
     }
 
     #[test]
