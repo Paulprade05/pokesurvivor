@@ -2041,6 +2041,8 @@ G.Game = (() => {
 
   return {
     init, startRun, everyone, levelXp, flash, offerBond, offerMega, offerZ,
+    /** Segundos de la partida (para las misiones: progress.js). */
+    get time() { return time; },
     /** (1.0, bloque E) Un objeto que te dan (Kecleon, el santuario de reto): como cogerlo del suelo. */
     giveItem(k) { if (pl && state !== 'over' && state !== 'ui') offerItem(k); },
     /**

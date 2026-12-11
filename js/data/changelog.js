@@ -6,6 +6,14 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-11', title: ["Gacha más repartido y misiones nuevas", "Fairer gacha and new missions"], new: [
+    ["Misiones nuevas: «Derrota a un jefe a partir del minuto 12» (diaria; desde ahí los jefes tienen 3 fases) y «Llega a la Sentencia de Arceus» (semanal, con un ticket ×10).",
+     "New missions: «Defeat a boss from minute 12 on» (daily; from then on bosses have 3 phases) and «Reach the Judgment of Arceus» (weekly, with a ×10 ticket)."]],
+  chg: [
+    ["Gacha: todas las regiones tienen ya Pokémon Comunes, Poco comunes y Raros. En cada banner, los Pokémon que no son Épicos ni Legendarios se reparten por sus estadísticas base: el 30 % más flojo es Común, el siguiente 30 % Poco común y el resto Raro. Antes casi todos eran Raros (Galar y Alola no tenían ningún Poco común, Sinnoh y Kalos ningún Común) y un Común solo, como Ditto, salía muchísimo.",
+     "Gacha: every region now has Common, Uncommon and Rare Pokémon. In each banner, Pokémon that aren't Epic or Legendary are split by their base stats: the weakest 30% are Common, the next 30% Uncommon and the rest Rare. Before, almost all were Rare (Galar and Alola had no Uncommon, Sinnoh and Kalos no Common) and a lone Common, like Ditto, came up all the time."],
+    ["Probabilidades del gacha iguales en todas las regiones: Común 40 %, Poco común 30 %, Rara 22 %, Épica 6,5 % y Legendaria 1,5 %. Los repetidos dan 25, 30 y 35 monedas (antes 15, 25 y 30): de media, lo mismo por tirada.",
+     "Gacha rates are the same in every region: Common 40%, Uncommon 30%, Rare 22%, Epic 6.5% and Legendary 1.5%. Duplicates give 25, 30 and 35 coins (was 15, 25 and 30): the same per pull on average."]] },
   { d: '2026-12-10', title: ["Versión al día y textos revisados", "Up-to-date version and reviewed texts"], chg: [
     ["Cada enemigo usa su personalidad: los curanderos se ponen detrás del tanque más cercano para curarle; los que disparan huyen un momento si te les echas encima (desde el minuto 2) y, con poca vida, se quedan más lejos; los de tipo Agua se meten en el agua al alejarse, y los Fantasma se esconden en la pared más cercana cuando les quitas mucha vida de golpe.",
      "Every enemy plays to its personality: healers stand behind the nearest tank to heal it; shooters briefly run away if you rush them (from minute 2) and keep farther back when low on HP; Water types retreat into water, and Ghost types hide in the nearest wall when you take a big chunk of their HP at once."],

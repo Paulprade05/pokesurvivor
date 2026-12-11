@@ -334,6 +334,7 @@ G.I18n.add({
   'Recoge {x} monedas en tus runs': 'Collect {x} coins in your runs', 'Abre un cofre con candado': 'Open a locked chest', 'Abre {x} cofres con candado': 'Open {x} locked chests',
   'Gana una pelea en una grieta': 'Win a rift battle', 'Gana {x} peleas en grietas': 'Win {x} rift battles', 'Evoluciona un movimiento': 'Evolve a move',
   'Evoluciona {x} movimientos': 'Evolve {x} moves', 'Encuentra un objeto equipable': 'Find a held item', 'Completa {x} misiones diarias': 'Complete {x} daily missions',
+  'Derrota a un jefe a partir del minuto {x}': 'Defeat a boss from minute {x} on', 'Llega a la Sentencia de Arceus': 'Reach the Judgment of Arceus',
   // logros
   'Colección': 'Collection', 'Supervivencia': 'Survival', 'Combate': 'Combat', 'Grietas': 'Rifts', 'Misiones y más': 'Missions & more',
   'Primer compañero': 'First partner', 'Pequeño equipo': 'Small team', 'Coleccionista': 'Collector', 'Enciclopedia': 'Encyclopedia',
