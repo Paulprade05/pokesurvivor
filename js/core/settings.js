@@ -9,6 +9,12 @@
  *               Windows (window.pokeEscritorio) la primera vez; en la web de PC, a mano. En móvil no se ofrece.
  *   dmgNumbers  true/false                        números de daño
  *   calm        true/false                        menos sacudidas y destellos
+ *   calmLvl     1 | 2 | 3                         cuánto: 1 suave, 2 media (de serie), 3 máxima (camera.js, game.js; bloque 6, 11-12-2026)
+ *   dmgSize     0.8 | 1 | 1.3                     tamaño de los números de daño (entities/fx.js)
+ *   dmgDens     'all' | 'less' | 'big'            cuántos números: todos, menos (sólo los de más de 1/4 de un golpe, tope bajo) o sólo grandes y críticos
+ *   hazardGlow  true/false                        avisos del suelo más marcados: borde de su color desde el principio y latido
+ *   encSound    true/false                        sonido al ver por primera vez un encuentro (hud.js drawMarks)
+ *   qualityNote true/false                        aviso cuando la calidad automática baja un nivel
  *   fps         true/false                        contador de FPS
  *   stick       0.8 | 1 | 1.25                    tamaño del joystick táctil
  *   stickMode   'fixed' | 'float'                 joystick siempre en su sitio (de serie desde el 23-10-2026),
@@ -67,7 +73,7 @@ G.Settings = (() => {
   const KEY = 'ps.settings';
   // La app de Windows (desktop-rust/, src/puente.js) se presenta con window.pokeEscritorio.
   const DESK = typeof window !== 'undefined' && !!window.pokeEscritorio && window.pokeEscritorio.esEscritorio !== false;
-  const DEF = { quality: 'auto', dmgNumbers: true, calm: false, fps: false, stick: 1, stickMode: 'fixed', stickV: 2, pad: null, gamepad: true, padRumble: true, aimManual: false,
+  const DEF = { quality: 'auto', dmgNumbers: true, calm: false, calmLvl: 2, dmgSize: 1, dmgDens: 'all', hazardGlow: false, encSound: true, qualityNote: true, fps: false, stick: 1, stickMode: 'fixed', stickV: 2, pad: null, gamepad: true, padRumble: true, aimManual: false,
     hpUnder: true, hudScale: 1, uiScale: 'auto', lowHpWarn: true, eco: false, ownFx: 1, hazardHi: false, cb: false, keys: null, padMap: null,
     padP: null, tipVert: false, pmdTiles: true, ultra3d: true, maxPick: 'ask', blurPause: true, resumeCount: true, placeArrow: true, diff: 'normal', shareStats: true, anim: true, uiAnim: true, pixSmooth: null, zoom: 1, fpsCap: 60, glDraw: null };
   let s = Object.assign({}, DEF);
@@ -109,7 +115,7 @@ G.Settings = (() => {
     acc = 0; frames = 0;
     // 3 s seguidos por debajo de 45 FPS: baja un nivel; 8 s por encima de 57: sube.
     if (fps < 45) { slowT++; fastT = 0; } else if (fps > 57) { fastT++; slowT = 0; } else { slowT = fastT = 0; }
-    if (slowT >= 3 && autoLevel > 0) { autoLevel--; slowT = 0; }
+    if (slowT >= 3 && autoLevel > 0) { autoLevel--; slowT = 0; if (s.qualityNote) fns.forEach(fn => { try { fn('autoDown', autoLevel); } catch (e) { /* nada */ } }); }
     if (fastT >= 8 && autoLevel < (touchy ? 1 : 2)) { autoLevel++; fastT = 0; }
   }
 

@@ -231,7 +231,12 @@ G.FX = (() => {
   function dmgText(x, y, value, color = '#ffffff', big = false) {
     // Ajustes → "Números de daño": los números se ocultan; los avisos de texto no.
     const num = typeof value === 'number';
-    if ((num || /^-\d/.test(value)) && !G.Settings.get('dmgNumbers')) return;
+    const isNum = num || /^-\d/.test(value);
+    if (isNum && !G.Settings.get('dmgNumbers')) return;
+    // (bloque 6) Densidad: «menos» = tope bajo y sólo los golpes que cuentan; «grandes» = sólo los grandes (críticos, jefes, muy eficaz).
+    const dens = isNum ? G.Settings.get('dmgDens') : 'all';
+    if (dens === 'big' && !big) return;
+    if (dens === 'less' && !big && num && value < 6) return;
     if (num) {
       for (let i = texts.length - 1; i >= 0; i--) {
         const o = texts[i];
@@ -241,7 +246,7 @@ G.FX = (() => {
         return;
       }
     }
-    if (texts.length >= (smallScr ? CAP_SMALL : CAP_TEXTS)[q()]) { if (!big) return; texts.shift(); }
+    if (texts.length >= Math.round((smallScr ? CAP_SMALL : CAP_TEXTS)[q()] * (dens === 'less' ? 0.4 : 1))) { if (!big) return; texts.shift(); }
     const o = { x: x + G.U.rand(-6, 6), y, vy: -46, t: 0, life: big ? 0.95 : 0.62, s: num ? String(Math.round(value)) : value, color, big, pop: 0 };
     if (num) { o.n = value; o.x0 = x; o.y0 = y; }
     texts.push(o);
@@ -421,9 +426,10 @@ G.FX = (() => {
     const cam = G.Camera, s = cam.scale || 1;
     let k = G.HUD.scale(cam.w * s, cam.h * s) / s;   // px de pantalla → px del mundo
     if (!(k > 0)) k = 1 / s;
-    if (k === NUM.k) return;
-    NUM.k = k;
-    const n = Math.max(15 * k, 13), b = Math.max(22 * k, 20);
+    const kz = k * (G.Settings.get('dmgSize') || 1);
+    if (kz === NUM.k) return;
+    NUM.k = kz;
+    const z = G.Settings.get('dmgSize') || 1, n = Math.max(15 * k, 13) * z, b = Math.max(22 * k, 20) * z;
     NUM.n = '700 ' + n.toFixed(2) + 'px Grenze,"Segoe UI",system-ui,sans-serif';
     NUM.b = '700 ' + b.toFixed(2) + 'px Grenze,"Segoe UI",system-ui,sans-serif';
     NUM.lw = n * 0.227;

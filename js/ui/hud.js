@@ -1390,6 +1390,7 @@ G.HUD = (() => {
     const t = performance.now() / 1000, S = cmp ? 0.85 : 1, IS = 18, PH = 26;
     for (const m of G.Encounters.marks()) {
       if (m.e === near) continue;
+      if (!m.e.heard) { m.e.heard = true; if (G.Settings.get('encSound')) G.Audio.sfx('encounter'); }   // (bloque 6) mismo sonido para todos
       const p = G.Camera.toScreen(m.x, m.y), word = G.T(m.word);
       ctx.save();
       ctx.translate(Math.round(p.x), Math.round(p.y + Math.sin(t * 2.6 + m.e.id) * 2.5));

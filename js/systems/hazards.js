@@ -313,7 +313,7 @@ G.Hazards = (() => {
     if (stale.length) freeStale();
     const pl = G.Game.player, r = pl ? pl.r : 12;
     // «Avisos de alto contraste» (daltónicos): negro y blanco con rayas, sin el color del tipo.
-    const hi = !!G.Settings.get('hazardHi'), calm = G.Settings.get('calm');
+    const glow = !!G.Settings.get('hazardGlow'), hi = !!G.Settings.get('hazardHi'), calm = G.Settings.get('calm');
     for (const h of list) {
       if (h.hit) continue;
       const k = Math.min(1, h.t / h.delay), near = k > 0.75;
@@ -340,6 +340,13 @@ G.Hazards = (() => {
           ctx.globalAlpha = 0.3; ctx.fillStyle = h.color;
           ctx.fillRect(-r, -hw * k, h.len + 2 * r, hw * 2 * k);
           ctx.globalAlpha = 1;
+        }
+        // (bloque 6) «Avisos del suelo más marcados»: borde del color del tipo desde el principio, que late; al final, blanco.
+        if (glow && !near) {
+          area(ctx, h, r, 1, 3);
+          ctx.globalAlpha = calm ? 0.8 : 0.55 + 0.35 * Math.sin(performance.now() / 150);
+          ctx.strokeStyle = h.color; ctx.lineWidth = 3;
+          ctx.stroke();
         }
         // A punto de golpear: borde blanco por dentro que parpadea (fijo con «Menos destellos»).
         if (near) {

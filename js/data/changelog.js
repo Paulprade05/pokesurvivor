@@ -6,6 +6,15 @@
  * Cada línea en español y en inglés.
  */
 G.CHANGELOG = [
+  { d: '2026-12-11', title: ["Avisos y comodidad", "Notices and comfort"], new: [
+    ["Ajustes › Lo que ves al jugar: tamaño de los números de daño (pequeños, normales, grandes) y cuántos salen (todos, menos, sólo grandes).",
+     "Settings › What you see: damage number size (small, normal, large) and how many show (all, fewer, big only)."],
+    ["Ajustes › Accesibilidad: «Resaltar avisos del suelo» (borde del color del ataque que late desde el principio) e intensidad de «Menos sacudidas y destellos» (suave, media, máxima).",
+     "Settings › Accessibility: «Highlight ground warnings» (pulsing outline from the start) and intensity for «Less shaking and flashing» (soft, medium, maximum)."],
+    ["Un sonido común al ver por primera vez un encuentro (Pokémon, templo o santuario), que se puede apagar en Ajustes.",
+     "One common sound the first time you see an encounter (Pokémon, temple or shrine); it can be turned off in Settings."],
+    ["Aviso en la partida cuando la calidad automática baja los efectos para ir más fluido.",
+     "In-run notice when automatic quality lowers effects to run smoother."]] },
   { d: '2026-12-10', title: ["Versión al día y textos revisados", "Up-to-date version and reviewed texts"], chg: [
     ["Cada enemigo usa su personalidad: los curanderos se ponen detrás del tanque más cercano para curarle; los que disparan huyen un momento si te les echas encima (desde el minuto 2) y, con poca vida, se quedan más lejos; los de tipo Agua se meten en el agua al alejarse, y los Fantasma se esconden en la pared más cercana cuando les quitas mucha vida de golpe.",
      "Every enemy plays to its personality: healers stand behind the nearest tank to heal it; shooters briefly run away if you rush them (from minute 2) and keep farther back when low on HP; Water types retreat into water, and Ghost types hide in the nearest wall when you take a big chunk of their HP at once."],
