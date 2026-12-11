@@ -48,6 +48,7 @@ pub struct MxF {
 /// Bits de `Shot::flags` y `FoeShot::flags`.
 pub const F_TERRAIN: u8 = 1;
 pub const F_MIST: u8 = 2;
+pub const F_MUD: u8 = 4;
 
 impl World {
     // ---------------- ganchos ----------------
@@ -68,7 +69,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => None,
+            _ => self.cast_tierra(c, target),
         }
     }
 
@@ -80,7 +81,8 @@ impl World {
         match c.id.as_str() {
             "confusion" => Some(MxShot { tag: "wave", a: c.arr("wave", 0, 24.0), b: c.arr("wave", 1, 7.0), ..Default::default() }),
             "mist-ball" => Some(MxShot { tag: "mist", ..Default::default() }),
-            "sludge" | "acid-spray" => Some(MxShot { tag: "hit", ..Default::default() }),
+            "sludge" | "acid-spray" | "mud-shot" => Some(MxShot { tag: "hit", ..Default::default() }),
+            "bone-club" => Some(MxShot { tag: "plant", ..Default::default() }),
             _ => None,
         }
     }
@@ -101,6 +103,8 @@ impl World {
             }
             "pend" => self.pend_upd(p),
             "cross" => self.cross_upd(p),
+            "bone" => self.bone_upd(p),
+            "plant" => self.plant_upd(p),
             _ => false,
         }
     }
@@ -142,7 +146,9 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                self.veneno_shot_hit(p, ei);
+                if !self.veneno_shot_hit(p, ei) {
+                    self.tierra_shot_hit(&c, ei);
+                }
             }
         }
     }
@@ -179,10 +185,26 @@ impl World {
             "tsp" => self.tsp_upd(f, &mut mx),
             "xz" => self.xz_upd(f, &mut mx),
             "bunker" | "acid" => self.bunker_upd(f, &mut mx),
+            "erupt" => self.erupt_upd(f, &mut mx),
+            "stomp" => self.stomp_upd(f, &mut mx),
+            "cal" => self.cal_upd(f, &mut mx),
+            "fis" => self.fis_upd(f, &mut mx),
+            "qs" => self.qs_upd(f, &mut mx),
+            "hoof" | "mag" => self.hoof_upd(f, &mut mx),
+            "drill" => self.drill_upd(f, &mut mx),
+            "post" => self.post_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
         out
+    }
+
+    /// ¿Puede lanzarse ya? (M.ready: Terratemblor, sólo si andas)
+    pub(super) fn mech_ready(&self, c: &Cast) -> bool {
+        match c.id.as_str() {
+            "bulldoze" => c.evolved || self.player.moving,
+            _ => true,
+        }
     }
 
     /// Al parar un golpe con un escudo (M.block).
@@ -194,8 +216,10 @@ impl World {
 
     /// Lo que añade a un campo de su familia (M.field).
     pub(super) fn mech_field_extra(&mut self, f: &mut Field) {
-        if f.c.id == "psychic-terrain" {
-            self.terrain_upd(f);
+        match f.c.id.as_str() {
+            "psychic-terrain" => self.terrain_upd(f),
+            "mud-bomb" => self.mudbomb_upd(f),
+            _ => {}
         }
     }
 
@@ -264,6 +288,35 @@ impl World {
                 "bomb" => {
                     out.push((Look::Disc { pos: f.pos, r: 6.0 }, String::new(), 0.3));
                     out.push((Look::Disc { pos: V2::new(f.pos.x, f.pos.y - mx.a - 6.0), r: 7.0 }, "poison".into(), 0.9));
+                }
+                "erupt" => {
+                    let a = if mx.done { (1.0 - (f.t - 0.25) / 0.3).max(0.0) } else { 0.7 };
+                    out.push((Look::Rect { pos: V2::new(f.pos.x, f.pos.y - 30.0), hw: 10.0 + 2.0 * mx.k as f32, hh: if mx.done { 30.0 + 10.0 * mx.k as f32 } else { 2.0 } }, "fire".into(), a));
+                }
+                "eq" => out.push((Look::Ring { pos: f.pos, r: 380.0 * (f.t / 0.3).min(1.0), w: 3.0 }, "ground".into(), 0.5 * (1.0 - f.t / f.life))),
+                "stomp" => out.push((Look::Ring { pos: f.pos, r: f.r * (f.t / 0.4).min(1.0), w: 4.0 }, "ground".into(), 0.6)),
+                "cal" => {
+                    for (p, live) in &mx.pts {
+                        if *live > 0.0 {
+                            out.push((Look::Disc { pos: *p, r: f.r * 0.8 }, "steel".into(), 0.8));
+                        }
+                    }
+                }
+                "fis" => {
+                    for j in 0..mx.pts.len().saturating_sub(1) {
+                        out.push((Look::Line { a: mx.pts[j].0, b: mx.pts[j + 1].0, w: 6.0 }, String::new(), 0.6 * fade));
+                    }
+                }
+                "qs" => {
+                    out.push((Look::Disc { pos: f.pos, r: f.r }, "ground".into(), 0.35 * fade));
+                    out.push((Look::Ring { pos: f.pos, r: f.r * (0.35 + 0.25 * ((self.time * 2.0) % 2.0)), w: 2.0 }, "rock".into(), 0.6 * fade));
+                }
+                "drill" => out.push((Look::Disc { pos: V2::new(f.pos.x, f.pos.y - 8.0), r: 8.0 }, "steel".into(), 0.9)),
+                "post" => {
+                    out.push((Look::Rect { pos: V2::new(f.pos.x, f.pos.y - 12.0), hw: 3.0, hh: 12.0 }, "ground".into(), 0.9 * fade));
+                    if f.c.evolved {
+                        out.push((Look::Disc { pos: f.pos, r: 70.0 }, "ghost".into(), 0.2 * fade));
+                    }
                 }
                 "xz" => {
                     let a = ((f.life - f.t) * 2.0).min(f.t * 8.0).clamp(0.0, 1.0);

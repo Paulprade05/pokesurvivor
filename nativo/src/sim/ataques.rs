@@ -533,6 +533,10 @@ impl World {
             if self.player.moves[i].cd > 0.0 {
                 continue;
             }
+            if !self.mech_ready(&c) {
+                self.player.moves[i].cd = 0.05;
+                continue;
+            }
             if c.kind == "wipe" && !self.wipe_worth() {
                 self.player.moves[i].cd = 0.5;
                 continue;
@@ -1942,8 +1946,9 @@ mod tests {
             pon_enemigo(&mut w, V2::new(28.0, 12.0));
             // (La ráfaga va hacia donde miras: abajo al empezar.)
             pon_enemigo(&mut w, V2::new(5.0, 60.0));
-            for _ in 0..(60 * 6) {
-                w.step(Input::default());
+            for f in 0..(60 * 6) {
+                // (Un poco a un lado y a otro: Terratemblor sólo pisa si andas.)
+                w.step(Input { mv: V2::new(if (f / 20) % 2 == 0 { 0.2 } else { -0.2 }, 0.0), ..Default::default() });
             }
             let p = &w.player;
             let hizo = dano(&w) > 0.0 || !p.buffs.is_empty() || p.moves[0].charges > 0;

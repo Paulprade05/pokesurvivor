@@ -436,6 +436,10 @@ impl App {
                         br.SetColor(&color(0.55, 0.95, 1.0, 1.0));
                         if self.en { format!("You evolved into {name}!") } else { format!("¡Has evolucionado a {name}!") }
                     }
+                    sim::Banner::Magnitude(n) => {
+                        br.SetColor(&if *n >= 9 { color(1.0, 0.6, 0.24, 1.0) } else if *n >= 7 { color(1.0, 0.82, 0.25, 1.0) } else { color(0.86, 0.71, 0.42, 1.0) });
+                        if self.en { format!("Magnitude {n}") } else { format!("Magnitud {n}") }
+                    }
                     sim::Banner::Biome(b) => {
                         let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
                         format!("— {} —", w.datos.tr(n, self.en))

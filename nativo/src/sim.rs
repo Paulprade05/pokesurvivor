@@ -33,6 +33,7 @@ mod jefes;
 mod mech;
 mod mech_psiquico;
 mod mech_veneno;
+mod mech_tierra;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -544,6 +545,8 @@ pub enum Banner {
     Sig(String, String),
     /// «¡Has evolucionado a X!»
     Evolved(String),
+    /// «Magnitud N» (de 4 a 10).
+    Magnitude(u32),
 }
 
 /// Cada 240 s el mapa cambia de bioma (game.js: `Math.floor(time / 240)`): el terreno es el mismo, cambia la hoja.
