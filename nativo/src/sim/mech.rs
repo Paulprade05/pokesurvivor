@@ -69,7 +69,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)),
         }
     }
 
@@ -87,6 +87,9 @@ impl World {
             "feather-dance" => Some(MxShot { tag: "fd", ..Default::default() }),
             "aura-sphere" if !c.evolved => Some(MxShot { tag: "trav", ..Default::default() }),
             "cross-chop" => Some(MxShot { tag: "mill", ..Default::default() }),
+            "rock-throw" => Some(MxShot { tag: "stone", ..Default::default() }),
+            "power-gem" => Some(MxShot { tag: "gem", a: c.st.bounce, ..Default::default() }),
+            "rollout" => Some(MxShot { tag: "roll", ..Default::default() }),
             _ => None,
         }
     }
@@ -111,7 +114,30 @@ impl World {
             "plant" => self.plant_upd(p),
             "seek" => self.seek_upd(p),
             "trav" | "focus" => self.trav_upd(p),
+            "gem" => {
+                // La gema no rebota: se parte (gem_split).
+                if mx.b == 0.0 {
+                    mx.b = 1.0;
+                    p.bounce = 0;
+                }
+                false
+            }
+            "blast" => self.blast_upd(p),
+            "roll" => self.rollout_upd(p),
             _ => false,
+        }
+    }
+
+    /// Un disparo con mecánica se acaba (end).
+    pub(super) fn mech_shot_end(&mut self, s: &Shot) {
+        let Some(mx) = s.mx.clone() else { return };
+        match mx.tag {
+            "fd" => self.feather_end(&s.c),
+            "mill" => self.mill_at(&s.c, s.pos, s.r, s.dmg, s.vel),
+            "focus" => self.focus_boom(&s.c, s.pos, s.dmg, &mx),
+            "stone" if mx.d == 0.0 => self.stone_at(&s.c, s.pos, s.r, s.dmg),
+            "gem" => self.gem_end(&s.c, s.pos, &mx),
+            _ => {}
         }
     }
 
@@ -121,6 +147,7 @@ impl World {
         match p.c.id.as_str() {
             "psycho-cut" if p.c.evolved && e.fa.shield > 0.0 => 1.5,
             "aura-sphere" => p.mx.as_ref().map(World::trav_k).unwrap_or(1.0),
+            "rollout" => p.mx.as_ref().map(|m| m.a.max(1.0)).unwrap_or(1.0),
             _ => 1.0,
         }
     }
@@ -153,7 +180,7 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei);
+                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei);
             }
         }
     }
@@ -222,6 +249,11 @@ impl World {
             "holy" => self.holy_upd(f, &mut mx),
             "jug" => self.jug_upd(f, &mut mx),
             "focus" => self.focus_upd(f, &mut mx),
+            "stone" => self.stone_upd(f, &mut mx),
+            "slide" => self.slide_upd(f, &mut mx),
+            "srock" => self.srock_upd(f, &mut mx),
+            "tomb" => self.tomb_upd(f, &mut mx),
+            "gemback" => self.gemback_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
@@ -425,7 +457,7 @@ impl World {
                         out.push((Look::Line { a: f.pos.sub(d), b: f.pos.add_scaled(d, 1.0), w: 8.0 }, "poison".into(), 0.6 * a));
                     }
                 }
-                _ => {}
+                _ => self.roca_looks(f, mx, out),
             }
         }
     }

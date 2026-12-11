@@ -533,6 +533,9 @@ impl World {
                 if c.id == "gust" {
                     self.gust_reflect(&c);
                 }
+                if c.id == "ancient-power" {
+                    self.ancient_orbs(&c);
+                }
                 continue;
             }
             if c.kind == "ward" && self.player.moves[i].charges >= Self::ward_max(&c) {
@@ -795,25 +798,7 @@ impl World {
                 }
             }
             "lob" => {
-                let tgt = target.map(|t| self.enemies[t].pos).unwrap_or(pp.add_scaled(V2::from_angle(aim), 220.0));
-                let g = if s.grav > 0.0 { s.grav } else { 700.0 };
-                let up = pp.y - tgt.y;
-                let mut v0 = s.speed;
-                if v0 * v0 < 2.0 * g * (up + 24.0) {
-                    v0 = (2.0 * g * (up + 24.0)).sqrt();
-                }
-                let tt = (v0 + (v0 * v0 - 2.0 * g * up).max(0.0).sqrt()) / g;
-                let lim = 420.0 * self.player.pspd_k();
-                let vx0 = ((tgt.x - pp.x) / tt).clamp(-lim, lim);
-                let n = (s.count as i32).max(1);
-                for k in 0..n {
-                    let side = if k % 2 == 1 { -1.0 } else { 1.0 };
-                    let vx = vx0 + if k > 0 { side * s.spread * ((k + 1) / 2) as f32 } else { 0.0 };
-                    let mut sh = Shot::new(&c, pp, V2::new(vx, -v0), s.life);
-                    sh.grav = g;
-                    sh.air = true;
-                    self.shots.push(sh);
-                }
+                self.lob(&c, target, (s.count as i32).max(1));
             }
             "knife" => {
                 let n = (s.count as i32).max(1);
@@ -948,6 +933,31 @@ impl World {
                 self.field(FieldKind::Shower { left: n, k: 0, every: 0.8 / n as f32, next: 0.0 }, pp, 0.0, 0.0, &c);
             }
             _ => {}
+        }
+    }
+
+    /// Parábola hacia el blanco (familia lob): `n` disparos.
+    pub(super) fn lob(&mut self, c: &Rc<Cast>, target: Option<usize>, n: i32) {
+        let pp = self.player.pos;
+        let aim = self.player.aim;
+        let s = c.st;
+        let tgt = target.map(|t| self.enemies[t].pos).unwrap_or(pp.add_scaled(V2::from_angle(aim), 220.0));
+        let g = if s.grav > 0.0 { s.grav } else { 700.0 };
+        let up = pp.y - tgt.y;
+        let mut v0 = s.speed;
+        if v0 * v0 < 2.0 * g * (up + 24.0) {
+            v0 = (2.0 * g * (up + 24.0)).sqrt();
+        }
+        let tt = (v0 + (v0 * v0 - 2.0 * g * up).max(0.0).sqrt()) / g;
+        let lim = 420.0 * self.player.pspd_k();
+        let vx0 = ((tgt.x - pp.x) / tt).clamp(-lim, lim);
+        for k in 0..n {
+            let side = if k % 2 == 1 { -1.0 } else { 1.0 };
+            let vx = vx0 + if k > 0 { side * s.spread * ((k + 1) / 2) as f32 } else { 0.0 };
+            let mut sh = Shot::new(c, pp, V2::new(vx, -v0), s.life);
+            sh.grav = g;
+            sh.air = true;
+            self.shots.push(sh);
         }
     }
 
@@ -1093,6 +1103,8 @@ impl World {
 
     /// Lo que se queda en el mapa: cada paso (updateFields y tickNewField).
     fn tick_fields(&mut self) {
+        // Las piedras y tumbas de este paso (las vuelven a poner sus campos).
+        self.walls3.clear();
         let mut fields = std::mem::take(&mut self.fields);
         let dead = self.player.hp <= 0.0;
         for f in fields.iter_mut() {
@@ -1683,15 +1695,10 @@ impl World {
             self.shot_hits(p);
         }
         shots.append(&mut self.shots);
-        // Los disparos con mecánica que acaban (plumas de Aerochorro, aspas de Tajo Cruzado, Onda Certera).
-        let ended: Vec<Shot> = shots.iter().filter(|s| s.life < 0.0 && s.mx.as_ref().is_some_and(|m| matches!(m.tag, "fd" | "mill" | "focus"))).cloned().collect();
+        // Los disparos con mecánica que acaban (plumas de Aerochorro, aspas, piedras...).
+        let ended: Vec<Shot> = shots.iter().filter(|s| s.life < 0.0 && s.mx.is_some()).cloned().collect();
         for s in ended {
-            let mx = s.mx.clone().unwrap_or_default();
-            match mx.tag {
-                "fd" => self.feather_end(&s.c),
-                "mill" => self.mill_at(&s.c, s.pos, s.r, s.dmg, s.vel),
-                _ => self.focus_boom(&s.c, s.pos, s.dmg, &mx),
-            }
+            self.mech_shot_end(&s);
         }
         shots.retain(|s| s.life >= 0.0);
         self.shots = shots;

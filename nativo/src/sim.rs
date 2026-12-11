@@ -37,6 +37,7 @@ mod mech_tierra;
 mod mech_volador;
 mod mech_bicho;
 mod mech_lucha;
+mod mech_roca;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -538,6 +539,8 @@ pub struct World {
     pub bite: (f32, f32),
     /// Contadores de los ataques únicos (los m.uqX de la web: cadena de Golpe Kárate, espadas de Tajo Cruzado...).
     pub uq: std::collections::HashMap<&'static str, f32>,
+    /// Piedras y rocas de tumba (walls3): paran los disparos enemigos.
+    pub walls3: Vec<(V2, f32)>,
 }
 
 /// Lo que dice el aviso grande.
@@ -660,6 +663,7 @@ impl World {
             uq_pass: 0,
             bite: (0.0, 0.0),
             uq: Default::default(),
+            walls3: vec![],
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -1109,7 +1113,7 @@ impl World {
         for s in &mut foe_shots {
             s.pos = s.pos.add_scaled(s.vel, DT);
             s.life -= DT;
-            if self.map.solid_at(s.pos.x, s.pos.y) {
+            if self.map.solid_at(s.pos.x, s.pos.y) || self.walls3.iter().any(|w| s.pos.sub(w.0).len() < w.1 + s.r) {
                 s.life = 0.0;
             }
             if can_hurt && s.life > 0.0 && pp.sub(s.pos).len() < PLAYER_R + s.r {
