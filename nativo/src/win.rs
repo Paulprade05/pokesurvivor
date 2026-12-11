@@ -2,6 +2,7 @@
 //! DirectWrite (texto) y XInput (mando). Todo del crate `windows`, que ya usa desktop-rust.
 
 use crate::datos::Datos;
+use crate::map;
 use crate::meta::{self, Anim};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -75,6 +76,8 @@ struct App {
     gpu: Option<Gpu>,
     /// Por número de Pokédex; se cargan la primera vez que salen.
     sprites: HashMap<u32, Sprite>,
+    /// La hoja del bioma de la partida (`assets/tiles-pmd/<bioma>/sheet.png`) y de qué bioma es.
+    tiles: Option<(usize, ID2D1Bitmap)>,
     root: PathBuf,
     meta_src: String,
 }
@@ -121,6 +124,7 @@ impl App {
             for s in self.sprites.values_mut() {
                 s.bmp = load_png(&self.wic, &rt, &s.file).ok();
             }
+            self.tiles = None;
             self.gpu = Some(Gpu { rt, brush });
         }
         Ok(())
@@ -154,10 +158,20 @@ impl App {
         }
         let (cw, ch) = self.client_size();
         let (cw, ch) = (cw as f32, ch as f32);
-        // Zoom entero como la web: los píxeles del sprite se ven nítidos.
-        let zoom = (ch / 300.0).floor().max(1.0);
+        // Como la web: 24 px de arte por casilla de 48 (arte ×2). Escala de arte entera para que se vea nítido;
+        // a 1080 p, ×3 (unas 15 casillas de alto).
+        let art = (ch / 360.0).round().max(1.0);
+        let zoom = art / 2.0;
         let cam = w.player.pos;
         let to_screen = |p: V2| V2::new((p.x - cam.x) * zoom + cw / 2.0, (p.y - cam.y) * zoom + ch / 2.0);
+        // Hoja del bioma.
+        let bi = w.map.biome;
+        if self.tiles.as_ref().is_none_or(|t| t.0 != bi) {
+            if let (Some(g), Some(key)) = (self.gpu.as_ref(), w.datos.tilesets.get(bi)) {
+                let file = self.root.join(format!("assets/tiles-pmd/{key}/sheet.png"));
+                self.tiles = load_png(&self.wic, &g.rt, &file).ok().map(|b| (bi, b));
+            }
+        }
 
         let g = self.gpu.as_ref().unwrap();
         let rt = &g.rt;
@@ -167,21 +181,27 @@ impl App {
             rt.BeginDraw();
             rt.Clear(Some(&color(0.33, 0.55, 0.30, 1.0)));
 
-            // Suelo: cuadros de 32 px (en el juego real, los tilesets de PMD).
-            let tile = 32.0 * zoom;
-            let ox = (-(cam.x * zoom) + cw / 2.0).rem_euclid(tile * 2.0) - tile * 2.0;
-            let oy = (-(cam.y * zoom) + ch / 2.0).rem_euclid(tile * 2.0) - tile * 2.0;
-            br.SetColor(&color(0.30, 0.51, 0.27, 1.0));
-            let mut y = oy;
-            let mut row = 0;
-            while y < ch {
-                let mut x = ox + if row % 2 == 0 { 0.0 } else { tile };
-                while x < cw {
-                    rt.FillRectangle(&rect(x, y, x + tile, y + tile), br);
-                    x += tile * 2.0;
+            // Suelo, agua y paredes del mapa (tileset PMD con autotiling; sin la hoja, colores lisos).
+            let tile = map::TS * zoom;
+            let (tx0, ty0) = map::Map::tile_of(cam.x - cw / 2.0 / zoom, cam.y - ch / 2.0 / zoom);
+            let (tx1, ty1) = map::Map::tile_of(cam.x + cw / 2.0 / zoom, cam.y + ch / 2.0 / zoom);
+            for ty in ty0..=ty1 {
+                for tx in tx0..=tx1 {
+                    let p = to_screen(V2::new(tx as f32 * map::TS, ty as f32 * map::TS));
+                    let dst = rect(p.x.floor(), p.y.floor(), (p.x + tile).floor(), (p.y + tile).floor());
+                    if let Some((_, sheet)) = &self.tiles {
+                        let (c, r) = w.map.sheet_cell(tx, ty);
+                        let src = rect(c as f32 * 24.0, r as f32 * 24.0, (c + 1) as f32 * 24.0, (r + 1) as f32 * 24.0);
+                        rt.DrawBitmap(sheet, Some(&dst), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src));
+                    } else {
+                        br.SetColor(&match w.map.at(tx, ty) {
+                            map::WALL => color(0.25, 0.22, 0.18, 1.0),
+                            map::LIQUID => color(0.25, 0.45, 0.8, 1.0),
+                            _ => color(0.33, 0.55, 0.30, 1.0),
+                        });
+                        rt.FillRectangle(&dst, br);
+                    }
                 }
-                y += tile;
-                row += 1;
             }
 
             // Gemas.
@@ -193,19 +213,22 @@ impl App {
             }
 
             // Pokémon, de arriba abajo para que el de delante tape al de detrás.
-            let mut order: Vec<(f32, u32, V2, V2, bool, f32)> = w
+            // (y, dex, posición, mirada, andando, destello, tamaño): los jefes ×1,6 y las élites ×1,2.
+            let mut order: Vec<(f32, u32, V2, V2, bool, f32, f32)> = w
                 .enemies
                 .iter()
-                .map(|e| (e.pos.y, e.dex, e.pos, e.face, true, e.flash))
+                .map(|e| (e.pos.y, e.dex, e.pos, e.face, true, e.flash, if e.boss { 1.6 } else if e.elite { 1.2 } else { 1.0 }))
                 .collect();
-            order.push((w.player.pos.y, w.player.dex, w.player.pos, w.player.face, w.player.moving, w.player.hurt));
+            order.push((w.player.pos.y, w.player.dex, w.player.pos, w.player.face, w.player.moving, w.player.hurt, 1.0));
             order.sort_by(|a, b| a.0.total_cmp(&b.0));
-            for (_, si, pos, face, moving, flash) in order {
+            for (_, si, pos, face, moving, flash, k) in order {
                 let s = to_screen(pos);
+                let zoom = zoom * k;
+                let az = zoom * 2.0; // arte ×2 en el mundo
                 // Sombra.
                 br.SetColor(&color(0.0, 0.0, 0.0, 0.25));
                 rt.FillRoundedRectangle(
-                    &D2D1_ROUNDED_RECT { rect: rect(s.x - 9.0 * zoom, s.y - 3.0 * zoom, s.x + 9.0 * zoom, s.y + 3.0 * zoom), radiusX: 9.0 * zoom, radiusY: 3.0 * zoom },
+                    &D2D1_ROUNDED_RECT { rect: rect(s.x - 9.0 * az, s.y - 3.0 * az, s.x + 9.0 * az, s.y + 3.0 * az), radiusX: 9.0 * az, radiusY: 3.0 * az },
                     br,
                 );
                 let sp = &self.sprites[&si];
@@ -214,9 +237,9 @@ impl App {
                     let f = if moving { (frame60 / a.dur.max(1)) % a.frames } else { 0 };
                     let r = meta::row_for(face.x, face.y).min(a.rows - 1);
                     let src = rect((f * a.w) as f32, (r * a.h) as f32, ((f + 1) * a.w) as f32, ((r + 1) * a.h) as f32);
-                    let dx = s.x - a.ax * zoom;
-                    let dy = s.y - a.ay * zoom;
-                    let dst = rect(dx, dy, dx + a.w as f32 * zoom, dy + a.h as f32 * zoom);
+                    let dx = s.x - a.ax * az;
+                    let dy = s.y - a.ay * az;
+                    let dst = rect(dx, dy, dx + a.w as f32 * az, dy + a.h as f32 * az);
                     let op = if flash > 0.0 && (frame60 / 3) % 2 == 0 { 0.45 } else { 1.0 };
                     rt.DrawBitmap(bmp, Some(&dst), op, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src));
                 } else {
@@ -282,6 +305,25 @@ impl App {
                 fps
             );
             rt.DrawText(&wide(&hud), &self.text, &rect(24.0, 50.0, 900.0, 76.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            // Jefe: su vida arriba en el centro y su nombre al salir.
+            if let Some(b) = w.enemies.iter().find(|e| e.boss) {
+                let bw = 520.0f32.min(cw - 80.0);
+                let x = (cw - bw) / 2.0;
+                br.SetColor(&color(0.0, 0.0, 0.0, 0.6));
+                rt.FillRectangle(&rect(x - 4.0, 14.0, x + bw + 4.0, 34.0), br);
+                br.SetColor(&color(0.95, 0.35, 0.3, 1.0));
+                rt.FillRectangle(&rect(x, 18.0, x + bw * (b.hp / b.hp_max).max(0.0), 30.0), br);
+                br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
+                let name = w.datos.poke(b.dex).map(|p| p.name.clone()).unwrap_or_default();
+                rt.DrawText(&wide(&name), &self.text, &rect(x, 34.0, x + bw, 58.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            }
+            if let Some((name, _)) = &w.banner {
+                br.SetColor(&color(1.0, 0.45, 0.42, 1.0));
+                let t = if self.en { format!("Boss: {name}!") } else { format!("¡Jefe: {name}!") };
+                rt.DrawText(&wide(&t), &self.text_big, &rect(0.0, ch * 0.22, cw, ch * 0.22 + 50.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+                br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
+            }
+
             // Ataques que lleva, debajo de la vida.
             let moves: Vec<String> = w
                 .player
@@ -470,7 +512,7 @@ pub fn run() -> Result<()> {
         text_big.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
 
         let en = std::env::args().any(|a| a == "--en") || (!std::env::args().any(|a| a == "--es") && GetUserDefaultUILanguage() & 0xff == 0x09);
-        let mut app = App { hwnd, d2d, wic, text, text_big, text_small, en, gpu: None, sprites: HashMap::new(), root, meta_src };
+        let mut app = App { hwnd, d2d, wic, text, text_big, text_small, en, gpu: None, tiles: None, sprites: HashMap::new(), root, meta_src };
         let mut world = World::new(1, Rc::new(datos), START);
         let mut held = Held::default();
         let mut acc = 0.0f32;
