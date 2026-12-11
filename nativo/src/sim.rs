@@ -16,6 +16,9 @@
 //! Fase 2c: el director de la web (`director.rs`: vida, «defensa» y daño según lo rápido que
 //! matas, cómo vas de vida y tu nivel) y los estados de los ataques (quemar, veneno, ralentizar,
 //! aturdir) con los números de `enemy.js`.
+//!
+//! Fase 2d: las pasivas de las cartas de nivel (`levelup.js` STATS y PASSIVES, sin rareza):
+//! hasta 4 distintas, cada una con su tope; críticos, imán de experiencia y defensa del enemigo.
 
 use crate::datos::{self, Datos, MoveStats};
 use crate::director::Director;
@@ -139,9 +142,83 @@ pub struct Player {
     pub taken_ph: f32,
     pub taken_sp: f32,
     pub moves: Vec<OwnedMove>,
+    /// Cartas de pasiva cogidas (id → cuántas).
+    pub pass: Vec<(&'static str, u32)>,
+    /// Radio del imán de experiencia (78 en la web).
+    pub magnet: f32,
 }
 
 pub const MAX_MOVES: usize = 4;
+/// Pasivas distintas como mucho (huecos, levelup.js).
+pub const MAX_PASSIVES: usize = 4;
+/// Daño de un crítico (combat.js CRIT_MUL) sin las cartas de Puntería.
+const CRIT_MUL: f32 = 1.5;
+/// Velocidad a la que vuelan las gemas hacia el jugador dentro del imán.
+const GEM_FLY: f32 = 420.0;
+
+/// Pasiva de las cartas de nivel: id, título en español, texto y tope de cartas (levelup.js).
+pub struct PassiveDef {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub desc: &'static str,
+    pub max: u32,
+}
+
+/// Las de levelup.js (STATS y PASSIVES), con sus textos tal cual para que salgan traducidos.
+/// Fuera de momento: Persistencia (aún no hay duraciones) y la rareza de las cartas.
+pub const PASSIVES: [PassiveDef; 12] = [
+    PassiveDef { id: "hp", title: "Vigor", desc: "+20 de vida máxima (y la recupera).", max: 10 },
+    PassiveDef { id: "atk", title: "Potencia", desc: "+10% de daño con todos los movimientos.", max: 10 },
+    PassiveDef { id: "spd", title: "Carrera", desc: "+7% de velocidad de movimiento.", max: 10 },
+    PassiveDef { id: "cd", title: "Reflejos", desc: "-8% de recarga en todos los movimientos.", max: 10 },
+    PassiveDef { id: "def", title: "Coraza", desc: "+6% de reducción de daño recibido.", max: 10 },
+    PassiveDef { id: "rgn", title: "Síntesis", desc: "+0.9 de vida regenerada por segundo.", max: 10 },
+    PassiveDef { id: "mag", title: "Imán", desc: "+30% de radio de recogida de experiencia.", max: 10 },
+    PassiveDef { id: "xp", title: "Aprendizaje", desc: "+12% de experiencia ganada.", max: 10 },
+    PassiveDef { id: "area", title: "Amplitud", desc: "+10% de área en todos los ataques: radio, grosor y tamaño.", max: 10 },
+    PassiveDef { id: "amt", title: "Réplica", desc: "+1 a la cantidad de todos los ataques: proyectiles, orbes, minas, aliados... Hasta +4 por ataque, contando la evolución (+6 en Sin fin).", max: 4 },
+    PassiveDef { id: "pspd", title: "Propulsión", desc: "+10% de velocidad de los proyectiles y de todo lo que gira.", max: 10 },
+    PassiveDef { id: "luck", title: "Puntería", desc: "+5% de probabilidad de golpe crítico y +10% de daño de los críticos.", max: 10 },
+];
+
+fn passive(id: &str) -> Option<&'static PassiveDef> {
+    PASSIVES.iter().find(|p| p.id == id)
+}
+
+impl Player {
+    /// Cuántas cartas lleva de una pasiva.
+    pub fn n(&self, id: &str) -> f32 {
+        self.pass.iter().find(|(k, _)| *k == id).map(|(_, n)| *n as f32).unwrap_or(0.0)
+    }
+    pub fn atk_mul(&self) -> f32 {
+        1.0 + 0.10 * self.n("atk")
+    }
+    pub fn spd_mul(&self) -> f32 {
+        1.0 + 0.07 * self.n("spd")
+    }
+    pub fn cd_mul(&self) -> f32 {
+        0.92f32.powf(self.n("cd"))
+    }
+    /// Reducción de daño (Coraza; techo 0,75).
+    pub fn dmg_reduce(&self) -> f32 {
+        (0.06 * self.n("def")).min(0.75)
+    }
+    pub fn regen(&self) -> f32 {
+        0.9 * self.n("rgn")
+    }
+    pub fn xp_mul(&self) -> f32 {
+        1.0 + 0.12 * self.n("xp")
+    }
+    pub fn area(&self) -> f32 {
+        1.0 + 0.10 * self.n("area")
+    }
+    pub fn crit(&self) -> f32 {
+        0.05 * self.n("luck")
+    }
+    pub fn crit_mul(&self) -> f32 {
+        CRIT_MUL + 0.10 * self.n("luck")
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Enemy {
@@ -175,6 +252,19 @@ pub struct Enemy {
     pub hit_t0: Option<f32>,
     pub dmg_in: f32,
     pub st: Status,
+    /// Cuánto le entra de un ataque físico y de uno especial (su defensa, `G.Stats.taken`).
+    pub taken_ph: f32,
+    pub taken_sp: f32,
+}
+
+impl Enemy {
+    pub fn taken(&self, cat: &str) -> f32 {
+        match cat {
+            "physical" => self.taken_ph,
+            "special" => self.taken_sp,
+            _ => 1.0,
+        }
+    }
 }
 
 /// Estados de un enemigo (enemy.js: applyBurn, applyPoison, applySlow, applyStun).
@@ -234,6 +324,7 @@ pub struct Shot {
     pub typ: String,
     pub pierce: i32,
     pub hit: Vec<u32>,
+    pub cat: String,
     /// Los números del ataque (para sus estados).
     pub st: MoveStats,
 }
@@ -267,6 +358,7 @@ pub struct Gem {
 pub enum Card {
     New(String),
     Up(usize),
+    Stat(&'static str),
     Heal,
 }
 
@@ -307,7 +399,6 @@ pub struct World {
 
 pub const PLAYER_R: f32 = 12.0;
 pub const ENEMY_R: f32 = 12.0;
-pub const PICKUP_R: f32 = 48.0;
 /// Salen justo fuera de la vista (unas 15 casillas de alto a la vista).
 const SPAWN_R: f32 = 560.0;
 /// Biomas de la partida: los 21 de `G.TILESETS` sin la arena de Arceus (21).
@@ -356,6 +447,8 @@ impl World {
                 taken_ph: p.as_ref().map(|p| datos::guard(p.df)).unwrap_or(1.0),
                 taken_sp: p.as_ref().map(|p| datos::guard(p.sd)).unwrap_or(1.0),
                 moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0 }).collect(),
+                pass: vec![],
+                magnet: 78.0,
             },
             enemies: Vec::new(),
             shots: Vec::new(),
@@ -421,12 +514,13 @@ impl World {
         p.moving = mv.len() > 0.15;
         if p.moving {
             p.face = mv.norm();
-            let d = mv.scale(p.speed * DT);
+            let d = mv.scale(p.speed * p.spd_mul() * DT);
             let (x, y) = self.map.slide(p.pos.x, p.pos.y, d.x, d.y, PLAYER_R);
             p.pos = V2::new(x, y);
         }
         p.hurt = (p.hurt - DT).max(0.0);
         p.iframe = (p.iframe - DT).max(0.0);
+        p.hp = (p.hp + p.regen() * DT).min(p.hp_max);
     }
 
     pub fn boss_alive(&self) -> bool {
@@ -555,6 +649,8 @@ impl World {
             hit_t0: None,
             dmg_in: 0.0,
             st: Status::default(),
+            taken_ph: mon.map(|p| datos::guard(p.df)).unwrap_or(1.0),
+            taken_sp: mon.map(|p| datos::guard(p.sd)).unwrap_or(1.0),
         }
     }
 
@@ -646,7 +742,7 @@ impl World {
         self.foe_shots.retain(|s| s.life > 0.0);
         // El golpe más fuerte y luego invulnerable 0,45 s (Player.hurt de la web).
         if hit > 0.0 {
-            self.player.hp -= hit.max(1.0);
+            self.player.hp -= (hit * (1.0 - self.player.dmg_reduce())).max(1.0);
             self.player.hurt = 0.2;
             self.player.iframe = 0.45;
         }
@@ -698,23 +794,30 @@ impl World {
             let Some(st) = self.move_stats(i) else { continue };
             let Some(m) = datos.mv(&self.player.moves[i].id) else { continue };
             let Some(shape) = shape_of(&m.kind) else { continue };
-            let speed = st.speed.max(200.0);
+            let p = &self.player;
+            let speed = st.speed.max(200.0) * (1.0 + 0.10 * p.n("pspd"));
             let life = st.life.max(0.8);
-            let r = match shape {
-                Shape::Shot => 0.0,
-                Shape::Arc => st.radius.max(60.0),
-                Shape::Ring => st.radius.max(80.0),
-            };
+            let area = p.area();
+            let r = area
+                * match shape {
+                    Shape::Shot => 0.0,
+                    Shape::Arc => st.radius.max(60.0),
+                    Shape::Ring => st.radius.max(80.0),
+                };
             let reach = if shape == Shape::Shot { (speed * life).min(420.0) } else { r + ENEMY_R };
             let Some((dist, target)) = near else { continue };
             if dist > reach {
                 continue;
             }
-            self.player.moves[i].cd = st.cd.max(0.08);
-            let dmg = st.dmg * self.atk_for(&m.cat);
+            let cd = (st.cd * self.player.cd_mul()).max(0.05);
+            let amt = self.player.n("amt").min(4.0);
+            self.player.moves[i].cd = cd;
+            let crit = self.rng.next_f32() < self.player.crit();
+            let dmg = st.dmg * self.atk_for(&m.cat) * self.player.atk_mul() * if crit { self.player.crit_mul() } else { 1.0 };
+            let cat = m.cat.clone();
             let dir = target.sub(pp).norm();
             if shape == Shape::Shot {
-                let n = st.count.max(1.0) as i32;
+                let n = (st.count.max(1.0) + amt) as i32;
                 let spread = if st.spread > 0.0 { st.spread } else { 0.12 };
                 for k in 0..n {
                     let a = dir.angle() + (k as f32 - (n - 1) as f32 / 2.0) * spread;
@@ -723,7 +826,8 @@ impl World {
                         vel: V2::from_angle(a).scale(speed),
                         life,
                         dmg,
-                        r: st.size.max(4.0),
+                        r: st.size.max(4.0) * area,
+                        cat: cat.clone(),
                         typ: m.typ.clone(),
                         pierce: st.pierce as i32,
                         hit: vec![],
@@ -743,7 +847,7 @@ impl World {
                 if arc < TAU && off.abs() > arc / 2.0 {
                     continue;
                 }
-                hit_enemy(e, dmg * datos.type_mult(&m.typ, &e.types), now, &st);
+                hit_enemy(e, dmg * datos.type_mult(&m.typ, &e.types) * e.taken(&cat), now, &st);
                 if st.knock > 0.0 && !e.boss {
                     e.pos = e.pos.add_scaled(d.norm(), st.knock * 0.15);
                 }
@@ -770,7 +874,7 @@ impl World {
                     break;
                 }
                 if e.hp > 0.0 && !s.hit.contains(&e.id) && s.pos.sub(e.pos).len() < s.r + e.r {
-                    hit_enemy(e, s.dmg * datos.type_mult(&s.typ, &e.types), now, &s.st);
+                    hit_enemy(e, s.dmg * datos.type_mult(&s.typ, &e.types) * e.taken(&s.cat), now, &s.st);
                     s.hit.push(e.id);
                     s.pierce -= 1;
                     if s.pierce < 0 {
@@ -793,16 +897,23 @@ impl World {
 
     fn collect(&mut self) {
         let pp = self.player.pos;
+        let mag = self.player.magnet * (1.0 + 0.30 * self.player.n("mag"));
         let mut got = 0.0;
-        self.gems.retain(|g| {
-            let take = g.pos.sub(pp).len() < PICKUP_R;
-            if take {
+        // Dentro del imán, las gemas vuelan hacia el jugador; al tocarle, se cogen.
+        self.gems.retain_mut(|g| {
+            let d = pp.sub(g.pos);
+            let l = d.len();
+            if l < PLAYER_R + 8.0 {
                 got += g.xp;
+                return false;
             }
-            !take
+            if l < mag {
+                g.pos = g.pos.add_scaled(d.norm(), (GEM_FLY * DT).min(l));
+            }
+            true
         });
         let p = &mut self.player;
-        p.xp += got;
+        p.xp += got * p.xp_mul();
         while p.xp >= p.xp_next {
             p.xp -= p.xp_next;
             p.level += 1;
@@ -811,30 +922,53 @@ impl World {
         }
     }
 
-    /// Hasta tres cartas: ataques nuevos de su tipo (si le queda hueco) y mejoras de los que tiene.
+    /// Hasta tres cartas (levelup.js): ataques nuevos de su tipo (si le queda hueco, peso 10, como mucho 6 de ellos),
+    /// mejoras de los que tiene (peso 8) y pasivas (peso 4, o 7 si ya no puede aprender), hasta 4 distintas y su tope.
     fn make_offer(&mut self) -> Offer {
-        let mut all: Vec<Card> = vec![];
-        if self.player.moves.len() < MAX_MOVES {
-            for id in self.datos.pool_for(&self.player.types) {
-                let ok = self.datos.mv(&id).is_some_and(|m| shape_of(&m.kind).is_some() && !m.lvls.is_empty());
-                if ok && !self.player.moves.iter().any(|o| o.id == id) {
-                    all.push(Card::New(id));
+        let mut all: Vec<(Card, f32)> = vec![];
+        let can_learn = self.player.moves.len() < MAX_MOVES;
+        if can_learn {
+            let mut news: Vec<String> = self
+                .datos
+                .pool_for(&self.player.types)
+                .into_iter()
+                .filter(|id| self.datos.mv(id).is_some_and(|m| shape_of(&m.kind).is_some() && !m.lvls.is_empty()))
+                .filter(|id| !self.player.moves.iter().any(|o| &o.id == id))
+                .collect();
+            for _ in 0..6 {
+                if news.is_empty() {
+                    break;
                 }
+                let id = news.swap_remove(self.rng.below(news.len()));
+                all.push((Card::New(id), 10.0));
             }
         }
         for (i, o) in self.player.moves.iter().enumerate() {
             if self.datos.mv(&o.id).is_some_and(|m| o.lvl < m.max_lvl) {
-                // Las mejoras pesan más que cada ataque nuevo suelto (en la web, 8 frente a 10 repartido entre muchos).
-                for _ in 0..3 {
-                    all.push(Card::Up(i));
-                }
+                all.push((Card::Up(i), 8.0));
+            }
+        }
+        let full = self.player.pass.len() >= MAX_PASSIVES;
+        for p in &PASSIVES {
+            let n = self.player.n(p.id) as u32;
+            let has = n > 0;
+            if n < p.max && (has || !full) {
+                all.push((Card::Stat(p.id), if can_learn { 4.0 } else { 7.0 }));
             }
         }
         let mut cards = vec![];
         while cards.len() < 3 && !all.is_empty() {
-            let c = all.swap_remove(self.rng.below(all.len()));
-            all.retain(|x| *x != c);
-            cards.push(c);
+            let total: f32 = all.iter().map(|(_, w)| w).sum();
+            let mut pick = self.rng.next_f32() * total;
+            let mut k = all.len() - 1;
+            for (j, (_, w)) in all.iter().enumerate() {
+                if pick < *w {
+                    k = j;
+                    break;
+                }
+                pick -= w;
+            }
+            cards.push(all.swap_remove(k).0);
         }
         if cards.is_empty() {
             cards.push(Card::Heal);
@@ -859,6 +993,17 @@ impl World {
         match card {
             Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0 }),
             Card::Up(i) => self.player.moves[i].lvl += 1,
+            Card::Stat(id) => {
+                let p = &mut self.player;
+                match p.pass.iter_mut().find(|(k, _)| *k == id) {
+                    Some((_, n)) => *n += 1,
+                    None => p.pass.push((id, 1)),
+                }
+                if id == "hp" {
+                    p.hp_max += 20.0;
+                    p.hp = (p.hp + 20.0).min(p.hp_max);
+                }
+            }
             Card::Heal => self.player.hp = (self.player.hp + self.player.hp_max * 0.3).min(self.player.hp_max),
         }
     }
@@ -876,6 +1021,11 @@ impl World {
                 let m = d.mv(&o.id).unwrap();
                 let up = m.ups.get(o.lvl as usize - 1).map(String::as_str).unwrap_or("");
                 (format!("{}  Nv.{} > {}", d.tr(&m.name, en), o.lvl, o.lvl + 1), d.tr(up, en).to_string())
+            }
+            Card::Stat(id) => {
+                let p = passive(id).unwrap();
+                let n = self.player.n(id) as u32;
+                (format!("{}  {}/{}", d.tr(p.title, en), n + 1, p.max), d.tr(p.desc, en).to_string())
             }
             Card::Heal => (if en { "Heal" } else { "Curar" }.into(), if en { "Recover 30% HP" } else { "Recupera un 30 % de vida" }.into()),
         }
@@ -918,6 +1068,8 @@ mod tests {
             hit_t0: None,
             dmg_in: 0.0,
             st: Status::default(),
+            taken_ph: 1.0,
+            taken_sp: 1.0,
         }
     }
 
@@ -1024,7 +1176,7 @@ mod tests {
         assert!(!title.is_empty() && !text.is_empty());
         w.step(Input { confirm: true, ..quieto() });
         assert!(w.offer.is_none());
-        assert!(w.player.moves.len() == 2 || w.player.moves[0].lvl == 2, "la carta no hizo nada");
+        assert!(w.player.moves.len() == 2 || w.player.moves[0].lvl == 2 || !w.player.pass.is_empty(), "la carta no hizo nada");
     }
 
     #[test]
@@ -1091,6 +1243,7 @@ mod tests {
         // En los primeros 40 s salen ∫ rate(t) dt enemigos (aún sin llegar al tope de vivos).
         let mut w = nueva(13);
         w.player.moves.clear();
+        w.player.hp_max = 1e9;
         w.player.hp = 1e9;
         for _ in 0..60 * 40 {
             w.step(quieto());
@@ -1108,11 +1261,13 @@ mod tests {
     #[test]
     fn el_primer_jefe_sale_a_su_hora() {
         let mut w = nueva(14);
+        w.player.hp_max = 1e9;
         w.player.hp = 1e9;
         w.player.moves.clear();
         let b0 = w.datos.bosses[0].clone();
         while w.time < b0.at - 1.0 {
             w.step(quieto());
+            assert!(!w.over, "cayó antes del jefe");
         }
         assert!(!w.boss_alive());
         for _ in 0..120 {
@@ -1167,6 +1322,41 @@ mod tests {
     }
 
     #[test]
+    fn pasivas() {
+        let mut w = nueva(17);
+        w.spawn_off = true;
+        // Potencia ×3 = +30 % de daño; Coraza ×2 = 12 % menos; Imán: recoge desde más lejos.
+        for id in ["atk", "atk", "atk", "def", "def", "hp"] {
+            w.offer = Some(Offer { cards: vec![Card::Stat(id)], sel: 0 });
+            w.step(Input { confirm: true, ..quieto() });
+        }
+        assert!((w.player.atk_mul() - 1.3).abs() < 1e-5);
+        assert!((w.player.dmg_reduce() - 0.12).abs() < 1e-5);
+        assert_eq!(w.player.hp_max, w.datos.poke(25).unwrap().hp + 20.0);
+        assert_eq!(w.player.pass.len(), 3);
+        w.gems.push(Gem { pos: V2::new(70.0, 0.0), xp: 1.0 });
+        for _ in 0..30 {
+            w.step(quieto());
+        }
+        assert!(w.gems.is_empty(), "el imán no la trajo");
+        // Con 4 pasivas distintas ya no salen nuevas.
+        for id in ["mag"] {
+            w.offer = Some(Offer { cards: vec![Card::Stat(id)], sel: 0 });
+            w.step(Input { confirm: true, ..quieto() });
+        }
+        for _ in 0..50 {
+            let o = w.make_offer();
+            for c in &o.cards {
+                if let Card::Stat(id) = c {
+                    assert!(w.player.n(id) > 0.0, "salió una pasiva nueva ({id}) con los 4 huecos llenos");
+                }
+            }
+        }
+        let (t, _) = w.card_text(&Card::Stat("atk"), true);
+        assert!(t.starts_with("Power") || t.contains("4/10"), "{t}");
+    }
+
+    #[test]
     fn todas_las_familias_tienen_forma() {
         let d = datos::real();
         for m in &d.moves {
@@ -1186,6 +1376,7 @@ mod tests {
         w.spawn_off = true;
         {
         }
+        w.player.hp_max = 1e9;
         w.player.hp = 1e9;
         let t = std::time::Instant::now();
         for _ in 0..600 {

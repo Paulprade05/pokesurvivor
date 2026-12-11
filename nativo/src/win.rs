@@ -350,7 +350,7 @@ impl App {
                     let typ = match c {
                         sim::Card::New(id) => w.datos.mv(id).map(|m| m.typ.clone()),
                         sim::Card::Up(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
-                        sim::Card::Heal => None,
+                        sim::Card::Stat(_) | sim::Card::Heal => None,
                     }
                     .unwrap_or_default();
                     let (r, g, b) = tcol(&w.datos, &typ);
