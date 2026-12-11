@@ -382,6 +382,14 @@ impl App {
                         br.SetColor(&color(1.0, 0.45, 0.42, 1.0));
                         if self.en { format!("Boss: {name}!") } else { format!("¡Jefe: {name}!") }
                     }
+                    sim::Banner::Phase(name) => {
+                        br.SetColor(&color(1.0, 0.75, 0.4, 1.0));
+                        if self.en { format!("{name} changes phase!") } else { format!("¡{name} cambia de fase!") }
+                    }
+                    sim::Banner::Fury(name) => {
+                        br.SetColor(&color(1.0, 0.3, 0.3, 1.0));
+                        if self.en { format!("{name} is enraged!") } else { format!("¡{name} se ha enfurecido!") }
+                    }
                     sim::Banner::Biome(b) => {
                         let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
                         format!("— {} —", w.datos.tr(n, self.en))
@@ -392,11 +400,11 @@ impl App {
             }
 
             // Ataques que lleva, debajo de la vida.
-            let moves: Vec<String> = w
-                .player
-                .moves
-                .iter()
-                .filter_map(|o| w.datos.mv(&o.id).map(|m| format!("{} {}", w.datos.tr(&m.name, self.en), o.lvl)))
+            let moves: Vec<String> = (0..w.player.moves.len())
+                .map(|i| {
+                    let o = &w.player.moves[i];
+                    format!("{} {}{}", w.move_name(i, self.en), o.lvl, if o.evolved { "★" } else { "" })
+                })
                 .collect();
             rt.DrawText(&wide(&moves.join("   ")), &self.text, &rect(24.0, 76.0, 900.0, 100.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
 
@@ -416,7 +424,7 @@ impl App {
                     let sel = i == o.sel;
                     let typ = match c {
                         sim::Card::New(id) => w.datos.mv(id).map(|m| m.typ.clone()),
-                        sim::Card::Up(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
+                        sim::Card::Up(k) | sim::Card::Evo(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
                         sim::Card::Stat(_) | sim::Card::Heal => None,
                     }
                     .unwrap_or_default();
