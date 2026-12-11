@@ -3,6 +3,9 @@
 //! La simulación (`sim`) y los datos (`meta`) no dependen de Windows.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+// Ataques, jefes, tipos y textos se leen ya; los usa la fase 2 (combate).
+#[allow(dead_code)]
+mod datos;
 mod meta;
 mod sim;
 #[cfg(windows)]

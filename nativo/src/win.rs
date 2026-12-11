@@ -1,7 +1,9 @@
 //! Capa de Windows: ventana Win32, Direct2D (dibujo por GPU), WIC (cargar PNG),
 //! DirectWrite (texto) y XInput (mando). Todo del crate `windows`, que ya usa desktop-rust.
 
+use crate::datos::Datos;
 use crate::meta::{self, Anim};
+use std::collections::HashMap;
 use crate::sim::{self, Input, V2, World};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -66,7 +68,10 @@ struct App {
     text: IDWriteTextFormat,
     text_big: IDWriteTextFormat,
     gpu: Option<Gpu>,
-    sprites: Vec<Sprite>, // 0 jugador (Pikachu), 1 Rattata, 2 Pidgey
+    /// Por número de Pokédex; se cargan la primera vez que salen.
+    sprites: HashMap<u32, Sprite>,
+    root: PathBuf,
+    meta_src: String,
 }
 
 fn color(r: f32, g: f32, b: f32, a: f32) -> D2D1_COLOR_F {
@@ -103,12 +108,24 @@ impl App {
                 },
             )?;
             let brush = rt.CreateSolidColorBrush(&color(1.0, 1.0, 1.0, 1.0), None)?;
-            for s in &mut self.sprites {
+            for s in self.sprites.values_mut() {
                 s.bmp = load_png(&self.wic, &rt, &s.file).ok();
             }
             self.gpu = Some(Gpu { rt, brush });
         }
         Ok(())
+    }
+
+    /// Carga la hoja «Walk» de un Pokémon si aún no está.
+    fn ensure_sprite(&mut self, dex: u32) {
+        if self.sprites.contains_key(&dex) {
+            return;
+        }
+        let fallback = Anim { w: 32, h: 32, frames: 1, rows: 1, dur: 8, ax: 16.0, ay: 24.0 };
+        let file = self.root.join(format!("assets/pokemon/{dex}/Walk.png"));
+        let bmp = self.gpu.as_ref().and_then(|g| load_png(&self.wic, &g.rt, &file).ok());
+        let anim = meta::parse_anim(&self.meta_src, dex, "Walk").unwrap_or(fallback);
+        self.sprites.insert(dex, Sprite { file, anim, bmp });
     }
 
     fn draw(&mut self, w: &World, fps: f32) -> Result<()> {
@@ -120,6 +137,10 @@ impl App {
             if let Some(g) = &self.gpu {
                 unsafe { g.rt.Resize(&D2D_SIZE_U { width: cw, height: ch })? };
             }
+        }
+        self.ensure_sprite(w.player.dex);
+        for e in &w.enemies {
+            self.ensure_sprite(e.dex);
         }
         let (cw, ch) = self.client_size();
         let (cw, ch) = (cw as f32, ch as f32);
@@ -162,12 +183,12 @@ impl App {
             }
 
             // Pokémon, de arriba abajo para que el de delante tape al de detrás.
-            let mut order: Vec<(f32, usize, V2, V2, bool, f32)> = w
+            let mut order: Vec<(f32, u32, V2, V2, bool, f32)> = w
                 .enemies
                 .iter()
-                .map(|e| (e.pos.y, 1 + e.kind as usize, e.pos, e.face, true, e.flash))
+                .map(|e| (e.pos.y, e.dex, e.pos, e.face, true, e.flash))
                 .collect();
-            order.push((w.player.pos.y, 0, w.player.pos, w.player.face, w.player.moving, w.player.hurt));
+            order.push((w.player.pos.y, w.player.dex, w.player.pos, w.player.face, w.player.moving, w.player.hurt));
             order.sort_by(|a, b| a.0.total_cmp(&b.0));
             for (_, si, pos, face, moving, flash) in order {
                 let s = to_screen(pos);
@@ -177,7 +198,7 @@ impl App {
                     &D2D1_ROUNDED_RECT { rect: rect(s.x - 9.0 * zoom, s.y - 3.0 * zoom, s.x + 9.0 * zoom, s.y + 3.0 * zoom), radiusX: 9.0 * zoom, radiusY: 3.0 * zoom },
                     br,
                 );
-                let sp = &self.sprites[si];
+                let sp = &self.sprites[&si];
                 let a = sp.anim;
                 if let Some(bmp) = &sp.bmp {
                     let f = if moving { (frame60 / a.dur.max(1)) % a.frames } else { 0 };
@@ -189,7 +210,7 @@ impl App {
                     let op = if flash > 0.0 && (frame60 / 3) % 2 == 0 { 0.45 } else { 1.0 };
                     rt.DrawBitmap(bmp, Some(&dst), op, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src));
                 } else {
-                    br.SetColor(&if si == 0 { color(1.0, 0.85, 0.2, 1.0) } else { color(0.6, 0.4, 0.7, 1.0) });
+                    br.SetColor(&if si == w.player.dex { color(1.0, 0.85, 0.2, 1.0) } else { color(0.6, 0.4, 0.7, 1.0) });
                     let r = 10.0 * zoom;
                     rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - r, s.y - 2.0 * r, s.x + r, s.y), radiusX: r, radiusY: r }, br);
                 }
@@ -211,7 +232,7 @@ impl App {
             br.SetColor(&color(0.85, 0.2, 0.25, 1.0));
             rt.FillRectangle(&rect(24.0, 24.0, 24.0 + 304.0 * (p.hp / p.hp_max), 38.0), br);
             br.SetColor(&color(0.35, 0.75, 1.0, 1.0));
-            let xpk = p.xp as f32 / sim::xp_to_next(p.level) as f32;
+            let xpk = p.xp / sim::xp_to_next(p.level);
             rt.FillRectangle(&rect(24.0, 42.0, 24.0 + 304.0 * xpk, 48.0), br);
             br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
             let secs = w.time as u32;
@@ -312,15 +333,9 @@ fn read_input(hwnd: HWND) -> Input {
 pub fn run() -> Result<()> {
     let root = meta::find_root().ok_or_else(|| Error::new(E_FAIL, "No encuentro la carpeta del juego (assets/pokemon y js/data). Abre el .exe desde el repositorio."))?;
     let meta_src = std::fs::read_to_string(root.join("js/data/sprites-meta.js")).map_err(|e| Error::new(E_FAIL, e.to_string()))?;
-    let fallback = Anim { w: 32, h: 32, frames: 1, rows: 1, dur: 8, ax: 16.0, ay: 24.0 };
-    let sprites = [25u32, 19, 16]
-        .iter()
-        .map(|&id| Sprite {
-            file: root.join(format!("assets/pokemon/{id}/Walk.png")),
-            anim: meta::parse_anim(&meta_src, id, "Walk").unwrap_or(fallback),
-            bmp: None,
-        })
-        .collect();
+    let datos = Datos::load(&root.join("nativo/datos/juego.json")).map_err(|e| Error::new(E_FAIL, e))?;
+    // Pikachu de momento; elegir Pokémon llega con los menús (fase 4).
+    const START: u32 = 25;
 
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
@@ -358,8 +373,8 @@ pub fn run() -> Result<()> {
         let text_big = dw.CreateTextFormat(w!("Segoe UI"), None, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 32.0, w!("es-es"))?;
         text_big.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
 
-        let mut app = App { hwnd, d2d, wic, text, text_big, gpu: None, sprites };
-        let mut world = World::new(1);
+        let mut app = App { hwnd, d2d, wic, text, text_big, gpu: None, sprites: HashMap::new(), root, meta_src };
+        let mut world = World::new(1, &datos, START);
         let mut acc = 0.0f32;
         let mut last = Instant::now();
         let (mut fps, mut fps_n, mut fps_t) = (0.0f32, 0u32, Instant::now());
