@@ -1,6 +1,6 @@
 # PokéSurvivor nativo para Windows (prototipo, bloque 10)
 
-Estado: **ruta A en marcha** (el dueño eligió el 11-12-2026 pasar todo el juego a nativo hasta igualar la web; luego sólo se seguirá el nativo). Fase 0 (prototipo), fase 1 (datos) fase 2a (combate con los ataques de la web) fase 2b (horda, jefes y mapa de la web) y fase 2c (director y estados) hechas. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
+Estado: **ruta A en marcha** (el dueño eligió el 11-12-2026 pasar todo el juego a nativo hasta igualar la web; luego sólo se seguirá el nativo). Fase 0 (prototipo), fase 1 (datos) fase 2a (combate con los ataques de la web) fase 2b (horda, jefes y mapa de la web), fase 2c (director y estados), fase 2d (pasivas de las cartas) y fase 2e (las 35 familias de ataques con su forma, potenciadores, escudos y pasivos de área/duración/cantidad/velocidad; bioma cada 240 s) hechas. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
 
 ## Qué es
 Un juego de Windows **sin navegador**: ventana Win32, dibujo por GPU con Direct2D, texto con DirectWrite,
@@ -23,6 +23,7 @@ Rattata y Pidgey cada vez más rápido y le persiguen, dispara solo al más cerc
 - `src/director.rs`: el director de la web (vida, «defensa» y daño de la horda según lo rápido que matas, tu vida y tu nivel).
 - `src/datos.rs`: lee ese JSON con tipos de Rust (fase 1 de la ruta A).
 - `src/sim.rs`: la simulación, paso fijo de 1/60 s, determinista (semilla). No sabe nada de Windows.
+- `src/sim/ataques.rs`: los ataques por familias como `systems/combat.js` (disparos, rayos, cadenas, bumeranes, minas, meteoros, torretas, remolinos, columnas, agujas, barridos, escudos, aliados, aves, charcos, lluvias...). Sin las mecánicas propias de cada ataque (`MECH`) ni evoluciones todavía.
 - `src/meta.rs`: busca la carpeta del juego y lee `sprites-meta.js`.
 - `src/win.rs`: ventana, bucle, dibujo, teclado y mando (sólo en Windows).
 
@@ -35,4 +36,4 @@ Rattata y Pidgey cada vez más rápido y le persiguen, dispara solo al más cerc
 - GitHub Actions (`.github/workflows/nativo.yml`) lo compila en Windows y deja el .exe como artefacto.
 
 ## Sin probar
-Abrir la ventana de verdad en Windows, el mando físico y los FPS reales. Plan completo en el vault: «Versión nativa de Windows».
+El mando físico. (La ventana se abrió en el PC del dueño el 11-12-2026 con la fase 2d: 53-60 FPS.) Plan completo en el vault: «Versión nativa de Windows».

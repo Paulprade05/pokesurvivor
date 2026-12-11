@@ -143,6 +143,49 @@ impl App {
         self.sprites.insert(dex, Sprite { file, anim, bmp });
     }
 
+    /// Una figura de un ataque (campos, destellos, escudos) en el color de su tipo; sin tipo, sombra negra.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_look(&self, rt: &ID2D1HwndRenderTarget, br: &ID2D1SolidColorBrush, d: &Datos, l: &sim::Look, typ: &str, a: f32, to_screen: &dyn Fn(V2) -> V2, zoom: f32) {
+        let (r, g, b) = if typ.is_empty() { (0.0, 0.0, 0.0) } else { tcol(d, typ) };
+        unsafe {
+            br.SetColor(&color(r, g, b, a));
+            let disc = |p: V2, rr: f32| {
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(p.x - rr, p.y - rr, p.x + rr, p.y + rr), radiusX: rr, radiusY: rr }, br);
+            };
+            match l {
+                sim::Look::Disc { pos, r } => disc(to_screen(*pos), r * zoom),
+                sim::Look::Ring { pos, r, w } => {
+                    let p = to_screen(*pos);
+                    let rr = r * zoom;
+                    rt.DrawRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(p.x - rr, p.y - rr, p.x + rr, p.y + rr), radiusX: rr, radiusY: rr }, br, w * zoom, None);
+                }
+                sim::Look::Rect { pos, hw, hh } => {
+                    let p = to_screen(*pos);
+                    rt.FillRectangle(&rect(p.x - hw * zoom, p.y - hh * zoom, p.x + hw * zoom, p.y + hh * zoom), br);
+                }
+                // Rayos y arcos: una fila de círculos (así no hace falta Direct2D con matrices ni vectores).
+                sim::Look::Line { a, b, w } => {
+                    let (pa, pb) = (to_screen(*a), to_screen(*b));
+                    let len = pb.sub(pa).len();
+                    let rr = (w * zoom / 2.0).max(1.5);
+                    let n = ((len / rr).ceil() as i32).clamp(1, 200);
+                    for k in 0..=n {
+                        disc(pa.add_scaled(pb.sub(pa), k as f32 / n as f32), rr);
+                    }
+                }
+                sim::Look::Arc { pos, r, dir, arc } => {
+                    let p = to_screen(*pos);
+                    let rr = r * zoom;
+                    let n = ((arc * rr / (3.0 * zoom)).ceil() as i32).clamp(2, 80);
+                    for k in 0..=n {
+                        let ang = dir - arc / 2.0 + arc * k as f32 / n as f32;
+                        disc(p.add_scaled(V2::from_angle(ang), rr * 0.85), 2.5 * zoom);
+                    }
+                }
+            }
+        }
+    }
+
     fn draw(&mut self, w: &World, fps: f32) -> Result<()> {
         if self.gpu.is_none() {
             self.make_gpu()?;
@@ -205,6 +248,12 @@ impl App {
                 }
             }
 
+            // Ataques: lo que está en el suelo (charcos, zonas, columnas, minas sin armar...).
+            let looks = w.looks();
+            for (l, t, a) in looks.iter().filter(|x| x.2 <= 0.35) {
+                self.draw_look(rt, br, &w.datos, l, t, *a, &to_screen, zoom);
+            }
+
             // Gemas.
             br.SetColor(&color(0.45, 0.85, 1.0, 1.0));
             for gm in &w.gems {
@@ -250,19 +299,15 @@ impl App {
                 }
             }
 
-            // Golpes en arco o en círculo: un aro del color del tipo un momento.
-            for sw in &w.swings {
-                let (r, g, b) = tcol(&w.datos, &sw.typ);
-                br.SetColor(&color(r, g, b, (sw.life / 0.18).min(1.0) * 0.7));
-                let c = if sw.arc < 6.0 { to_screen(sw.pos.add_scaled(V2::from_angle(sw.dir), sw.r * 0.55)) } else { to_screen(sw.pos) };
-                let rr = if sw.arc < 6.0 { sw.r * 0.5 } else { sw.r } * zoom;
-                rt.DrawRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(c.x - rr, c.y - rr, c.x + rr, c.y + rr), radiusX: rr, radiusY: rr }, br, 3.0 * zoom, None);
+            // Ataques: lo de encima (rayos, aros, aves, escudos...).
+            for (l, t, a) in looks.iter().filter(|x| x.2 > 0.35) {
+                self.draw_look(rt, br, &w.datos, l, t, *a, &to_screen, zoom);
             }
 
             // Disparos del jugador (color de su tipo) y de los enemigos (morado).
             let lift = 12.0 * zoom;
             for sh in &w.shots {
-                let (r, g, b) = tcol(&w.datos, &sh.typ);
+                let (r, g, b) = tcol(&w.datos, &sh.c.typ);
                 br.SetColor(&color(r, g, b, 1.0));
                 let s = to_screen(sh.pos);
                 let rr = sh.r * zoom * 0.7;
