@@ -401,7 +401,7 @@ impl World {
     /// Un golpe del ataque `c` al enemigo `ei` (combat.js hit): tipo, defensa, crítico, estados y empujón.
     pub fn hit(&mut self, ei: usize, dmg: f32, c: &Cast, dir: V2, knock: f32) -> f32 {
         let datos = self.datos.clone();
-        let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit();
+        let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit() + self.coins.len() as f32 * 0.02;
         let cm = self.player.crit_mul();
         let now = self.time;
         let e = &mut self.enemies[ei];
@@ -1595,11 +1595,11 @@ impl World {
             }
         }
         let Some((i, c)) = best else { return false };
-        self.mech_block(&Rc::new(c.clone()));
         if self.player.moves[i].charges >= Self::ward_max(&c) {
             self.player.moves[i].cd = self.cooldown(&c);
         }
         self.player.moves[i].charges -= 1;
+        self.mech_block(&Rc::new(c.clone()));
         self.player.iframe = self.player.iframe.max(0.5);
         if c.st.heal > 0.0 {
             self.player.hp = (self.player.hp + self.player.hp_max * c.st.heal).min(self.player.hp_max);

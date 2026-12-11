@@ -41,6 +41,7 @@ mod mech_roca;
 mod mech_fantasma;
 mod mech_dragon;
 mod mech_hada;
+mod mech_acero;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -554,6 +555,11 @@ pub struct World {
     pub mist_t: f32,
     pub dk: (f32, f32),
     pub last_dmg: f32,
+    /// Lo que te has movido (Giro Bola): dónde estabas, velocidad y cuánto llevas quieto; monedas pisadas (s que les quedan).
+    pub pl_prev: V2,
+    pub pl_v: f32,
+    pub pl_still: f32,
+    pub coins: Vec<f32>,
 }
 
 /// Lo que dice el aviso grande.
@@ -683,6 +689,10 @@ impl World {
             mist_t: 0.0,
             dk: (0.0, -1.0),
             last_dmg: 0.0,
+            pl_prev: V2::default(),
+            pl_v: 0.0,
+            pl_still: 0.0,
+            coins: vec![],
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -1068,6 +1078,7 @@ impl World {
         let mut hit: Option<(f32, f32, String, bool)> = None;
         let mut foe_shots = std::mem::take(&mut self.foe_shots);
         let mut enemies = std::mem::take(&mut self.enemies);
+        let mut touched: Vec<u32> = vec![];
         for e in &mut enemies {
             // Estados: quemadura y veneno quitan vida cada poco; ralentizar baja la velocidad; aturdido no se mueve.
             let lvl = self.player.level as f32;
@@ -1120,15 +1131,25 @@ impl World {
             e.touch_cd = (e.touch_cd - DT).max(0.0);
             let typ = e.types.first().cloned().unwrap_or_default();
             // Toque: como combat.js, cada enemigo pega como mucho cada 0,55 s.
-            if can_hurt && !airborne && !e.no_touch() && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + e.r {
+            // (Como la web: el toque cuenta aunque seas invulnerable; entonces no quita vida.)
+            if !airborne && !e.no_touch() && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + e.r {
                 e.touch_cd = 0.55;
-                let eff = self.incoming(e.dmg, &typ, e.physical);
-                if hit.as_ref().is_none_or(|h| eff > h.0) {
-                    hit = Some((eff, e.dmg, typ, e.physical));
+                touched.push(e.id);
+                if can_hurt {
+                    let eff = self.incoming(e.dmg, &typ, e.physical);
+                    if hit.as_ref().is_none_or(|h| eff > h.0) {
+                        hit = Some((eff, e.dmg, typ, e.physical));
+                    }
                 }
             }
         }
         self.enemies = enemies;
+        // Lo que pasa cuando te tocan (Cuerpo Pesado...).
+        for id in touched {
+            if let Some(i) = self.idx_of(id) {
+                self.mech_touched(i);
+            }
+        }
         for s in &mut foe_shots {
             s.pos = s.pos.add_scaled(s.vel, DT);
             s.life -= DT;

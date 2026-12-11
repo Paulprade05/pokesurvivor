@@ -3,7 +3,7 @@
 
 use super::ataques::{Cast, Field, FieldKind, FxKind, Shot};
 use super::estados::{K, StO};
-use super::mech::{MxF, MxShot};
+use super::mech::MxF;
 use super::*;
 use std::rc::Rc;
 
@@ -20,6 +20,14 @@ impl World {
     /// Lo de tu Pokémon cada paso (tickPl3): KO recientes, el escudo de Luz Lunar se gasta, la niebla se acaba.
     pub(super) fn tick_pl3(&mut self) {
         self.tick_kos();
+        let pp = self.player.pos;
+        self.pl_v = pp.sub(self.pl_prev).len() / DT;
+        self.pl_prev = pp;
+        self.pl_still = if self.pl_v < 12.0 { self.pl_still + DT } else { 0.0 };
+        for c in self.coins.iter_mut() {
+            *c -= DT;
+        }
+        self.coins.retain(|&c| c > 0.0);
         if self.pl_shield > 0.0 {
             self.pl_shield = (self.pl_shield - self.player.hp_max * 0.02 * DT).max(0.0);
         }

@@ -71,7 +71,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)),
         }
     }
 
@@ -144,6 +144,7 @@ impl World {
             "dart" => self.dart_upd(p),
             "tw" => self.twister_upd(p),
             "pk" => self.pk_upd(p),
+            "coin" => self.coin_upd(p),
             _ => false,
         }
     }
@@ -211,7 +212,7 @@ impl World {
     pub(super) fn mech_k(&self, c: &Cast, ei: usize, _base: f32) -> f32 {
         match c.id.as_str() {
             "twister" if World::flies(&self.enemies[ei]) => 1.5,
-            _ => self.hada_k(c, ei),
+            _ => self.hada_k(c, ei) * self.acero_k(c),
         }
     }
 
@@ -226,6 +227,7 @@ impl World {
         self.lucha_after(c, ei, crit);
         self.fantasma_after(c, ei);
         self.hada_after(c, ei);
+        self.acero_after(c, ei);
     }
 
     /// Un paso de un campo propio → true: se acaba.
@@ -294,6 +296,18 @@ impl World {
             "brawl" => self.brawl_upd(f, &mut mx),
             "fleur" => self.fleur_upd(f, &mut mx),
             "flower" => self.flower_upd(f, &mut mx),
+            "claw2" => self.claw2_upd(f, &mut mx),
+            "laser" => self.laser_upd(f, &mut mx),
+            "mash" => self.mash_upd(f, &mut mx),
+            "magnet" => self.magnet_upd(f, &mut mx),
+            "mirror" => self.mirror_upd(f, &mut mx),
+            "blade" => self.blade_upd(f, &mut mx),
+            "swing" => self.swing_upd(f, &mut mx),
+            "pass" => self.pass_upd(f, &mut mx),
+            "scrater" => self.scrater_upd(f, &mut mx),
+            "coinrain" => self.coinrain_upd(f, &mut mx),
+            "gcoin" => self.gcoin_upd(f, &mut mx),
+            "wish" => self.wish_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
@@ -318,8 +332,10 @@ impl World {
 
     /// Al parar un golpe con un escudo (M.block).
     pub(super) fn mech_block(&mut self, c: &Rc<Cast>) {
-        if c.id == "baneful-bunker" {
-            self.bunker_block(c);
+        match c.id.as_str() {
+            "baneful-bunker" => self.bunker_block(c),
+            "kings-shield" => self.kings_block(c),
+            _ => {}
         }
     }
 
@@ -510,6 +526,7 @@ impl World {
                     self.fantasma_looks(f, mx, out);
                     self.dragon_looks(f, mx, out);
                     self.hada_looks(f, mx, out);
+                    self.acero_looks(f, mx, out);
                 }
             }
         }
