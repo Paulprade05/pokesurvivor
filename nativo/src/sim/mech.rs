@@ -25,6 +25,8 @@ pub struct MxShot {
     pub c: f32,
     pub d: f32,
     pub v: V2,
+    /// Enemigos (por id) que lleva: arrastrados por un tornado...
+    pub ids: Vec<u32>,
 }
 
 /// Un campo propio de un ataque único (los `addField` de la web): etiqueta y sus números.
@@ -69,7 +71,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)),
         }
     }
 
@@ -91,7 +93,9 @@ impl World {
             "power-gem" => Some(MxShot { tag: "gem", a: c.st.bounce, ..Default::default() }),
             "rollout" => Some(MxShot { tag: "roll", ..Default::default() }),
             "shadow-ball" if c.evolved && c.num("phase", 0.0) > 0.0 => Some(MxShot { tag: "phase", ..Default::default() }),
-            "shadow-ball" | "astral-barrage" => Some(MxShot { tag: "hit", ..Default::default() }),
+            "shadow-ball" | "astral-barrage" | "scale-shot" => Some(MxShot { tag: "hit", ..Default::default() }),
+            "dragon-breath" => Some(MxShot { tag: "dist", ..Default::default() }),
+            "twister" => Some(MxShot { tag: "tw", ..Default::default() }),
             _ => None,
         }
     }
@@ -128,6 +132,15 @@ impl World {
             "roll" => self.rollout_upd(p),
             "phase" => self.phase_upd(p),
             "lock" => self.lock_upd(p),
+            "dist" => {
+                if mx.b == 0.0 {
+                    mx.b = 1.0;
+                    mx.v = p.prev;
+                }
+                false
+            }
+            "dart" => self.dart_upd(p),
+            "tw" => self.twister_upd(p),
             _ => false,
         }
     }
@@ -141,6 +154,7 @@ impl World {
             "focus" => self.focus_boom(&s.c, s.pos, s.dmg, &mx),
             "stone" if mx.d == 0.0 => self.stone_at(&s.c, s.pos, s.r, s.dmg),
             "gem" => self.gem_end(&s.c, s.pos, &mx),
+            "head" => self.head_end(&s.c, s.pos, &mx),
             _ => {}
         }
     }
@@ -152,6 +166,7 @@ impl World {
             "psycho-cut" if p.c.evolved && e.fa.shield > 0.0 => 1.5,
             "aura-sphere" => p.mx.as_ref().map(World::trav_k).unwrap_or(1.0),
             "rollout" => p.mx.as_ref().map(|m| m.a.max(1.0)).unwrap_or(1.0),
+            "dragon-breath" => World::breath_k(p),
             _ => 1.0,
         }
     }
@@ -184,14 +199,17 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei);
+                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei) && !self.dragon_shot_hit(p, ei);
             }
         }
     }
 
     /// × al daño de un golpe suyo (M.k).
-    pub(super) fn mech_k(&self, _c: &Cast, _ei: usize, _base: f32) -> f32 {
-        1.0
+    pub(super) fn mech_k(&self, c: &Cast, ei: usize, _base: f32) -> f32 {
+        match c.id.as_str() {
+            "twister" if World::flies(&self.enemies[ei]) => 1.5,
+            _ => 1.0,
+        }
     }
 
     /// Crítico de más (M.crit): ≥ 1 seguro; si no, probabilidad que se suma.
@@ -263,6 +281,10 @@ impl World {
             "owind" => self.owind_upd(f, &mut mx),
             "corona" => self.corona_upd(f, &mut mx),
             "crack" => self.crack_upd(f, &mut mx),
+            "comet" => self.comet_upd(f, &mut mx),
+            "frenzy" => self.frenzy_upd(f, &mut mx),
+            "sclend" => self.sclend_upd(f, &mut mx),
+            "dtrail" => self.dtrail_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
@@ -477,6 +499,7 @@ impl World {
                 _ => {
                     self.roca_looks(f, mx, out);
                     self.fantasma_looks(f, mx, out);
+                    self.dragon_looks(f, mx, out);
                 }
             }
         }

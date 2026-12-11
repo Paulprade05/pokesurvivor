@@ -1699,6 +1699,7 @@ impl World {
             self.shot_hits(p);
         }
         shots.append(&mut self.shots);
+        self.twister_clash(&mut shots);
         // Los disparos con mecánica que acaban (plumas de Aerochorro, aspas, piedras...).
         let ended: Vec<Shot> = shots.iter().filter(|s| s.life < 0.0 && s.mx.is_some()).cloned().collect();
         for s in ended {

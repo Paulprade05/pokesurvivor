@@ -39,6 +39,7 @@ mod mech_bicho;
 mod mech_lucha;
 mod mech_roca;
 mod mech_fantasma;
+mod mech_dragon;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;

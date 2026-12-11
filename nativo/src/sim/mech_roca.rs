@@ -1,8 +1,7 @@
 //! Ataques únicos de tipo Roca (combat.js, bloque «mech: roca»): Lanzarrocas, Avalancha, Tumba Rocas,
 //! Poder Pasado, Joya de Luz, Pedrada y Rodar.
 
-use super::ataques::{Cast, Field, FieldKind, FxKind, Shot};
-use super::estados::K;
+use super::ataques::{Cast, Field, FxKind, Shot};
 use super::mech::{MxF, MxShot};
 use super::*;
 use std::rc::Rc;
@@ -528,6 +527,8 @@ impl World {
 
 #[cfg(test)]
 mod tests {
+    use super::super::ataques::FieldKind;
+    use super::super::estados::K;
     use super::super::mech::prueba::*;
     use super::*;
 
