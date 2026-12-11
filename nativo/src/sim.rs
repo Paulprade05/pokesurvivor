@@ -12,8 +12,13 @@
 //! Fase 2b: la horda sale con la curva de la web (`CURVE`: ritmo, tope de vivos, vida, daño,
 //! velocidad y experiencia por reloj; bolsa por tramos con el tiempo efectivo), élites cuando hay
 //! muchos y jefes a su hora (`G.Enemies.BOSSES`), uno a la vez, con la horda al 25 % mientras.
+//!
+//! Fase 2c: el director de la web (`director.rs`: vida, «defensa» y daño según lo rápido que
+//! matas, cómo vas de vida y tu nivel) y los estados de los ataques (quemar, veneno, ralentizar,
+//! aturdir) con los números de `enemy.js`.
 
 use crate::datos::{self, Datos, MoveStats};
+use crate::director::Director;
 use crate::map::Map;
 use std::f32::consts::{PI, TAU};
 use std::rc::Rc;
@@ -164,6 +169,59 @@ pub struct Enemy {
     pub elite: bool,
     /// Radio del cuerpo.
     pub r: f32,
+    /// Lo que le entra de cada golpe (director: la parte de su vida que va como «defensa»).
+    pub def_k: f32,
+    /// Para el director: cuándo le dieron por primera vez y cuánto daño lleva.
+    pub hit_t0: Option<f32>,
+    pub dmg_in: f32,
+    pub st: Status,
+}
+
+/// Estados de un enemigo (enemy.js: applyBurn, applyPoison, applySlow, applyStun).
+#[derive(Clone, Debug, Default)]
+pub struct Status {
+    pub burn: f32,
+    pub burn_t: f32,
+    pub burn_tick: f32,
+    pub poison: f32,
+    pub poison_t: f32,
+    pub poison_tick: f32,
+    pub slow: f32,
+    pub slow_t: f32,
+    pub stun_t: f32,
+}
+
+/// Vida de referencia del veneno (enemy.js `pctHp`: por encima de 60 000, crece con la raíz).
+fn pct_hp(max_hp: f32) -> f32 {
+    const REF: f32 = 60000.0;
+    if max_hp <= REF { max_hp } else { REF * (max_hp / REF).sqrt() }
+}
+
+/// Un golpe del jugador a un enemigo: con su «defensa» del director, el destello y los estados del ataque.
+fn hit_enemy(e: &mut Enemy, raw: f32, now: f32, st: &MoveStats) {
+    let d = raw * e.def_k;
+    e.hp -= d;
+    e.flash = 0.1;
+    if e.hit_t0.is_none() {
+        e.hit_t0 = Some(now);
+    }
+    e.dmg_in += d;
+    if st.burn > 0.0 {
+        e.st.burn = (e.st.burn + st.burn).min(8.0);
+        e.st.burn_t = 3.0;
+    }
+    if st.poison > 0.0 {
+        e.st.poison = (e.st.poison + st.poison).min(8.0);
+        e.st.poison_t = 4.0;
+    }
+    if st.slow > 0.0 {
+        e.st.slow = e.st.slow.max(st.slow.min(0.8));
+        e.st.slow_t = e.st.slow_t.max(1.2);
+    }
+    if st.stun > 0.0 {
+        // Los grandes (jefes), menos.
+        e.st.stun_t = e.st.stun_t.max(st.stun * if e.boss { 0.35 } else { 1.0 });
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -176,6 +234,8 @@ pub struct Shot {
     pub typ: String,
     pub pierce: i32,
     pub hit: Vec<u32>,
+    /// Los números del ataque (para sus estados).
+    pub st: MoveStats,
 }
 
 #[derive(Clone, Debug)]
@@ -242,6 +302,7 @@ pub struct World {
     seed: u32,
     pub datos: Rc<Datos>,
     pub map: Map,
+    pub dir: Director,
 }
 
 pub const PLAYER_R: f32 = 12.0;
@@ -311,6 +372,7 @@ impl World {
             banner: None,
             spawn_off: false,
             next_id: 1,
+            dir: Director::default(),
             map: Map::new(seed as i32, (Rng::new(seed ^ 0x9e37).below(BIOMES as usize)) as usize),
             rng: Rng::new(seed),
             seed,
@@ -337,9 +399,12 @@ impl World {
         self.use_moves();
         self.move_shots();
         self.collect();
+        let frac = self.player.hp / self.player.hp_max;
+        self.dir.update(DT, self.time, frac, self.player.level);
         if self.player.hp <= 0.0 {
             self.player.hp = 0.0;
             self.over = true;
+            self.dir.note_fall(); // (para cuando haya revivir: el director baja la presión)
         }
         if self.pending_levels > 0 && self.offer.is_none() && !self.over {
             self.pending_levels -= 1;
@@ -385,6 +450,10 @@ impl World {
                 let mut e = self.make_enemy(&b.foe, pos, c.boss_hp, c.boss_dmg, 1.0, c.xp);
                 e.boss = true;
                 e.r = BOSS_R;
+                // Los jefes: su vida va con tu nivel (lvHp), sin la parte del director ni «defensa».
+                e.hp_max = (b.foe.hp * c.boss_hp * self.dir.lv_hp()).round();
+                e.hp = e.hp_max;
+                e.def_k = 1.0;
                 e.xp = b.foe.xp;
                 // Todos los jefes disparan (su firma propia llega en otra fase).
                 e.ranged = e.range > 0.0;
@@ -458,7 +527,8 @@ impl World {
         let id = self.next_id;
         self.next_id += 1;
         let shot_cd = f.shot_cd.max(0.5);
-        let hp = (f.hp * hp_k).round().max(1.0);
+        let hp = (f.hp * hp_k * self.dir.hp_part()).round().max(1.0);
+        let dmg_k = dmg_k * self.dir.dmg();
         Enemy {
             id,
             pos,
@@ -481,6 +551,10 @@ impl World {
             boss: false,
             elite: false,
             r: ENEMY_R,
+            def_k: self.dir.def_k(),
+            hit_t0: None,
+            dmg_in: 0.0,
+            st: Status::default(),
         }
     }
 
@@ -494,15 +568,53 @@ impl World {
             let dist = d.len();
             e.face = d.norm();
             // Los de distancia se paran a ~80 % de su alcance y disparan; el resto persigue.
-            if !(e.ranged && dist < e.range * 0.8) {
-                let st = e.face.scale(e.speed * DT);
+            // Estados: quemadura y veneno quitan vida cada poco; ralentizar baja la velocidad; aturdido no se mueve.
+            let lvl = self.player.level as f32;
+            if e.st.slow_t > 0.0 {
+                e.st.slow_t -= DT;
+                if e.st.slow_t <= 0.0 {
+                    e.st.slow = 0.0;
+                }
+            }
+            if e.st.burn > 0.0 {
+                e.st.burn_t -= DT;
+                e.st.burn_tick -= DT;
+                if e.st.burn_tick <= 0.0 {
+                    e.st.burn_tick = 0.5;
+                    let d = 1.6 * e.st.burn * (1.0 + lvl * 0.06);
+                    e.hp -= d;
+                    e.dmg_in += d;
+                }
+                if e.st.burn_t <= 0.0 {
+                    e.st.burn = 0.0;
+                }
+            }
+            if e.st.poison > 0.0 {
+                e.st.poison_t -= DT;
+                e.st.poison_tick -= DT;
+                if e.st.poison_tick <= 0.0 {
+                    e.st.poison_tick = 0.6;
+                    let d = pct_hp(e.hp_max) * 0.012 * if e.boss { 0.25 } else { 1.0 } * e.st.poison + 1.0;
+                    e.hp -= d;
+                    e.dmg_in += d;
+                }
+                if e.st.poison_t <= 0.0 {
+                    e.st.poison = 0.0;
+                }
+            }
+            let stunned = e.st.stun_t > 0.0;
+            if stunned {
+                e.st.stun_t -= DT;
+            }
+            if !stunned && !(e.ranged && dist < e.range * 0.8) {
+                let st = e.face.scale(e.speed * (1.0 - e.st.slow) * DT);
                 let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
                 e.pos = V2::new(x, y);
             }
             e.flash = (e.flash - DT).max(0.0);
             e.touch_cd = (e.touch_cd - DT).max(0.0);
             let taken = if e.physical { tph } else { tsp };
-            if e.ranged {
+            if e.ranged && !stunned {
                 e.cd -= DT;
                 if e.cd <= 0.0 && dist < e.range {
                     e.cd = e.shot_cd;
@@ -577,6 +689,7 @@ impl World {
         let pp = self.player.pos;
         let near = self.enemies.iter().map(|e| (e.pos.sub(pp).len(), e.pos)).min_by(|a, b| a.0.total_cmp(&b.0));
         let datos = self.datos.clone();
+        let now = self.time;
         for i in 0..self.player.moves.len() {
             self.player.moves[i].cd -= DT;
             if self.player.moves[i].cd > 0.0 {
@@ -614,6 +727,7 @@ impl World {
                         typ: m.typ.clone(),
                         pierce: st.pierce as i32,
                         hit: vec![],
+                        st,
                     });
                 }
                 continue;
@@ -629,8 +743,7 @@ impl World {
                 if arc < TAU && off.abs() > arc / 2.0 {
                     continue;
                 }
-                e.hp -= dmg * datos.type_mult(&m.typ, &e.types);
-                e.flash = 0.1;
+                hit_enemy(e, dmg * datos.type_mult(&m.typ, &e.types), now, &st);
                 if st.knock > 0.0 && !e.boss {
                     e.pos = e.pos.add_scaled(d.norm(), st.knock * 0.15);
                 }
@@ -645,6 +758,7 @@ impl World {
 
     fn move_shots(&mut self) {
         let datos = self.datos.clone();
+        let now = self.time;
         for s in &mut self.shots {
             s.pos = s.pos.add_scaled(s.vel, DT);
             s.life -= DT;
@@ -656,8 +770,7 @@ impl World {
                     break;
                 }
                 if e.hp > 0.0 && !s.hit.contains(&e.id) && s.pos.sub(e.pos).len() < s.r + e.r {
-                    e.hp -= s.dmg * datos.type_mult(&s.typ, &e.types);
-                    e.flash = 0.1;
+                    hit_enemy(e, s.dmg * datos.type_mult(&s.typ, &e.types), now, &s.st);
                     s.hit.push(e.id);
                     s.pierce -= 1;
                     if s.pierce < 0 {
@@ -670,6 +783,9 @@ impl World {
         let before = self.enemies.len();
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
             self.gems.push(Gem { pos: e.pos, xp: e.xp });
+            if let (false, Some(t0)) = (e.boss, e.hit_t0) {
+                self.dir.kill(e.hp_max, e.dmg_in, now - t0);
+            }
         }
         self.enemies.retain(|e| e.hp > 0.0);
         self.kills += (before - self.enemies.len()) as u32;
@@ -798,6 +914,10 @@ mod tests {
             boss: false,
             elite: false,
             r: ENEMY_R,
+            def_k: 1.0,
+            hit_t0: None,
+            dmg_in: 0.0,
+            st: Status::default(),
         }
     }
 
@@ -1002,6 +1122,48 @@ mod tests {
         assert_eq!(b.dex, b0.foe.dex);
         assert!(b.hp_max >= b0.foe.hp);
         assert_eq!(w.banner.as_ref().map(|b| b.0.clone()), Some(b0.foe.name.clone()));
+    }
+
+    #[test]
+    fn ascuas_quema() {
+        // Charmander (Ascuas: burn 1): el enemigo sigue perdiendo vida tras el golpe.
+        let d = Rc::new(datos::real());
+        let mut w = World::new(15, d.clone(), 4);
+        assert_eq!(w.player.moves[0].id, "ember");
+        w.spawn_off = true;
+        w.enemies.push(foe(100.0, 5000.0, 0.0));
+        for _ in 0..40 {
+            w.step(quieto());
+        }
+        assert!(w.enemies[0].st.burn > 0.0, "no quemó");
+        w.player.moves.clear();
+        w.shots.clear();
+        let hp = w.enemies[0].hp;
+        for _ in 0..60 {
+            w.step(quieto());
+        }
+        assert!(w.enemies[0].hp < hp, "la quemadura no hizo daño");
+    }
+
+    #[test]
+    fn ralentizar_y_aturdir() {
+        let mut e = foe(0.0, 100.0, 50.0);
+        let st = MoveStats { slow: 0.5, stun: 1.0, ..Default::default() };
+        hit_enemy(&mut e, 1.0, 0.0, &st);
+        assert_eq!(e.st.slow, 0.5);
+        assert_eq!(e.st.stun_t, 1.0);
+        let mut b = foe(0.0, 100.0, 50.0);
+        b.boss = true;
+        hit_enemy(&mut b, 1.0, 0.0, &st);
+        assert!((b.st.stun_t - 0.35).abs() < 1e-6);
+        // Un aturdido no se mueve.
+        let mut w = nueva(16);
+        w.spawn_off = true;
+        w.player.moves.clear();
+        e.pos = V2::new(200.0, 0.0);
+        w.enemies.push(e);
+        w.step(quieto());
+        assert_eq!(w.enemies[0].pos.x, 200.0);
     }
 
     #[test]

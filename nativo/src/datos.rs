@@ -95,6 +95,11 @@ pub struct MoveStats {
     pub radius: f32,
     pub arc: f32,
     pub knock: f32,
+    /// Estados que pone al golpear (cargas de quemadura y veneno, fracción de ralentización, segundos de aturdir).
+    pub burn: f32,
+    pub poison: f32,
+    pub slow: f32,
+    pub stun: f32,
 }
 
 /// Un punto de la curva de la horda (`CURVE` de export_nativo.cjs): multiplicadores por reloj.
@@ -218,6 +223,10 @@ impl Datos {
                             radius: f(l, "radius"),
                             arc: f(l, "arc"),
                             knock: f(l, "knock"),
+                            burn: f(l, "burn"),
+                            poison: f(l, "poison"),
+                            slow: f(l, "slow"),
+                            stun: f(l, "stun"),
                         })
                         .collect()
                 })
