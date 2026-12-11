@@ -268,7 +268,7 @@ impl Player {
     pub fn buff_k(&self, stat: &str) -> f32 {
         self.buffs.iter().filter(|b| b.stat == stat && b.n > 0).map(|b| b.n as f32 * b.amount).sum()
     }
-    fn add_buff(&mut self, stat: &str, amount: f32, dur: f32, stacks: u32, src: &str) {
+    pub(super) fn add_buff(&mut self, stat: &str, amount: f32, dur: f32, stacks: u32, src: &str) {
         if !["atk", "patk", "satk", "spd", "def", "regen"].contains(&stat) {
             return;
         }
@@ -435,6 +435,12 @@ impl World {
             self.st_end(ei, kk);
         }
         let mut crit = crit;
+        // Marca X: el siguiente golpe, crítico seguro.
+        if self.enemies[ei].st_has(super::estados::K::MarkX) {
+            crit = true;
+            self.st_end(ei, super::estados::K::MarkX);
+        }
+        self.last_hit = Some(self.enemies[ei].id);
         if !c.sub {
             k *= self.mech_k(c, ei, base * k);
             let x = self.mech_crit(c, ei);
@@ -1014,7 +1020,7 @@ impl World {
     }
 
     /// Embestida: cruzas hacia el enemigo golpeando lo del camino; invulnerable un momento.
-    fn dash(&mut self, c: &Rc<Cast>, aim: f32) {
+    pub(super) fn dash(&mut self, c: &Rc<Cast>, aim: f32) {
         let s = c.st;
         let from = self.player.pos;
         let dir = V2::from_angle(aim);
@@ -1402,7 +1408,9 @@ impl World {
                     *tgt = None;
                 } else {
                     *look -= DT;
-                    if *look <= 0.0 {
+                    if let Some(t) = self.mech_ally_target(&c) {
+                        *tgt = Some(t);
+                    } else if *look <= 0.0 {
                         *look = 0.15;
                         // El más cercano al aliado a menos de 170, sin alejarse más de 260 de ti.
                         let mut best = None;

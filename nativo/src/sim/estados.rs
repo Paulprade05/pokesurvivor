@@ -26,6 +26,7 @@ pub enum K {
     Wet,
     Slip,
     Mark,
+    MarkX,
     Curse,
     Vuln,
     Sacred,
@@ -35,7 +36,7 @@ pub enum K {
     Pins,
     Bpoison,
 }
-pub const N_KINDS: usize = 25;
+pub const N_KINDS: usize = 26;
 
 impl K {
     /// Inmovilizan (tras soltarse, 1,2 s sin volver a quedar inmóvil).
@@ -381,7 +382,7 @@ impl World {
         let mut n = (e.st.burn > 0.0) as u32 + (e.st.poison > 0.0) as u32 + (e.st.slow > 0.0) as u32 + (e.st.stun_t > 0.0) as u32;
         if let Some(s) = &e.sts {
             for (j, x) in s.s.iter().enumerate() {
-                if x.is_some() && j != K::Freeze as usize && j != K::Sleep as usize && j != K::Mark as usize {
+                if x.is_some() && j != K::Freeze as usize && j != K::Sleep as usize && j != K::Mark as usize && j != K::MarkX as usize {
                     n += 1;
                 }
             }
@@ -855,6 +856,7 @@ const KINDS: [K; N_KINDS] = [
     K::Wet,
     K::Slip,
     K::Mark,
+    K::MarkX,
     K::Curse,
     K::Vuln,
     K::Sacred,

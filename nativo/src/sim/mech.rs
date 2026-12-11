@@ -69,7 +69,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)),
         }
     }
 
@@ -83,7 +83,7 @@ impl World {
             "mist-ball" => Some(MxShot { tag: "mist", ..Default::default() }),
             "sludge" | "acid-spray" | "mud-shot" => Some(MxShot { tag: "hit", ..Default::default() }),
             "bone-club" => Some(MxShot { tag: "plant", ..Default::default() }),
-            "gust" | "air-slash" => Some(MxShot { tag: "hit", ..Default::default() }),
+            "gust" | "air-slash" | "signal-beam" | "pin-missile" => Some(MxShot { tag: "hit", ..Default::default() }),
             "feather-dance" => Some(MxShot { tag: "fd", ..Default::default() }),
             _ => None,
         }
@@ -149,9 +149,7 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                if !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) {
-                    self.volador_shot_hit(p, ei);
-                }
+                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei);
             }
         }
     }
@@ -167,7 +165,9 @@ impl World {
     }
 
     /// Tras un golpe directo suyo (M.after).
-    pub(super) fn mech_after(&mut self, _c: &Cast, _ei: usize, _d: f32, _crit: bool) {}
+    pub(super) fn mech_after(&mut self, c: &Cast, ei: usize, _d: f32, _crit: bool) {
+        self.bicho_after(c, ei);
+    }
 
     /// Un paso de un campo propio → true: se acaba.
     pub(super) fn mech_field(&mut self, f: &mut Field) -> bool {
@@ -201,6 +201,11 @@ impl World {
             "tor" => self.tor_upd(f, &mut mx),
             "aa" => self.aa_upd(f, &mut mx),
             "birds" => self.birds_upd(f, &mut mx),
+            "tie" => self.tie_upd(f, &mut mx),
+            "web" => self.web_upd(f, &mut mx),
+            "horn" => self.horn_upd(f, &mut mx),
+            "back" => self.back_upd(f, &mut mx),
+            "hive" => self.hive_upd(f, &mut mx),
             _ => false,
         };
         f.kind = FieldKind::Mx(mx);
@@ -342,6 +347,24 @@ impl World {
                         out.push((Look::Arc { pos: V2::new(p.x, p.y - h), r: 8.0, dir: -PI / 2.0, arc: 2.4 }, if f.c.evolved { "dark".into() } else { "flying".into() }, 0.95));
                     }
                 }
+                "tie" => {
+                    let mut ps: Vec<V2> = mx.pts.iter().map(|p| p.0).collect();
+                    ps.extend(mx.ids.iter().filter_map(|&id| self.enemies.iter().find(|e| e.id == id && e.hp > 0.0)).map(|e| V2::new(e.pos.x, e.pos.y - e.r)));
+                    for k in 0..ps.len().saturating_sub(1) {
+                        out.push((Look::Line { a: ps[k], b: ps[k + 1], w: 1.5 }, "normal".into(), 0.85 * fade));
+                    }
+                }
+                "web" => {
+                    out.push((Look::Disc { pos: f.pos, r: f.r }, "normal".into(), 0.12 * fade));
+                    for k in 0..6 {
+                        let a = k as f32 / 6.0 * PI;
+                        let d = V2::new(a.cos() * f.r, a.sin() * f.r * 0.6);
+                        out.push((Look::Line { a: f.pos.sub(d), b: f.pos.add_scaled(d, 1.0), w: 1.0 }, "normal".into(), 0.6 * fade));
+                    }
+                    out.push((Look::Ring { pos: f.pos, r: f.r * 0.5, w: 1.0 }, "normal".into(), 0.6 * fade));
+                }
+                "horn" => out.push((Look::Rect { pos: f.pos, hw: 6.0, hh: 1.5 }, "electric".into(), 0.4)),
+                "hive" => out.push((Look::Disc { pos: V2::new(f.pos.x, f.pos.y - 10.0), r: 8.0 }, "electric".into(), 0.9 * fade)),
                 "xz" => {
                     let a = ((f.life - f.t) * 2.0).min(f.t * 8.0).clamp(0.0, 1.0);
                     for b in [mx.a + 0.785, mx.a - 0.785] {

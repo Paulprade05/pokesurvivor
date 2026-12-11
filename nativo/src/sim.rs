@@ -35,6 +35,7 @@ mod mech_psiquico;
 mod mech_veneno;
 mod mech_tierra;
 mod mech_volador;
+mod mech_bicho;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -530,6 +531,10 @@ pub struct World {
     pub force_crit: bool,
     pub in_shot: bool,
     pub mx_seq: u32,
+    /// El último enemigo al que le diste (uqLast), pasadas de Ida y Vuelta y lo que ha curado Picadura este segundo.
+    pub last_hit: Option<u32>,
+    pub uq_pass: u32,
+    pub bite: (f32, f32),
 }
 
 /// Lo que dice el aviso grande.
@@ -648,6 +653,9 @@ impl World {
             force_crit: false,
             in_shot: false,
             mx_seq: 0,
+            last_hit: None,
+            uq_pass: 0,
+            bite: (0.0, 0.0),
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
