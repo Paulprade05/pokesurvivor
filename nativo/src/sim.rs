@@ -25,8 +25,10 @@
 //! El bioma empieza en el Bosque Umbrío y cambia cada 240 s, como la web.
 
 mod ataques;
+mod horda;
 mod jefes;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
+pub use horda::FoeAi;
 pub use jefes::{BossAi, Hazard};
 
 use crate::datos::{self, Datos, MoveStats};
@@ -268,6 +270,8 @@ pub struct Enemy {
     pub bs: Option<BossState>,
     /// Sólo los jefes: su cabeza (ataques de cerca y de lejos, salto...).
     pub ai: Option<BossAi>,
+    /// Su personalidad (horda.rs): escudo, embestida, mecha, ayudantes...
+    pub fa: FoeAi,
 }
 
 /// Lo de un jefe (2.0, bloque 3 de la web): fases con un momento intocable entre una y otra (la última, furia),
@@ -368,6 +372,16 @@ fn hit_enemy(e: &mut Enemy, raw: f32, now: f32, st: &MoveStats) {
                 d = (e.hp - th).max(0.0);
                 b.shift = true;
             }
+        }
+    }
+    // Escudo (escudero): absorbe primero.
+    if e.fa.shield > 0.0 {
+        let a = e.fa.shield.min(d);
+        e.fa.shield -= a;
+        d -= a;
+        if d <= 0.0 {
+            e.flash = 0.05;
+            return;
         }
     }
     e.hp -= d;
@@ -500,7 +514,6 @@ const BOSS_LATE: f32 = 60.0;
 /// Con jefe vivo, la horda sale al 25 % y da 2,5 veces su experiencia (FIGHT_XP).
 const FIGHT_RATE: f32 = 0.25;
 const FIGHT_XP: f32 = 2.5;
-const FOE_SHOT_SPEED: f32 = 160.0;
 
 /// Experiencia para pasar del nivel `level` al siguiente (`Player.xpFor` de la web).
 pub fn xp_for(level: u32) -> f32 {
@@ -603,6 +616,7 @@ impl World {
         self.move_player(input);
         self.spawn();
         self.boss_ai();
+        self.horde_ai();
         self.move_enemies();
         self.tick_hazards();
         self.use_moves();
@@ -857,7 +871,9 @@ impl World {
         let physical = mon.is_none_or(|p| p.side() == "physical");
         let id = self.next_id;
         self.next_id += 1;
-        let shot_cd = f.shot_cd.max(0.5);
+        let shot_cd = if f.shot_cd > 0.0 { f.shot_cd } else { 2.0 };
+        let cd = 0.3 + self.rng.next_f32() * (shot_cd - 0.3).max(0.0);
+        let skill_cd = 1.0 + self.rng.next_f32() * 3.0;
         let hp = (f.hp * hp_k * self.dir.hp_part()).round().max(1.0);
         let dmg_k = dmg_k * self.dir.dmg();
         Enemy {
@@ -876,7 +892,7 @@ impl World {
             shot_dmg: f.shot_dmg * dmg_k,
             shot_cd,
             range: f.range,
-            cd: shot_cd * 0.5,
+            cd,
             physical,
             touch_cd: 0.0,
             boss: false,
@@ -891,6 +907,14 @@ impl World {
             kv: V2::default(),
             bs: None,
             ai: None,
+            fa: FoeAi {
+                behavior: f.behavior.clone(),
+                fan_n: f.fan_n,
+                zones: f.zones,
+                minion: f.minion,
+                skill_cd,
+                ..Default::default()
+            },
         }
     }
 
@@ -902,10 +926,6 @@ impl World {
         let mut foe_shots = std::mem::take(&mut self.foe_shots);
         let mut enemies = std::mem::take(&mut self.enemies);
         for e in &mut enemies {
-            let d = pp.sub(e.pos);
-            let dist = d.len();
-            e.face = d.norm();
-            // Los de distancia se paran a ~80 % de su alcance y disparan; el resto persigue.
             // Estados: quemadura y veneno quitan vida cada poco; ralentizar baja la velocidad; aturdido no se mueve.
             let lvl = self.player.level as f32;
             if e.st.slow_t > 0.0 {
@@ -944,14 +964,8 @@ impl World {
             if stunned {
                 e.st.stun_t -= DT;
             }
-            // Los jefes se mueven con su cabeza (jefes.rs); en el aire, ni empujón ni toque.
-            let boss_ai = e.ai.is_some();
+            // Se mueven con su cabeza (jefes.rs y horda.rs); en el aire, ni empujón ni toque.
             let airborne = e.ai.as_ref().is_some_and(|a| a.jump.is_some());
-            if !stunned && !boss_ai && !(e.ranged && dist < e.range * 0.8) {
-                let st = e.face.scale(e.speed * (1.0 - e.st.slow) * DT);
-                let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
-                e.pos = V2::new(x, y);
-            }
             // Empujón de los golpes (enemy.js: kx, ky; se frena ×0,0015 por segundo).
             if e.kv.len() > 1.0 && !airborne {
                 let st = e.kv.scale(DT);
@@ -962,21 +976,6 @@ impl World {
             e.flash = (e.flash - DT).max(0.0);
             e.touch_cd = (e.touch_cd - DT).max(0.0);
             let typ = e.types.first().cloned().unwrap_or_default();
-            if e.ranged && !stunned && !boss_ai {
-                e.cd -= DT;
-                if e.cd <= 0.0 && dist < e.range {
-                    e.cd = e.shot_cd;
-                    foe_shots.push(FoeShot {
-                        pos: e.pos,
-                        vel: e.face.scale(FOE_SHOT_SPEED),
-                        life: 2.4,
-                        dmg: e.shot_dmg,
-                        r: 7.0,
-                        typ: typ.clone(),
-                        physical: e.physical,
-                    });
-                }
-            }
             // Toque: como combat.js, cada enemigo pega como mucho cada 0,55 s.
             if can_hurt && !airborne && e.touch_cd <= 0.0 && pp.sub(e.pos).len() < PLAYER_R + e.r {
                 e.touch_cd = 0.55;
@@ -1269,6 +1268,7 @@ mod tests {
             kv: V2::default(),
             bs: None,
             ai: None,
+            fa: FoeAi::default(),
         }
     }
 
@@ -1385,6 +1385,7 @@ mod tests {
         w.player.moves.clear();
         let mut e = foe(150.0, 100.0, 40.0);
         e.ranged = true;
+        e.fa.behavior = "ranged".into();
         e.range = 200.0;
         e.shot_dmg = 7.0;
         e.shot_cd = 1.0;

@@ -1795,6 +1795,7 @@ mod tests {
         e.hp_max = 1e6;
         e.dmg = 0.0;
         e.speed = 0.0;
+        e.fa.behavior = "chase".into();
         // Sin tipo: que ninguna tabla deje un ataque a ×0.
         e.types.clear();
         let id = e.id;

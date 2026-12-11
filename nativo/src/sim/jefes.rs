@@ -37,6 +37,8 @@ fn kit(t: &str) -> Option<[&'static str; 3]> {
 
 /// Las marcas de un grupo golpean como mucho una vez cada GRP_GAP s (hazards.js).
 const GRP_GAP: f32 = 0.45;
+/// Grupo de todos los avisos de enemigos normales (en la web, -1): como mucho un golpe cada 0,45 s.
+pub const GRP_FOES: u32 = u32::MAX;
 /// Tope de disparos en el aire (Projectiles.count > 480).
 const MAX_FOE_SHOTS: usize = 480;
 
@@ -174,7 +176,7 @@ impl BossAi {
 }
 
 /// G.U.hash de la web (determinista 2D → [0,1)).
-fn hash(x: i32, y: i32, seed: i32) -> f32 {
+pub(super) fn hash(x: i32, y: i32, seed: i32) -> f32 {
     let mut h = (x.wrapping_mul(374761393)) ^ (y.wrapping_mul(668265263)) ^ (seed.wrapping_mul(2246822519u32 as i32));
     h = (h ^ ((h as u32 >> 13) as i32)).wrapping_mul(1274126177);
     h ^= (h as u32 >> 16) as i32;
@@ -287,7 +289,7 @@ impl World {
         }
     }
 
-    fn fx_ring(&mut self, pos: V2, r: f32, typ: &str) {
+    pub(super) fn fx_ring(&mut self, pos: V2, r: f32, typ: &str) {
         if self.fx.len() < 400 {
             self.fx.push(Fx { kind: super::ataques::FxKind::Ring { r0: 4.0, r }, pos, t: 0.0, life: 0.35, typ: typ.to_string() });
         }
@@ -745,7 +747,7 @@ impl World {
     }
 
     /// Hacia dónde va el jugador (px/s), para apuntar por delante.
-    fn player_vel(&self) -> V2 {
+    pub(super) fn player_vel(&self) -> V2 {
         let p = &self.player;
         if p.moving { p.face.scale(p.speed * p.spd_mul()) } else { V2::default() }
     }
@@ -817,6 +819,10 @@ impl World {
             }
         }
         for e in &self.enemies {
+            // Escudo de un escudero: aro azul.
+            if e.fa.shield > 0.0 {
+                out.push((Look::Ring { pos: e.pos, r: e.r + 5.0, w: 2.0 }, "ice".into(), 0.3));
+            }
             if let Some(ai) = &e.ai {
                 if ai.tell > 0.0 {
                     let t = e.types.first().cloned().unwrap_or_default();
