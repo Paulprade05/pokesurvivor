@@ -56,6 +56,7 @@ G.Pickups = (() => {
     if (list.some(p => p.id === id)) return;
     const o = orb(kind, x, y, value);
     o.id = id;
+    if (id >= nextId) nextId = id + 1;     // (bloque 8: si pasas a ser el anfitrión, los nuevos no repiten número)
     list.push(o);
   }
 

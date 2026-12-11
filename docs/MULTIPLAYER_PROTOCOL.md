@@ -179,3 +179,22 @@ portrait, so views differ). `readState` clamps them to 0..5000 and older clients
 simply do not send them (0). The host uses them in `spawner.js` to place
 spawns outside every player's own view (`ringPoint`, `seenByAnyone`); for a
 player without them it assumes the long side of its own view in both axes.
+
+# Host migration (block 8, 2026-12-11)
+
+When the host leaves mid-run, the game no longer ends for everyone:
+
+- **Leaving on purpose:** `leave()` sends the host event `['nh', successorUid]` instead of `['ov', {why:'host'}]`.
+  The successor is the first room member (join order) that is still connected, responding and `direct`.
+  An older client does not know `nh`; it keeps waiting and falls back to "lost connection to the host".
+- **Dropping out:** guests wait `GRACE_MS` as before, but every 5 s they read `rooms/{id}/host`; if the room is
+  gone (the host's `onDisconnect` removed it) they stop waiting. Each guest picks the same successor: the first
+  member (excluding past hosts) that appeared in the host's last frame `p` (within 3 s), or itself.
+- **Switch:** the successor writes `rooms/{oldId}-{uid8}` with `host`, `open:false` and every remaining member in
+  `m` (allowed by the current rules: a new room whose `host` is the writer). Followers poll that room's `host`
+  (readable by anyone signed in) for up to 40 s and move to it; signalling then runs as with any room.
+- **State:** the successor turns its enemy copies into real enemies (`EnemyMgr.promoteRemote`: same ids, HP,
+  behaviour; speed and XP from the clock), skips past calendar bosses (`Spawner.adopt`) and keeps the team clock,
+  level and XP it already had from the host. Enemy and pickup id counters are bumped above every id seen from the
+  old host, so new ids never collide with the copies other players hold.
+- Not possible inside a rift arena or the Judgment (host-only state): the run ends as before.

@@ -748,6 +748,14 @@ G.I18n.add({
   'Hay una versión nueva del juego: actualizando en {x} s…': 'A new version of the game is out: updating in {x} s…',
   'Actualización obligatoria: tu partida se guarda y el juego se recarga en {x} s…': 'Required update: your run is saved and the game reloads in {x} s…',
   'No se pudo conectar (reintentando…)': 'Could not connect (retrying…)',
+  // (Bloque 8, 11-12-2026) Cambio de anfitrión y avisos de conexión directa.
+  'Sin conexión directa (reintentando…)': 'No direct connection (retrying…)',
+  'Tu red (o la del anfitrión) no permite conexión directa.': 'Your network (or the host\'s) doesn\'t allow a direct connection.',
+  'Tu red (o la de {name}) no permite conexión directa.': 'Your network (or {name}\'s) doesn\'t allow a direct connection.',
+  'El juego conecta los navegadores sin servidor intermedio y algunas redes no lo dejan (datos móviles, redes de empresa o de universidad). Prueba: otra wifi, quitar la VPN o el ahorro de datos, o pasar de datos a wifi. Se reintenta solo.':
+    'The game connects browsers directly, without a relay server, and some networks block it (mobile data, work or university networks). Try another Wi-Fi, turning off your VPN or data saver, or switching from mobile data to Wi-Fi. It retries on its own.',
+  '{x} se ha ido: ahora eres el anfitrión': '{x} left: you are the host now',
+  '{x} se ha ido: {x} es el anfitrión': '{x} left: {x} is the host now',
   'No se puede conectar con algún amigo: su red (o la tuya) no deja jugar en grupo. Probad con otra wifi o datos móviles; se reintenta solo.':
     "Can't connect to one of your friends: their network (or yours) doesn't allow group play. Try another Wi-Fi or mobile data; it retries automatically.",
   'Ahora mismo no se pueden crear cuentas nuevas. Si ya tienes cuenta, entra normal; si no, puedes jugar como invitado.':

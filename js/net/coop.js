@@ -115,6 +115,7 @@ G.Coop = (() => {
 
   function end() {
     for (const u of [...graceT.keys()]) stopGrace(u);
+    clearTimeout(probeT); aliveAt.clear(); pastHosts.clear(); moving = false;
     active = false; host = false; local = null;
     mates.clear(); outEv = []; waiting = new Set(); holds = new Set(); holdAt.clear(); slowHold.clear();
   }
@@ -123,8 +124,11 @@ G.Coop = (() => {
   function leave() {
     if (!active) return;
     if (host) {
-      // Si se va el anfitrión, la partida termina para todos.
-      emit(['ov', Object.assign(api.summary ? api.summary() : {}, { why: 'host' })]);
+      // (Bloque 8, 11-12-2026) Si se va el anfitrión, sigue el siguiente ('nh': cambio de anfitrión). Sólo si no hay
+      //  nadie con quien seguir, o estáis en la grieta o en la Sentencia (no se pueden pasar), acaba para todos.
+      const next = canMove() ? successorAsHost() : null;
+      if (next) emit(['nh', next]);
+      else emit(['ov', Object.assign(api.summary ? api.summary() : {}, { why: 'host' })]);
       flushAll();
     } else {
       outEv.push(['bye']);
@@ -314,22 +318,149 @@ G.Coop = (() => {
     if (mode === 'failed' && ours) {
       if (graceT.has(u)) return;                  // ya se le está esperando
       if (host) G.Spawner.say(nameOf(u) + ': reconectando…', 3);
-      graceT.set(u, setTimeout(() => {
-        graceT.delete(u);
-        if (!active || G.Net.mode(u) === 'direct' || (host && !keeps(u))) return;   // volvió, o se fue ('bye')
-        if (host) G.Social.dropMember(u);         // no volvió: fuera de la sala
-        gone(u);
-      }, GRACE_MS));
+      startGrace(u);
+      if (!host) probeHost(u);
       return;
     }
     gone(u);
   });
 
+  function startGrace(u) {
+    if (graceT.has(u)) return;
+    graceT.set(u, setTimeout(() => {
+      graceT.delete(u);
+      if (!active || G.Net.mode(u) === 'direct' || (host && !keeps(u))) return;   // volvió, o se fue ('bye')
+      if (host) G.Social.dropMember(u);         // no volvió: fuera de la sala
+      gone(u);
+    }, GRACE_MS));
+  }
+
   function gone(u) {
     stopGrace(u);
     if (host) mateGone(u);
-    else if (u === hostUid) { const cb = api.lost; end(); if (cb) cb('Se ha perdido la conexión con el anfitrión.'); }
+    else if (u === hostUid) hostLost(u);
   }
+
+  // ---------------- cambio de anfitrión (bloque 8, 11-12-2026) ----------------
+  /*
+   * Antes, si el anfitrión se iba (o se le cortaba del todo), la partida acababa para todos. Ahora sigue el siguiente
+   * jugador de la sala (por orden de llegada): sus copias de los enemigos pasan a ser de verdad (mismos números), toma
+   * el reloj, el nivel y la experiencia que ya tenía del anfitrión, crea una sala nueva (G.Social.hostRoom) y los demás
+   * se conectan a él (G.Social.followRoom). Mientras, la partida de cada uno espera («esperando al anfitrión»).
+   *   · Se va a propósito: manda ['nh', siguiente] y ya está.
+   *   · Se corta: los demás le esperan como siempre (GRACE_MS), pero si su sala ya no existe (se cerró su navegador)
+   *     no se espera más. El siguiente sale de los que el anfitrión decía que seguían (aliveAt), igual para todos.
+   * Dentro de la grieta o en la Sentencia no se puede (arena y Arceus son sólo del anfitrión): acaba como antes.
+   * Sin probar con personas de verdad.
+   */
+  const aliveAt = new Map();            // invitado: uid -> cuándo salió por última vez en un envío del anfitrión
+  const pastHosts = new Set();          // anfitriones que ya se fueron en esta partida (no se vuelve a ellos)
+  let moving = false;                   // cambio de anfitrión en marcha
+  let probeT = 0;                       // invitado: mira si la sala del anfitrión sigue (se cortó o se fue)
+
+  const canMove = () => !(G.Rift && G.Rift.inArena) && !(G.Judgment && G.Judgment.active) && !!G.Social.room;
+
+  /** Anfitrión que se va: el primero de la sala (por orden) que sigue conectado y responde. */
+  function successorAsHost() {
+    for (const x of members) {
+      const m = x.uid !== me && mates.get(x.uid);
+      if (m && m.connected && !m.away && G.Net.mode(x.uid) === 'direct') return x.uid;
+    }
+    return null;
+  }
+
+  /** Invitado, con el anfitrión perdido: el primero de la sala que el anfitrión aún veía (o tú). */
+  function successorAsGuest() {
+    for (const x of members) {
+      if (x.uid === hostUid || pastHosts.has(x.uid)) continue;
+      if (x.uid === me) return me;
+      const m = mates.get(x.uid);
+      if (m && m.connected && lastHostAt - (aliveAt.get(x.uid) || -1e9) < 3000) return x.uid;
+    }
+    return null;
+  }
+
+  function lostHost() {
+    const cb = api.lost; end();
+    if (cb) cb('Se ha perdido la conexión con el anfitrión.');
+  }
+
+  /** Invitado: el anfitrión no está (se fue o no volvió). */
+  function hostLost(u) {
+    if (!active || moving) return;
+    const next = canMove() ? successorAsGuest() : null;
+    if (!next) { lostHost(); return; }
+    takeOver(next, u);
+  }
+
+  /** Invitado, esperando al anfitrión cortado: si su sala ya no existe, se ha ido de verdad (no hace falta esperar más). */
+  function probeHost(u) {
+    clearTimeout(probeT);
+    const id = G.Social.room && G.Social.room.id;
+    if (!active || host || u !== hostUid || !graceT.has(u) || !id) return;
+    probeT = setTimeout(async () => {
+      if (!active || host || u !== hostUid || !graceT.has(u)) return;
+      const alive = await G.Social.roomAlive(id);
+      if (!active || u !== hostUid || !graceT.has(u)) return;
+      if (alive === false) { stopGrace(u); hostLost(u); } else probeHost(u);
+    }, 5000);
+  }
+
+  async function takeOver(next, old) {
+    if (!active || moving || host) return;
+    moving = true;
+    pastHosts.add(old);
+    stopGrace(old);
+    hostUid = next;
+    members = members.filter(x => x.uid !== old);
+    const om = mates.get(old);
+    if (om && om.connected) { om.connected = false; G.Projectiles.clearOrbs(om.pl); om.pl.wardN = null; }
+    G.Spawner.say(next === me ? T('{x} se ha ido: ahora eres el anfitrión', om ? om.name : '?')
+                              : T('{x} se ha ido: {x} es el anfitrión', om ? om.name : '?', nameOf(next)), 3.5);
+    stalled = true; updateAway();
+    try {
+      if (next === me) {
+        const list = members.filter(x => x.uid === me || (mates.get(x.uid) && mates.get(x.uid).connected));
+        const id = await G.Social.hostRoom(list);
+        if (!active) return;
+        if (!id) { lostHost(); return; }
+        becomeHost(list);
+      } else {
+        const ok = await G.Social.followRoom(next);
+        if (!active) return;
+        if (!ok) { lostHost(); return; }
+        G.Net.open(G.Social.room.id, false, next);
+        lastHostAt = performance.now();
+      }
+    } finally { moving = false; }
+  }
+
+  /** Pasas a ser el anfitrión: el mundo es tuyo desde aquí. */
+  function becomeHost(list) {
+    host = true; local.coopHost = true;
+    const now = performance.now();
+    let n = 1;
+    for (const m of mates.values()) {
+      if (!m.connected) continue;
+      n++;
+      Object.assign(m, { seen: false, away: false, lastAt: now, q: [], flushT: 0, state: null });
+    }
+    beganAt = now;
+    waiting = new Set(); holds = new Set(); holdAt.clear(); slowHold.clear();
+    const t = api.team().time;
+    G.EnemyMgr.promoteRemote(t, scale(n));
+    if (G.Spawner.adopt) G.Spawner.adopt(t);
+    // Las cartas de nivel siguen la cuenta del anfitrión anterior (los demás ya la conocen).
+    levelSeq = Math.max(levelSeq, seenSeq); levelNow = local.level;
+    if (api.inLevelUp && api.inLevelUp() && doneSeq < seenSeq) waiting.add(me);
+    G.Net.open(G.Social.room.id, true, me);
+    G.Net.syncMembers(list.map(x => x.uid), true);
+    // A quien no se conecte en GRACE_MS se le da por ido (como un corte normal).
+    for (const x of list) if (x.uid !== me) startGrace(x.uid);
+    stalled = false; hostAway = false; updateAway();
+  }
+
+  const T = (es, ...v) => (G.I18n && G.I18n.f ? G.I18n.f(es, ...v) : v.reduce((s, x) => s.replace('{x}', x), es));
 
   /** Anfitrión: ¿`u` sigue en esta partida (aunque se esté reconectando)? */
   function keeps(u) { const m = active && host && mates.get(u); return !!(m && m.connected); }
@@ -469,7 +600,7 @@ G.Coop = (() => {
                    t1: (msg.tk || [])[0], t10: (msg.tk || [])[1], cboss: msg.cb });
     for (const u in msg.p || {}) {
       const m = mates.get(u);
-      if (m) m.pl.net = readState(msg.p[u]);
+      if (m) { m.pl.net = readState(msg.p[u]); aliveAt.set(u, lastHostAt); }
     }
     const now = performance.now();
     for (const a of msg.e || []) {
@@ -519,6 +650,8 @@ G.Coop = (() => {
       case 'ha': hostAway = !!ev[1]; updateAway(); break;
       case 'sh': api.shiny(ev[1]); break;
       case 'ov': { const cb = api.over; const d = ev[1]; end(); cb(d); break; }
+      // (Bloque 8) El anfitrión se va y sigue `ev[1]`. Una versión anterior no lo conoce (y se queda esperando).
+      case 'nh': if (typeof ev[1] === 'string' && ev[1] !== hostUid && members.some(x => x.uid === ev[1])) takeOver(ev[1], hostUid); break;
       case 'rift': case 'riftx': case 'arena': case 'aw': case 'al': G.Rift.onEvent(ev); break;
       // (26-10-2026) Viaje por la grieta: el anfitrión lo salta ('rk') y dónde aparecen los legendarios ('lgi').
       // (Bloque H de la 1.0) El anfitrión salta la llegada de los legendarios ('lk'). Una versión anterior no lo conoce.

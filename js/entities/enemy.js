@@ -1299,9 +1299,37 @@
       if (o.shiny) e.makeShiny();
       e.maxHp = o.hp; e.hp = o.hp;
       e.net = { x: o.x, y: o.y, vx: 0, vy: 0, age: 0, dir: 0, anim: 0, st: 0 };
+      // (Bloque 8, 11-12-2026) Los números nuevos, por encima de los del anfitrión: si este jugador pasa a ser el
+      //  anfitrión (G.Coop, cambio de anfitrión), sus enemigos nuevos no chocan con las copias que ya tienen los demás.
+      if (o.id >= nextId) nextId = o.id + 1;
       list.push(e);
       byId.set(e.id, e);
       return e;
+    }
+
+    /**
+     * (Bloque 8, 11-12-2026) Cambio de anfitrión: las copias pasan a ser enemigos de verdad (mismo número, sitio, vida y
+     * comportamiento). La copia no sabe su velocidad ni su experiencia: las del reloj `t` (G.Enemies), como uno nuevo.
+     * Los de tiro, con recarga y alcance de los normales. `n`: jugadores que quedan (vida y daño ya vienen del anfitrión).
+     */
+    function promoteRemote(t, n) {
+      const sc = G.Enemies.scale(t), xp = G.Enemies.xpAt(t);
+      const SHOOT = { ranged: 2.2, fan: 3, beamer: 4, zoner: 4.2, healer: 3.5, summoner: 7 };
+      for (const e of list) {
+        if (!e.remote) continue;
+        e.remote = false;
+        if (e.net) { e.x = e.net.x; e.y = e.net.y; }
+        e.net = null;
+        if (e.behavior === 'remote') e.behavior = e.def.behavior = 'chase';
+        e.spd = e.def.spd = Math.round((e.boss ? 62 : 72) * sc.spd * (e.behavior === 'tank' ? 0.7 : 1));
+        e.xp = Math.max(1, Math.round(xp * (e.boss ? 12 : e.champ ? 4 : 1) * (e.shiny ? 5 : 1)));
+        if (SHOOT[e.behavior] && !e.def.shotCd) {
+          e.def.shotCd = SHOOT[e.behavior]; e.def.shotDmg = Math.round(e.dmg * 0.8); e.def.range = 260;
+          e.shotCd = G.U.rand(0.3, e.def.shotCd);
+        }
+        e.coopN = n;
+        if (e.hp > e.maxHp) e.hp = e.maxHp;
+      }
     }
 
     // --- arena de la grieta ---
@@ -1553,7 +1581,7 @@
     /** (2.0, bloque 4) { vivos, atascados, bajoTierra, nadando } (curve.cjs lo apunta cada minuto). */
     function debugStats() { return G.EnemyAI.stats(list); }
 
-    return { clear, all, add, get, addRemote, removeRemote, stash, restore, clearRemote, update, drawables, queryCircle, rebuildGrid, bossAlive, shinies, bosses, nearestPlayer,
+    return { clear, all, add, get, addRemote, promoteRemote, removeRemote, stash, restore, clearRemote, update, drawables, queryCircle, rebuildGrid, bossAlive, shinies, bosses, nearestPlayer,
              debugStats, get count() { return list.length; } };
   })();
 })();
