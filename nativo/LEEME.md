@@ -1,18 +1,20 @@
 # PokéSurvivor nativo para Windows (prototipo, bloque 10)
 
-Estado: **prototipo**, 11-12-2026. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
+Estado: **ruta A en marcha** (el dueño eligió el 11-12-2026 pasar todo el juego a nativo hasta igualar la web; luego sólo se seguirá el nativo). Fase 0 (prototipo) y fase 1 (datos) hechas. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
 
 ## Qué es
 Un juego de Windows **sin navegador**: ventana Win32, dibujo por GPU con Direct2D, texto con DirectWrite,
 PNG con WIC y mando con XInput. Todo sale del crate `windows` 0.62.2, el mismo que ya usa `desktop-rust`
 (más `serde_json`): **ninguna librería nueva**.
 
-Hace una partida mínima para medir el camino nativo: Pikachu se mueve (WASD, flechas, stick o cruceta), salen
+Hace una partida mínima (desde la fase 1, con la horda de la web: quién sale, cuándo, vida, velocidad, daño y experiencia) para medir el camino nativo: Pikachu se mueve (WASD, flechas, stick o cruceta), salen
 Rattata y Pidgey cada vez más rápido y le persiguen, dispara solo al más cercano, sueltan gemas, sube de nivel
 (dispara más rápido) y al morir se reinicia con Intro o Start. Usa los sprites y los datos de la web
 (`assets/pokemon/*/Walk.png` y `js/data/sprites-meta.js`) sin copiarlos.
 
 ## Partes
+- `datos/juego.json`: los datos de `js/data` (Pokédex, ataques, enemigos, jefes, tipos, tienda, mejoras, textos en inglés...). **Generado** por `tools/export_nativo.cjs`, que lo llama `tools/build.js`: no se edita a mano.
+- `src/datos.rs`: lee ese JSON con tipos de Rust (fase 1 de la ruta A).
 - `src/sim.rs`: la simulación, paso fijo de 1/60 s, determinista (semilla). No sabe nada de Windows.
 - `src/meta.rs`: busca la carpeta del juego y lee `sprites-meta.js`.
 - `src/win.rs`: ventana, bucle, dibujo, teclado y mando (sólo en Windows).

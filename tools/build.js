@@ -81,3 +81,5 @@ fs.writeFileSync(OUT, html);
 const FORZAR = process.argv.includes('--forzar');
 fs.writeFileSync(path.join(ROOT, 'version.json'), JSON.stringify(Object.assign({ v: hash, at: new Date().toISOString() }, FORZAR ? { force: true } : {})) + '\n');
 console.log(`${FORZAR ? '[OBLIGATORIA] ' : ''}${SIN_SEO ? '[sin SEO] ' : ''}${EXPOSE ? '[SIN PROTEGER, sólo pruebas] ' : ''}ok: ${files.length} scripts · ${(joined.length / 1024).toFixed(0)} KB -> ${(min.length / 1024).toFixed(0)} KB (app.min.js?v=${hash})`);
+// Versión nativa de Windows (nativo/): los mismos datos del juego en JSON. Ver tools/export_nativo.cjs.
+execFileSync(process.execPath, [path.join(__dirname, 'export_nativo.cjs')], { stdio: 'inherit' });

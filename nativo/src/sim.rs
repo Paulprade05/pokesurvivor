@@ -3,8 +3,12 @@
 //!
 //! Es un núcleo mínimo (moverse, enemigos que persiguen, disparo automático al más
 //! cercano, gemas de experiencia y subir de nivel), no el combate de `js/systems/combat.js`.
+//! Desde la fase 1 los enemigos (quién sale, cuándo, vida, velocidad, daño y experiencia)
+//! salen de los datos de la web (`datos.rs`).
 //! Sirve para medir el camino nativo; el plan para portar el juego entero está en el vault
 //! («Versión nativa de Windows»).
+
+use crate::datos::{CastTier, Datos};
 
 pub const DT: f32 = 1.0 / 60.0;
 
@@ -67,10 +71,13 @@ pub struct Player {
     pub hp_max: f32,
     pub speed: f32,
     pub level: u32,
-    pub xp: u32,
+    pub xp: f32,
     pub shot_cd: f32,
     pub shot_every: f32,
     pub hurt: f32,
+    /// Invulnerable tras un golpe (s).
+    pub iframe: f32,
+    pub dex: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -79,8 +86,9 @@ pub struct Enemy {
     pub face: V2,
     pub hp: f32,
     pub speed: f32,
-    /// 0 = Rattata, 1 = Pidgey (sólo cambia el dibujo y la velocidad).
-    pub kind: u8,
+    pub dex: u32,
+    pub dmg: f32,
+    pub xp: f32,
     pub flash: f32,
 }
 
@@ -95,7 +103,7 @@ pub struct Shot {
 #[derive(Clone, Debug)]
 pub struct Gem {
     pub pos: V2,
-    pub xp: u32,
+    pub xp: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -110,6 +118,8 @@ pub struct World {
     spawn_cd: f32,
     rng: Rng,
     seed: u32,
+    cast: Vec<CastTier>,
+    start: (u32, f32, f32),
 }
 
 pub const PLAYER_R: f32 = 12.0;
@@ -119,26 +129,36 @@ pub const PICKUP_R: f32 = 48.0;
 const SPAWN_R: f32 = 420.0;
 const MAX_ENEMIES: usize = 400;
 
-pub fn xp_to_next(level: u32) -> u32 {
-    5 + level * 3
+/// Experiencia para pasar de nivel (provisional: la curva de la web llega en la fase 2).
+pub fn xp_to_next(level: u32) -> f32 {
+    10.0 + level as f32 * 8.0
 }
 
 impl World {
-    pub fn new(seed: u32) -> Self {
+    /// Partida nueva con el Pokémon `dex` (vida y velocidad de la Pokédex de la web).
+    pub fn new(seed: u32, datos: &Datos, dex: u32) -> Self {
+        let (hp, spd) = datos.poke(dex).map(|p| (p.hp, p.spd)).unwrap_or((100.0, 95.0));
+        Self::with(seed, datos.cast.clone(), (dex, hp, spd))
+    }
+
+    fn with(seed: u32, cast: Vec<CastTier>, start: (u32, f32, f32)) -> Self {
+        let (dex, hp, spd) = start;
         Self {
             time: 0.0,
             player: Player {
                 pos: V2::default(),
                 face: V2::new(0.0, 1.0),
                 moving: false,
-                hp: 100.0,
-                hp_max: 100.0,
-                speed: 95.0,
+                hp,
+                hp_max: hp,
+                speed: spd,
                 level: 1,
-                xp: 0,
+                xp: 0.0,
                 shot_cd: 0.0,
                 shot_every: 0.55,
                 hurt: 0.0,
+                iframe: 0.0,
+                dex,
             },
             enemies: Vec::new(),
             shots: Vec::new(),
@@ -148,6 +168,8 @@ impl World {
             spawn_cd: 0.5,
             rng: Rng::new(seed),
             seed,
+            cast,
+            start,
         }
     }
 
@@ -155,7 +177,7 @@ impl World {
     pub fn step(&mut self, input: Input) {
         if self.over {
             if input.restart {
-                *self = World::new(self.seed.wrapping_add(1));
+                *self = World::with(self.seed.wrapping_add(1), std::mem::take(&mut self.cast), self.start);
             }
             return;
         }
@@ -184,6 +206,7 @@ impl World {
             p.pos = p.pos.add_scaled(mv, p.speed * DT);
         }
         p.hurt = (p.hurt - DT).max(0.0);
+        p.iframe = (p.iframe - DT).max(0.0);
         p.shot_cd -= DT;
     }
 
@@ -195,33 +218,33 @@ impl World {
         // Cada vez salen más a menudo: 1 s al principio, 0,12 s a los 5 minutos.
         self.spawn_cd = (1.0 - self.time / 340.0).max(0.12);
         let a = self.rng.next_f32() * std::f32::consts::TAU;
-        let kind = if self.rng.next_f32() < 0.3 { 1 } else { 0 };
+        let t = self.time;
+        let list = self.cast.iter().rev().find(|c| c.from <= t).or(self.cast.first()).map(|c| c.list.as_slice()).unwrap_or(&[]);
+        if list.is_empty() {
+            return;
+        }
+        let f = &list[((self.rng.next_f32() * list.len() as f32) as usize).min(list.len() - 1)];
         let pos = self.player.pos.add_scaled(V2::new(a.cos(), a.sin()), SPAWN_R);
-        self.enemies.push(Enemy {
-            pos,
-            face: V2::new(0.0, 1.0),
-            hp: 18.0 + self.time / 20.0,
-            speed: if kind == 1 { 58.0 } else { 44.0 },
-            kind,
-            flash: 0.0,
-        });
+        self.enemies.push(Enemy { pos, face: V2::new(0.0, 1.0), hp: f.hp, speed: f.spd, dex: f.dex, dmg: f.dmg, xp: f.xp, flash: 0.0 });
     }
 
     fn move_enemies(&mut self) {
         let pp = self.player.pos;
-        let mut touched = false;
+        let mut hit = 0.0f32;
         for e in &mut self.enemies {
             let d = pp.sub(e.pos);
             e.face = d.norm();
             e.pos = e.pos.add_scaled(e.face, e.speed * DT);
             e.flash = (e.flash - DT).max(0.0);
             if pp.sub(e.pos).len() < PLAYER_R + ENEMY_R {
-                touched = true;
-                self.player.hp -= 12.0 * DT;
+                hit = hit.max(e.dmg);
             }
         }
-        if touched {
+        // Al tocarle, el golpe más fuerte y luego un momento invulnerable.
+        if hit > 0.0 && self.player.iframe <= 0.0 {
+            self.player.hp -= hit;
             self.player.hurt = 0.2;
+            self.player.iframe = 0.6;
         }
         // Separación sencilla para que no se amontonen en un punto.
         let n = self.enemies.len();
@@ -276,7 +299,7 @@ impl World {
         self.shots.retain(|s| s.life > 0.0);
         let before = self.enemies.len();
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
-            self.gems.push(Gem { pos: e.pos, xp: 1 + e.kind as u32 });
+            self.gems.push(Gem { pos: e.pos, xp: e.xp });
         }
         self.enemies.retain(|e| e.hp > 0.0);
         self.kills += (before - self.enemies.len()) as u32;
@@ -284,7 +307,7 @@ impl World {
 
     fn collect(&mut self) {
         let pp = self.player.pos;
-        let mut got = 0;
+        let mut got = 0.0;
         self.gems.retain(|g| {
             let take = g.pos.sub(pp).len() < PICKUP_R;
             if take {
@@ -307,11 +330,20 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::datos;
+
+    fn nueva(seed: u32) -> World {
+        World::new(seed, &datos::real(), 25)
+    }
+
+    fn foe(x: f32, hp: f32, speed: f32) -> Enemy {
+        Enemy { pos: V2::new(x, 0.0), face: V2::default(), hp, speed, dex: 19, dmg: 5.0, xp: 1.0, flash: 0.0 }
+    }
 
     #[test]
     fn misma_semilla_misma_partida() {
-        let mut a = World::new(7);
-        let mut b = World::new(7);
+        let mut a = nueva(7);
+        let mut b = nueva(7);
         for i in 0..3600 {
             let mv = V2::new(((i / 120) % 3) as f32 - 1.0, 0.0);
             a.step(Input { mv, restart: false });
@@ -324,19 +356,19 @@ mod tests {
 
     #[test]
     fn los_enemigos_persiguen_y_hacen_dano() {
-        let mut w = World::new(1);
+        let mut w = nueva(1);
         w.player.shot_every = 999.0; // sin disparar
         w.player.shot_cd = 999.0;
         for _ in 0..60 * 30 {
             w.step(Input::default());
         }
-        assert!(w.player.hp < 100.0, "nadie llegó a tocar al jugador");
+        assert!(w.player.hp < w.player.hp_max, "nadie llegó a tocar al jugador");
     }
 
     #[test]
     fn disparar_mata_y_da_experiencia() {
-        let mut w = World::new(3);
-        w.enemies.push(Enemy { pos: V2::new(100.0, 0.0), face: V2::default(), hp: 10.0, speed: 0.0, kind: 0, flash: 0.0 });
+        let mut w = nueva(3);
+        w.enemies.push(foe(100.0, 10.0, 0.0));
         w.spawn_cd = 999.0;
         for _ in 0..60 {
             w.step(Input::default());
@@ -347,12 +379,12 @@ mod tests {
         for _ in 0..90 {
             w.step(Input { mv: V2::new(1.0, 0.0), restart: false });
         }
-        assert_eq!(w.player.xp, 1);
+        assert_eq!(w.player.xp, 1.0);
     }
 
     #[test]
     fn sube_de_nivel_y_dispara_mas_rapido() {
-        let mut w = World::new(5);
+        let mut w = nueva(5);
         w.spawn_cd = 999.0;
         w.gems.push(Gem { pos: V2::default(), xp: xp_to_next(1) });
         w.step(Input::default());
@@ -362,21 +394,35 @@ mod tests {
 
     #[test]
     fn se_acaba_y_se_reinicia() {
-        let mut w = World::new(9);
+        let mut w = nueva(9);
         w.player.hp = 0.0;
         w.step(Input::default());
         assert!(w.over);
         w.step(Input { mv: V2::default(), restart: true });
         assert!(!w.over);
-        assert_eq!(w.player.hp, 100.0);
+        assert_eq!(w.player.dex, 25);
+        assert_eq!(w.player.hp, w.player.hp_max);
+    }
+
+    #[test]
+    fn enemigos_de_la_web() {
+        let d = datos::real();
+        let mut w = World::new(2, &d, 25);
+        assert_eq!(w.player.hp_max, d.poke(25).unwrap().hp);
+        for _ in 0..60 * 5 {
+            w.step(Input::default());
+        }
+        assert!(!w.enemies.is_empty());
+        let first: Vec<u32> = d.cast_at(0.0).iter().map(|f| f.dex).collect();
+        assert!(w.enemies.iter().all(|e| first.contains(&e.dex)), "salió alguno que no está en la lista del principio");
     }
 
     #[test]
     fn rinde_con_400_enemigos() {
-        let mut w = World::new(11);
+        let mut w = nueva(11);
         for i in 0..400 {
             let a = i as f32 * 0.1;
-            w.enemies.push(Enemy { pos: V2::new(a.cos() * 300.0, a.sin() * 300.0), face: V2::default(), hp: 1e9, speed: 40.0, kind: 0, flash: 0.0 });
+            w.enemies.push(Enemy { pos: V2::new(a.cos() * 300.0, a.sin() * 300.0), ..foe(0.0, 1e9, 40.0) });
         }
         w.player.hp = 1e9;
         let t = std::time::Instant::now();
