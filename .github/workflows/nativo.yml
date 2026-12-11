@@ -1,0 +1,42 @@
+# Compila el prototipo nativo de Windows (nativo/) y deja el .exe como artefacto.
+# No publica nada ni crea releases: sólo para probarlo.
+name: nativo-windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'nativo/**'
+      - '.github/workflows/nativo.yml'
+  pull_request:
+    paths:
+      - 'nativo/**'
+      - '.github/workflows/nativo.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: nativo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            nativo/target
+          key: nativo-${{ runner.os }}-${{ hashFiles('nativo/Cargo.lock') }}
+      - name: Tests
+        run: cargo test --release --locked
+      - name: Compilar
+        run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PokeSurvivorNativo
+          path: |
+            nativo/target/release/PokeSurvivorNativo.exe
+            nativo/LEEME.md
