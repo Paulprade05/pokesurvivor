@@ -6,6 +6,7 @@
 // Ataques, jefes, tipos y textos se leen ya; los usa la fase 2 (combate).
 #[allow(dead_code)]
 mod datos;
+mod director;
 mod map;
 mod meta;
 mod sim;

@@ -1,6 +1,6 @@
 # PokéSurvivor nativo para Windows (prototipo, bloque 10)
 
-Estado: **ruta A en marcha** (el dueño eligió el 11-12-2026 pasar todo el juego a nativo hasta igualar la web; luego sólo se seguirá el nativo). Fase 0 (prototipo), fase 1 (datos) fase 2a (combate con los ataques de la web) y fase 2b (horda, jefes y mapa de la web) hechas. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
+Estado: **ruta A en marcha** (el dueño eligió el 11-12-2026 pasar todo el juego a nativo hasta igualar la web; luego sólo se seguirá el nativo). Fase 0 (prototipo), fase 1 (datos) fase 2a (combate con los ataques de la web) fase 2b (horda, jefes y mapa de la web) y fase 2c (director y estados) hechas. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
 
 ## Qué es
 Un juego de Windows **sin navegador**: ventana Win32, dibujo por GPU con Direct2D, texto con DirectWrite,
@@ -20,6 +20,7 @@ Rattata y Pidgey cada vez más rápido y le persiguen, dispara solo al más cerc
 ## Partes
 - `datos/juego.json`: los datos de `js/data` (Pokédex, ataques, enemigos, jefes, tipos, tienda, mejoras, textos en inglés...). **Generado** por `tools/export_nativo.cjs`, que lo llama `tools/build.js`: no se edita a mano.
 - `src/map.rs`: el mapa de 250 × 250 casillas con el mismo terreno que `js/world/world.js` (misma semilla, mismo mapa) y el autotiling DTEF de los tilesets de PMD.
+- `src/director.rs`: el director de la web (vida, «defensa» y daño de la horda según lo rápido que matas, tu vida y tu nivel).
 - `src/datos.rs`: lee ese JSON con tipos de Rust (fase 1 de la ruta A).
 - `src/sim.rs`: la simulación, paso fijo de 1/60 s, determinista (semilla). No sabe nada de Windows.
 - `src/meta.rs`: busca la carpeta del juego y lee `sprites-meta.js`.
