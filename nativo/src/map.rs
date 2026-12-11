@@ -224,7 +224,7 @@ mod vista {
     #[test]
     fn vista() {
         let Ok(out) = std::env::var("VISTA_MAPA") else { return };
-        let m = Map::new(4242, 0);
+        let s: i32 = std::env::var("VISTA_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(4242); let b: usize = std::env::var("VISTA_BIOMA").ok().and_then(|v| v.parse().ok()).unwrap_or(0); let m = Map::new(s, b);
         let mut txt = String::new();
         for ty in -12..12 {
             for tx in -20..20 {

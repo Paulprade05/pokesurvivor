@@ -385,8 +385,8 @@ pub struct World {
     spawn_acc: f32,
     boss_idx: usize,
     last_boss: f32,
-    /// Nombre del último jefe, para el aviso.
-    pub banner: Option<(String, f32)>,
+    /// Aviso grande en pantalla (jefe o bioma nuevo) y cuánto le queda.
+    pub banner: Option<(Banner, f32)>,
     /// Sin horda ni jefes (pruebas).
     pub spawn_off: bool,
     next_id: u32,
@@ -397,12 +397,22 @@ pub struct World {
     pub dir: Director,
 }
 
+/// Lo que dice el aviso grande.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Banner {
+    /// «¡Jefe: X!»
+    Boss(String),
+    /// «— Bioma —» (índice en `Datos::biome_names`).
+    Biome(usize),
+}
+
+/// Cada 240 s el mapa cambia de bioma (game.js: `Math.floor(time / 240)`): el terreno es el mismo, cambia la hoja.
+pub const BIOME_EVERY: f32 = 240.0;
+
 pub const PLAYER_R: f32 = 12.0;
 pub const ENEMY_R: f32 = 12.0;
 /// Salen justo fuera de la vista (unas 15 casillas de alto a la vista).
 const SPAWN_R: f32 = 560.0;
-/// Biomas de la partida: los 21 de `G.TILESETS` sin la arena de Arceus (21).
-pub const BIOMES: u32 = 21;
 const BOSS_R: f32 = 22.0;
 /// Jefes: uno a la vez salvo que el siguiente lleve 60 s de retraso; nunca dos con menos de 45 s.
 const BOSS_GAP: f32 = 45.0;
@@ -466,7 +476,7 @@ impl World {
             spawn_off: false,
             next_id: 1,
             dir: Director::default(),
-            map: Map::new(seed as i32, (Rng::new(seed ^ 0x9e37).below(BIOMES as usize)) as usize),
+            map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
             seed,
             datos,
@@ -486,6 +496,13 @@ impl World {
             return;
         }
         self.time += DT;
+        // Bioma: empieza en el 0 (Bosque Umbrío) y cambia cada 240 s, dando la vuelta (world.js setBiome).
+        let nb = self.datos.biome_names.len().max(1);
+        let b = (self.time / BIOME_EVERY) as usize % nb;
+        if b != self.map.biome {
+            self.map.biome = b;
+            self.banner = Some((Banner::Biome(b), 3.0));
+        }
         self.move_player(input);
         self.spawn();
         self.move_enemies();
@@ -552,7 +569,7 @@ impl World {
                 // Todos los jefes disparan (su firma propia llega en otra fase).
                 e.ranged = e.range > 0.0;
                 e.shot_cd = (b.foe.shot_cd * 1.5).max(1.0);
-                self.banner = Some((b.foe.name.clone(), 3.0));
+                self.banner = Some((Banner::Boss(b.foe.name.clone()), 3.0));
                 self.enemies.push(e);
             }
         }
@@ -1276,7 +1293,7 @@ mod tests {
         let b = w.enemies.iter().find(|e| e.boss).expect("no salió el jefe");
         assert_eq!(b.dex, b0.foe.dex);
         assert!(b.hp_max >= b0.foe.hp);
-        assert_eq!(w.banner.as_ref().map(|b| b.0.clone()), Some(b0.foe.name.clone()));
+        assert_eq!(w.banner.as_ref().map(|b| b.0.clone()), Some(Banner::Boss(b0.foe.name.clone())));
     }
 
     #[test]

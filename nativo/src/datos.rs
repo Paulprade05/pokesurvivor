@@ -134,6 +134,8 @@ pub struct Datos {
     pub start_move: HashMap<u32, String>,
     /// Carpeta de cada bioma en `assets/tiles-pmd/` (`G.TILESETS[bi].key`).
     pub tilesets: Vec<String>,
+    /// Nombre de cada bioma (`G.Tiles.BIOMES`, sin «Grieta · »).
+    pub biome_names: Vec<String>,
     /// Color de cada tipo (r, g, b de 0 a 1), de `G.U.TYPE_COLOR`.
     pub type_color: HashMap<String, (f32, f32, f32)>,
     /// Español → inglés.
@@ -298,7 +300,8 @@ impl Datos {
         let mut ts: Vec<(usize, String)> = arr(&v, &["TILESETS"]).iter().map(|t| (f(t, "bi") as usize, s(t, "key"))).collect();
         ts.sort();
         let tilesets = ts.into_iter().map(|(_, k)| k).collect();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, type_color, en };
+        let biome_names = arr(&v, &["BIOME_NAME"]).iter().filter_map(Value::as_str).map(|n| n.trim_start_matches("Grieta · ").to_string()).collect();
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, type_color, en };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }
@@ -486,6 +489,9 @@ mod tests {
         assert!(d.type_color.contains_key("electric") && d.type_color.len() >= 18);
         assert_eq!(d.tilesets[0], "forest");
         assert!(d.tilesets.len() >= 21);
+        assert_eq!(d.biome_names.len(), d.tilesets.len());
+        assert_eq!(d.biome_names[0], "Bosque Umbrío");
+        assert_eq!(d.biome_names[3], "Pradera Eterna");
     }
 
     #[test]

@@ -20,6 +20,7 @@ use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
+use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Input::XboxController::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -317,9 +318,17 @@ impl App {
                 let name = w.datos.poke(b.dex).map(|p| p.name.clone()).unwrap_or_default();
                 rt.DrawText(&wide(&name), &self.text, &rect(x, 34.0, x + bw, 58.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
             }
-            if let Some((name, _)) = &w.banner {
-                br.SetColor(&color(1.0, 0.45, 0.42, 1.0));
-                let t = if self.en { format!("Boss: {name}!") } else { format!("¡Jefe: {name}!") };
+            if let Some((bn, _)) = &w.banner {
+                let t = match bn {
+                    sim::Banner::Boss(name) => {
+                        br.SetColor(&color(1.0, 0.45, 0.42, 1.0));
+                        if self.en { format!("Boss: {name}!") } else { format!("¡Jefe: {name}!") }
+                    }
+                    sim::Banner::Biome(b) => {
+                        let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
+                        format!("— {} —", w.datos.tr(n, self.en))
+                    }
+                };
                 rt.DrawText(&wide(&t), &self.text_big, &rect(0.0, ch * 0.22, cw, ch * 0.22 + 50.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
                 br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
             }
@@ -476,6 +485,23 @@ pub fn run() -> Result<()> {
 
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+        // Píxeles reales (sin esto, con la pantalla al 125-150 % Windows estira la imagen y la ve borrosa).
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        // Ventana 16:9 que quepa en el escritorio (sin la barra de tareas), centrada: el 85 % del sitio libre.
+        let mut work = RECT::default();
+        let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut work as *mut RECT as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0));
+        let (ww, wh) = ((work.right - work.left).max(640), (work.bottom - work.top).max(360));
+        let style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
+        let mut ch = (wh as f32 * 0.85) as i32;
+        let mut cw = ch * 16 / 9;
+        if cw > (ww as f32 * 0.85) as i32 {
+            cw = (ww as f32 * 0.85) as i32;
+            ch = cw * 9 / 16;
+        }
+        let mut outer = RECT { left: 0, top: 0, right: cw, bottom: ch };
+        let _ = AdjustWindowRectEx(&mut outer, style, false, WINDOW_EX_STYLE::default());
+        let (ow, oh) = ((outer.right - outer.left).min(ww), (outer.bottom - outer.top).min(wh));
+        let (ox, oy) = (work.left + (ww - ow) / 2, work.top + (wh - oh) / 2);
         let instance = GetModuleHandleW(None)?;
         let class = w!("PokeSurvivorNativo");
         let wc = WNDCLASSW {
@@ -492,11 +518,11 @@ pub fn run() -> Result<()> {
             WINDOW_EX_STYLE::default(),
             class,
             w!("PokéSurvivor nativo (prototipo)"),
-            WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            1280,
-            720,
+            style,
+            ox,
+            oy,
+            ow,
+            oh,
             None,
             None,
             Some(instance.into()),
@@ -513,6 +539,12 @@ pub fn run() -> Result<()> {
 
         let en = std::env::args().any(|a| a == "--en") || (!std::env::args().any(|a| a == "--es") && GetUserDefaultUILanguage() & 0xff == 0x09);
         let mut app = App { hwnd, d2d, wic, text, text_big, text_small, en, gpu: None, tiles: None, sprites: HashMap::new(), root, meta_src };
+        // Todas las hojas de la horda y los jefes, ya al empezar (cargarlas al salir cada uno daba tirones).
+        app.make_gpu()?;
+        app.ensure_sprite(START);
+        for dex in datos.cast.iter().flat_map(|t| t.list.iter().map(|f| f.dex)).chain(datos.bosses.iter().map(|b| b.foe.dex)) {
+            app.ensure_sprite(dex);
+        }
         let mut world = World::new(1, Rc::new(datos), START);
         let mut held = Held::default();
         let mut acc = 0.0f32;
