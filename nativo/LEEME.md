@@ -1,6 +1,6 @@
 # PokéSurvivor nativo para Windows (prototipo, bloque 10)
 
-Estado: **ruta A en marcha** (el dueño eligió el 11-12-2026 pasar todo el juego a nativo hasta igualar la web; luego sólo se seguirá el nativo). Fase 0 (prototipo), fase 1 (datos) fase 2a (combate con los ataques de la web) fase 2b (horda, jefes y mapa de la web), fase 2c (director y estados), fase 2d (pasivas de las cartas) y fase 2e (las 35 familias de ataques con su forma, potenciadores, escudos y pasivos de área/duración/cantidad/velocidad; bioma cada 240 s) hechas. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
+Estado: **ruta A en marcha** (el dueño eligió el 11-12-2026 pasar todo el juego a nativo hasta igualar la web; luego sólo se seguirá el nativo). Fase 0 (prototipo), fase 1 (datos) fase 2a (combate con los ataques de la web) fase 2b (horda, jefes y mapa de la web), fase 2c (director y estados), fase 2d (pasivas de las cartas) y fase 2e (las 35 familias de ataques con su forma, potenciadores, escudos y pasivos de área/duración/cantidad/velocidad; bioma cada 240 s) y fase 2f, primera parte (evoluciones de los ataques; jefes con vida según tu daño, fases, furia, tope de daño y desgaste) hechas. No sustituye a la app de `desktop-rust/` (que envuelve la web con WebView2) ni toca la web.
 
 ## Qué es
 Un juego de Windows **sin navegador**: ventana Win32, dibujo por GPU con Direct2D, texto con DirectWrite,
