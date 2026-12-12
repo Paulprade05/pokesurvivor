@@ -68,10 +68,13 @@ impl World {
         let pv = self.player_vel();
         let n = self.enemies.len();
         for i in 0..n {
-            let e = &mut self.enemies[i];
-            if e.boss || e.hp <= 0.0 {
+            if self.enemies[i].boss || self.enemies[i].hp <= 0.0 {
                 continue;
             }
+            // El charco del bioma: frena, hace nadar o quema; y los que no pisan el agua.
+            let lk = self.foe_liquid(i);
+            let dry = self.foe_dry(i);
+            let e = &mut self.enemies[i];
             if e.fa.shield_t > 0.0 {
                 e.fa.shield_t -= DT;
                 if e.fa.shield_t <= 0.0 {
@@ -89,8 +92,8 @@ impl World {
                 if e.st.stun_t <= 0.0 && !sv.root {
                     let d = g.sub(e.pos);
                     if d.len() > 2.0 {
-                        let st = d.norm().scale(e.speed * (1.0 - e.st.slow) * DT);
-                        let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
+                        let st = d.norm().scale(e.speed * (1.0 - e.st.slow) * lk * DT);
+                        let (x, y) = self.map.slide_ex(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8, dry);
                         e.pos = V2::new(x, y);
                         e.face = d.norm();
                     }
@@ -110,7 +113,7 @@ impl World {
             let d = pp.sub(e.pos);
             let dist = d.len();
             let dir = d.norm();
-            let spd = e.speed * (1.0 - e.st.slow);
+            let spd = e.speed * (1.0 - e.st.slow) * lk;
             let mut v = dir.scale(spd);
             let beh = e.fa.behavior.clone();
             // --- mecha del kamikaze ---
@@ -194,7 +197,7 @@ impl World {
             if v.len() > 2.0 {
                 e.face = if e.fa.phase == 2 { e.fa.dash } else { v.norm() };
                 let st = v.scale(DT);
-                let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
+                let (x, y) = self.map.slide_ex(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8, dry);
                 e.pos = V2::new(x, y);
             } else {
                 e.face = dir;

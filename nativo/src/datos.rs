@@ -249,6 +249,8 @@ pub struct Datos {
     pub tilesets: Vec<String>,
     /// Nombre de cada bioma (`G.Tiles.BIOMES`, sin «Grieta · »).
     pub biome_names: Vec<String>,
+    /// Líquido de cada bioma (water, swamp, lava, poison, spark, ice).
+    pub biome_liq: Vec<String>,
     /// Color de cada tipo (r, g, b de 0 a 1), de `G.U.TYPE_COLOR`.
     pub type_color: HashMap<String, (f32, f32, f32)>,
     /// Español → inglés.
@@ -423,6 +425,7 @@ impl Datos {
         ts.sort();
         let tilesets = ts.into_iter().map(|(_, k)| k).collect();
         let biome_names = arr(&v, &["BIOME_NAME"]).iter().filter_map(Value::as_str).map(|n| n.trim_start_matches("Grieta · ").to_string()).collect();
+        let biome_liq = arr(&v, &["BIOME_LIQ"]).iter().filter_map(Value::as_str).map(String::from).collect();
         let strs = |r: &Value, k: &str| -> Vec<String> { arr(r, &[k]).iter().filter_map(Value::as_str).map(String::from).collect() };
         let pass_rules = v
             .get("Moves")
@@ -451,7 +454,7 @@ impl Datos {
                     .collect()
             })
             .unwrap_or_default();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, type_color, en, pass_rules, extra_max, evo };
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, evo };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }

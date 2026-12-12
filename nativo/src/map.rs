@@ -545,11 +545,17 @@ impl Map {
 
     /// ¿Choca un círculo de radio `r` en (x, y) con alguna pared?
     pub fn blocked_wall(&self, x: f32, y: f32, r: f32) -> bool {
+        self.blocked_terr(x, y, r, false)
+    }
+
+    /// Lo mismo, y con `wet` también el líquido (los enemigos que no pisan el agua).
+    fn blocked_terr(&self, x: f32, y: f32, r: f32, wet: bool) -> bool {
         let (x0, y0) = Self::tile_of(x - r, y - r);
         let (x1, y1) = Self::tile_of(x + r, y + r);
         for ty in y0..=y1 {
             for tx in x0..=x1 {
-                if self.at(tx, ty) != WALL {
+                let t = self.at(tx, ty);
+                if t != WALL && !(wet && t == LIQUID) {
                     continue;
                 }
                 // Punto de la casilla más cercano al centro.
@@ -583,12 +589,17 @@ impl Map {
     /// Mueve un círculo de (x, y) por (dx, dy) resbalando por las paredes (cada eje por separado)
     /// y lo saca de los objetos sólidos (collide: rodea árboles y rocas).
     pub fn slide(&self, x: f32, y: f32, dx: f32, dy: f32, r: f32) -> (f32, f32) {
+        self.slide_ex(x, y, dx, dy, r, false)
+    }
+
+    /// slide; con `wet`, el agua también para (Enemy.dry).
+    pub fn slide_ex(&self, x: f32, y: f32, dx: f32, dy: f32, r: f32, wet: bool) -> (f32, f32) {
         // Si ya está dentro de una pared (salió ahí), que pueda salir.
-        let (mut nx, mut ny) = if self.blocked_wall(x, y, r) {
+        let (mut nx, mut ny) = if self.blocked_terr(x, y, r, wet) {
             (x + dx, y + dy)
         } else {
-            let nx = if self.blocked_wall(x + dx, y, r) { x } else { x + dx };
-            let ny = if self.blocked_wall(nx, y + dy, r) { y } else { y + dy };
+            let nx = if self.blocked_terr(x + dx, y, r, wet) { x } else { x + dx };
+            let ny = if self.blocked_terr(nx, y + dy, r, wet) { y } else { y + dy };
             (nx, ny)
         };
         for _ in 0..2 {

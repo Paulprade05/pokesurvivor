@@ -51,6 +51,7 @@ mod mech_planta;
 mod mech_electrico;
 mod mech_hielo;
 mod objetos;
+mod liquidos;
 pub use objetos::Pick;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
@@ -382,6 +383,8 @@ pub struct Status {
     pub slow: f32,
     pub slow_t: f32,
     pub stun_t: f32,
+    /// Reloj del daño de la lava (veneno, descarga) del mapa.
+    pub lava_t: f32,
 }
 
 /// Vida de referencia del veneno (enemy.js `pctHp`: por encima de 60 000, crece con la raíz).
@@ -600,6 +603,9 @@ pub struct World {
     pub chests: u32,
     pub near_chest: Option<usize>,
     pub open_was: bool,
+    /// Reloj de la lava del mapa contigo y tu velocidad en el hielo (resbalas).
+    pub lava_t: f32,
+    pub pl_sv: V2,
 }
 
 /// Lo que dice el aviso grande.
@@ -747,6 +753,8 @@ impl World {
             chests: 0,
             near_chest: None,
             open_was: false,
+            lava_t: 0.0,
+            pl_sv: V2::default(),
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -808,6 +816,7 @@ impl World {
     }
 
     fn move_player(&mut self, input: Input) {
+        let (lq, slide) = self.player_liquid();
         let p = &mut self.player;
         let mut mv = input.mv;
         if mv.len() > 1.0 {
@@ -823,7 +832,7 @@ impl World {
             mv = V2::default();
         }
         ps.imm = (ps.imm - DT).max(0.0);
-        let mut slow = if ps.slow > 0.0 { 0.5 } else { 1.0 };
+        let mut slow = if ps.slow > 0.0 { 0.5 } else { 1.0 } * lq;
         ps.slow = (ps.slow - DT).max(0.0);
         // Ataques únicos: encerrado (Búnker) no se mueve; licuado (Armadura Ácida), al doble.
         if ps.lock > 0.0 {
@@ -841,7 +850,19 @@ impl World {
             p.pos = V2::new(x, y);
         }
         p.moving = mv.len() > 0.15;
-        if p.moving {
+        if slide {
+            // Hielo: resbalas (la velocidad cambia despacio).
+            let want = if p.moving { mv.scale(p.speed * p.spd_mul() * slow * 1.15) } else { V2::default() };
+            let k = (-1.6 * DT).exp();
+            self.pl_sv = V2::new(want.x + (self.pl_sv.x - want.x) * k, want.y + (self.pl_sv.y - want.y) * k);
+            if p.moving {
+                p.face = mv.norm();
+            }
+            let d = self.pl_sv.scale(DT);
+            let (x, y) = self.map.slide(p.pos.x, p.pos.y, d.x, d.y, PLAYER_R);
+            p.pos = V2::new(x, y);
+        } else if p.moving {
+            self.pl_sv = V2::default();
             p.face = mv.norm();
             let d = mv.scale(p.speed * p.spd_mul() * slow * DT);
             let (x, y) = self.map.slide(p.pos.x, p.pos.y, d.x, d.y, PLAYER_R);
