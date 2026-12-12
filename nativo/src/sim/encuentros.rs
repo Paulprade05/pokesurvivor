@@ -393,7 +393,7 @@ impl World {
     pub fn purse(&self) -> u32 {
         let p = &self.player;
         let parts = (self.time / 5.0).floor() + (self.kills as f32 * 0.25).floor() + self.bosses_down as f32 * 80.0 + self.run_coins as f32 + p.bonus_coins as f32;
-        ((parts * p.coin_k).round() - p.spent as f32).max(0.0) as u32
+        ((parts * p.coin_k * (1.0 + p.it("coin"))).round() - p.spent as f32).max(0.0) as u32
     }
 
     fn r5(v: f32) -> u32 {

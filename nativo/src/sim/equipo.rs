@@ -2,8 +2,7 @@
 //! llevan en un hueco, suman estadísticas con tope y, a los 600 s llevándolos, evolucionan y ganan una pasiva.
 //! Salen de los cofres (8 %) y de los cofres grandes (50 %, con mejores rarezas).
 //!
-//! Lo que falta respecto a la web: la Cinta Elección no ata a un movimiento (aquí no se cambia de movimiento) y las
-//! monedas de más (coin) se guardan para cuando se cobre al acabar la partida.
+//! La Cinta Elección ata al hueco activo (huecos.rs set_active) y las monedas de más (coin) cuentan en `purse`.
 
 use super::ataques::FxKind;
 use super::*;
