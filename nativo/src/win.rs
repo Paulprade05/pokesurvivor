@@ -1174,6 +1174,17 @@ impl App {
                     let nat = g.save.nature_of(dex);
                     let info = format!("{} · {} · {} {} · {} {}", self.poke_name(d, dex), types.join(" / "), l("empieza con", "starts with"), mv, l("naturaleza", "nature"), nat.1[en as usize]);
                     self.txt(rt, br, &info, &self.text, rect(0.0, y, cw, y + 28.0), soft);
+                    // Su habilidad y qué hace.
+                    let ab = g.save.ability_of(d, dex, false);
+                    let y = if ab.is_empty() {
+                        y
+                    } else {
+                        let name = d.abil.get(&ab).map(|n| if en { n.1.clone() } else { n.0.clone() }).unwrap_or_else(|| ab.clone());
+                        let desc = d.abil_d.get(&ab).map(|x| d.tr(&x.0, en).to_string()).unwrap_or_default();
+                        center(&self.text_small);
+                        self.txt(rt, br, &format!("{} {name}: {desc}", l("Habilidad", "Ability")), &self.text_small, rect(20.0, y + 30.0, cw - 20.0, y + 52.0), (0.75, 0.9, 1.0, 1.0));
+                        y + 24.0
+                    };
                     // Sus récords (save.prec) y tus monedas.
                     let r = g.save.prec(dex);
                     let rec = if r[0] > 0 {
@@ -1241,7 +1252,8 @@ impl App {
                 let s = w.time as u32;
                 self.txt(rt, br, &l("Pausa", "Paused"), &self.text_big, rect(0.0, ch * 0.18, cw, ch * 0.18 + 46.0), white);
                 center(&self.text);
-                let info = format!("{} · {:02}:{:02} · {} {} · {} KO", self.poke_name(d, w.player.dex), s / 60, s % 60, l("Nv.", "Lv."), w.player.level, w.kills);
+                let ab = d.abil.get(&w.ab.id).map(|n| format!(" · {}", if en { &n.1 } else { &n.0 })).unwrap_or_default();
+                let info = format!("{} · {:02}:{:02} · {} {} · {} KO{ab}", self.poke_name(d, w.player.dex), s / 60, s % 60, l("Nv.", "Lv."), w.player.level, w.kills);
                 self.txt(rt, br, &info, &self.text, rect(0.0, ch * 0.18 + 52.0, cw, ch * 0.18 + 80.0), soft);
                 left(&self.text);
                 let rows = [l("Continuar", "Resume"), l("Ajustes", "Settings"), l("Reiniciar run", "Restart run"), l("Abandonar run", "Quit run")];
@@ -1563,8 +1575,8 @@ pub fn run() -> Result<()> {
         for dex in datos.cast.iter().flat_map(|t| t.list.iter().flat_map(|f| [f.dex, f.minion]).filter(|&d| d > 0)).chain(datos.bosses.iter().map(|b| b.foe.dex)) {
             app.ensure_sprite(dex);
         }
-        // Para probar: `--prueba` (no le entra daño), `--jefe`, `--grieta`, `--sentencia`, `--encuentro tipo`, `--ataques id1,id2` (hasta 4)
-        // y `--pokemon N`. Con cualquiera de ellos se empieza a jugar ya (sin elegir), con Pikachu si no se dice otro.
+        // Para probar: `--prueba` (no le entra daño), `--jefe`, `--grieta`, `--sentencia`, `--encuentro tipo`, `--ataques id1,id2` (hasta 4),
+        // `--habilidad id` y `--pokemon N`. Con cualquiera de ellos se empieza a jugar ya (sin elegir), con Pikachu si no se dice otro.
         let args: Vec<String> = std::env::args().collect();
         let after = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned());
         let flags = menu::Flags {
@@ -1574,8 +1586,9 @@ pub fn run() -> Result<()> {
             enc: args.iter().any(|a| a == "--encuentro").then(|| after("--encuentro").unwrap_or_else(|| "tienda".into())),
             judge: args.iter().any(|a| a == "--sentencia"),
             moves: after("--ataques").map(|l| l.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(),
+            ability: after("--habilidad"),
         };
-        let direct = flags.judge || flags.god || flags.boss_now || flags.rift || flags.enc.is_some() || !flags.moves.is_empty();
+        let direct = flags.ability.is_some() || flags.judge || flags.god || flags.boss_now || flags.rift || flags.enc.is_some() || !flags.moves.is_empty();
         let start = after("--pokemon").and_then(|x| x.parse().ok()).or(direct.then_some(25));
         if let Some(d) = start {
             for dex in datos.evo_family(d) {

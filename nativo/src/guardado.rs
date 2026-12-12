@@ -245,6 +245,20 @@ impl Save {
         p.unwrap_or_else(|| crate::mons::rolled_nature(dex, self.0["created"].as_f64().unwrap_or(0.0)))
     }
 
+    /// Habilidad de ese Pokémon (mons.js abilityOf): la de la Cápsula (save.pabil) o el hueco que le tocó.
+    pub fn ability_of(&self, d: &crate::datos::Datos, dex: u32, daily: bool) -> String {
+        let Some(l) = d.dex_abil.get(&dex) else { return String::new() };
+        if daily {
+            return l[0].clone();
+        }
+        let p = self.0["pabil"][dex.to_string()][0].as_u64().map(|x| x as usize).filter(|&i| i < 3 && !l[i].is_empty());
+        let mut slot = p.unwrap_or_else(|| crate::mons::rolled_slot(l, dex, self.0["created"].as_f64().unwrap_or(0.0)));
+        if l[slot].is_empty() {
+            slot = 0;
+        }
+        l[slot].clone()
+    }
+
     /// Nivel comprado de la mejora `id` de ese Pokémon (save.pupg[dex][id]).
     pub fn up_lvl(&self, dex: u32, id: &str) -> u32 {
         self.0["pupg"][dex.to_string()][id].as_f64().unwrap_or(0.0).max(0.0) as u32

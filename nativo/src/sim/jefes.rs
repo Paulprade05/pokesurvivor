@@ -221,12 +221,18 @@ impl World {
         if self.god || self.player.hp <= 0.0 {
             return 0.0;
         }
+        let src = self.ab.src;
+        let Some(amount) = self.ab_before(amount, typ, physical, src) else { return 0.0 };
         if self.mx_dodge() || self.items_dodge() || self.ward_block() {
             return 0.0;
         }
         self.uq.insert("hurt_at", self.time);
         let d = self.incoming(amount, typ, physical);
         let d = if self.player.items.is_empty() { d } else { self.items_taken(d).max(1.0) };
+        let d = self.ab_after(d, src);
+        if d <= 0.0 {
+            return 0.0;
+        }
         let d = self.pl3_guard(d, typ);
         if d > 0.0 {
             self.mech_hurt();
@@ -242,6 +248,7 @@ impl World {
             let sup = !typ.is_empty() && self.datos.type_mult(typ, &self.player.types) > 1.0;
             self.items_hurt(d, sup);
         }
+        self.ab_hurt_after(typ, physical, src);
         d
     }
 

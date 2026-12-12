@@ -62,6 +62,18 @@ pub fn roll(created: f64, dex: u32, salt: &str) -> f64 {
     hash01(&format!("{}:{}:{}", js_num(created), dex, salt))
 }
 
+/// Hueco de habilidad que le tocó (rolledSlot): la oculta 1 de cada 20 si tiene; si no, 0 o 1.
+pub fn rolled_slot(l: &[String; 3], dex: u32, created: f64) -> usize {
+    if !l[2].is_empty() && roll(created, dex, "hid") < 1.0 / 20.0 {
+        return 2;
+    }
+    if !l[1].is_empty() && roll(created, dex, "abil") < 0.5 {
+        1
+    } else {
+        0
+    }
+}
+
 /// La naturaleza que le tocó (sin Menta).
 pub fn rolled_nature(dex: u32, created: f64) -> &'static Nature {
     &NATURES[(roll(created, dex, "nat") * NATURES.len() as f64) as usize]

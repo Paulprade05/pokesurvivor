@@ -52,6 +52,8 @@ pub struct Flags {
     pub moves: Vec<String>,
     /// `--sentencia`: empieza a 3 s de la Sentencia.
     pub judge: bool,
+    /// `--habilidad id`: empieza con esa habilidad.
+    pub ability: Option<String>,
 }
 
 /// Resumen de la partida (game.js summary + lo del medidor).
@@ -163,6 +165,11 @@ impl Game {
         w.set_diff(if day.is_some() { 1 } else { self.set.diff as usize });
         // Naturaleza del elegido (en el desafío, todos «Fuerte»: neutra) y sus Mejoras (en el desafío, sin ellas).
         w.set_nature(if day.is_some() { &crate::mons::NATURES[0] } else { self.save.nature_of(dex) });
+        // Habilidad (la de la Cápsula o la que le tocó; en el desafío, la primera).
+        let ab = self.flags.ability.clone().unwrap_or_else(|| self.save.ability_of(&w.datos, dex, day.is_some()));
+        if !ab.is_empty() {
+            w.set_ability(&ab);
+        }
         if day.is_none() {
             w.apply_perks(&self.save.perks_of(dex));
         }

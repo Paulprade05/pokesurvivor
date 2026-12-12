@@ -62,6 +62,12 @@ mod companero;
 mod eventos;
 mod oleadas;
 mod sentencia;
+pub(crate) mod habilidad;
+mod hab_fx;
+mod hab_fx2;
+mod hab_fx3;
+mod hab_fx4;
+mod hab_fx5;
 pub use sentencia::{JPhase, ARCEUS, T_END, T_FLASH, T_LAND, T_PORT, T_TITLE};
 /// Cuándo aterriza Arceus en la animación (para la música).
 pub fn sentencia_t_land() -> f32 {
@@ -227,6 +233,8 @@ pub struct Player {
     pub red0: f32,
     pub regen0: f32,
     pub crit0: f32,
+    /// Daño de crítico de más (critDmg: Dicha, Afortunado...).
+    pub crit_d0: f32,
     pub dur0: f32,
     pub pspd0: f32,
     pub amt0: f32,
@@ -272,7 +280,7 @@ pub const MAX_MOVES: usize = 4;
 /// Pasivas distintas como mucho (huecos, levelup.js).
 pub const MAX_PASSIVES: usize = 4;
 /// Daño de un crítico (combat.js CRIT_MUL) sin las cartas de Puntería.
-const CRIT_MUL: f32 = 1.5;
+pub(crate) const CRIT_MUL: f32 = 1.5;
 /// Lo que agranda cada rareza (G.CardRarity.MULT, NONNUM); la tabla de rareza va con la suerte (encuentros.rs).
 pub const CARD_MULT: [f32; 4] = [1.0, 1.2, 1.5, 2.0];
 pub const CARD_NONNUM: [f32; 4] = [0.0, 0.03, 0.06, 0.10];
@@ -422,7 +430,7 @@ impl Player {
         self.crit0 + 0.05 * self.n("luck") + self.it("crit")
     }
     pub fn crit_mul(&self) -> f32 {
-        CRIT_MUL + 0.10 * self.n("luck") + self.it("critD")
+        CRIT_MUL + self.crit_d0 + 0.10 * self.n("luck") + self.it("critD")
     }
 }
 
@@ -720,6 +728,8 @@ pub struct World {
     pub over: bool,
     /// Cartas de nivel en pantalla: la partida espera.
     pub offer: Option<Offer>,
+    /// La habilidad del Pokémon y su estado (habilidad.rs).
+    pub ab: habilidad::AbState,
     /// Cambios de cartas gastados, descartes y lo descartado (levelup.js: no vuelve a salir), y si se está descartando.
     pub rerolls: u32,
     pub discards: u32,
@@ -944,6 +954,7 @@ impl World {
                 red0: 0.0,
                 regen0: 0.0,
                 crit0: 0.0,
+                crit_d0: 0.0,
                 dur0: 0.0,
                 pspd0: 0.0,
                 amt0: 0.0,
@@ -1019,6 +1030,7 @@ impl World {
             kills: 0,
             over: false,
             offer: None,
+            ab: Default::default(),
             rerolls: 0,
             discards: 0,
             banned: vec![],
@@ -1193,14 +1205,17 @@ impl World {
 
     /// Ataque, defensas y velocidad de la fase `m` con la naturaleza (formFor).
     pub(crate) fn form_stats(&mut self, m: &datos::Poke) {
+        // Lo de la habilidad (Potencia...) sobre los stats de la fase.
+        let mut st = [m.pa, m.sa, m.df, m.sd];
+        self.ab_mon(&mut st);
         let p = &mut self.player;
         let k = |s: &str| crate::mons::nat_k(p.nat, s);
-        p.pa = m.pa * k("pa");
-        p.sa = m.sa * k("sa");
+        p.pa = st[0] * k("pa");
+        p.sa = st[1] * k("sa");
         p.atk = p.pa.max(p.sa);
         p.speed = m.spd * k("spd");
-        p.taken_ph = datos::guard(m.df * k("df"));
-        p.taken_sp = datos::guard(m.sd * k("sd"));
+        p.taken_ph = datos::guard(st[2] * k("df"));
+        p.taken_sp = datos::guard(st[3] * k("sd"));
     }
 
     /// Giro del desafío del día (modes.js: `day.twist.apply(pl)`).
@@ -1275,6 +1290,7 @@ impl World {
         }
         self.tick_evo();
         self.tick_items();
+        self.ab_tick();
         if !self.rift_planned {
             self.rift_planned = true;
             // (Con su propio generador: no cambia las demás tiradas de la partida.)
@@ -1303,6 +1319,8 @@ impl World {
     fn move_player(&mut self, input: Input) {
         let (lq, slide) = self.player_liquid();
         let lq = lq * self.wx_speed(&self.player.types);
+        let ab_k = self.ab_speed();
+        let steady = self.ab.fx.as_ref().is_some_and(|f| f.steady) || self.player.item("whiteherb").is_some();
         // (En la Sentencia, la velocidad con tope suave: no se puede huir sin fin.)
         let capj = |v: f32, on: bool| if on { sentencia::cap_spd(v) } else { v };
         let jon = self.judging();
@@ -1328,7 +1346,7 @@ impl World {
         }
         let slide = slide || ps.ice > 0.0;
         ps.ice = (ps.ice - DT).max(0.0);
-        let mut slow = if ps.slow > 0.0 { 0.5 } else { 1.0 } * lq;
+        let mut slow = if ps.slow > 0.0 && !steady { 0.5 } else { 1.0 } * lq;
         ps.slow = (ps.slow - DT).max(0.0);
         // Ataques únicos: encerrado (Búnker) no se mueve; licuado (Armadura Ácida), al doble.
         if ps.lock > 0.0 {
@@ -1348,7 +1366,7 @@ impl World {
         p.moving = mv.len() > 0.15;
         if slide {
             // Hielo: resbalas (la velocidad cambia despacio).
-            let want = if p.moving { mv.scale(capj(p.speed * p.spd_mul() * slow, jon) * 1.15) } else { V2::default() };
+            let want = if p.moving { mv.scale(capj(p.speed * p.spd_mul() * ab_k * slow, jon) * 1.15) } else { V2::default() };
             let k = (-1.6 * DT).exp();
             self.pl_sv = V2::new(want.x + (self.pl_sv.x - want.x) * k, want.y + (self.pl_sv.y - want.y) * k);
             if p.moving {
@@ -1360,7 +1378,7 @@ impl World {
         } else if p.moving {
             self.pl_sv = V2::default();
             p.face = mv.norm();
-            let d = mv.scale(capj(p.speed * p.spd_mul() * slow, jon) * DT);
+            let d = mv.scale(capj(p.speed * p.spd_mul() * ab_k * slow, jon) * DT);
             let (x, y) = self.map.slide(p.pos.x, p.pos.y, d.x, d.y, PLAYER_R);
             p.pos = V2::new(x, y);
         }
@@ -1769,7 +1787,7 @@ impl World {
         let pp = self.player.pos;
         let can_hurt = self.player.iframe <= 0.0;
         // El golpe que más quitaría (toque o disparo): (lo que entra, daño, tipo, físico).
-        let mut hit: Option<(f32, f32, String, bool)> = None;
+        let mut hit: Option<(f32, f32, String, bool, Option<u32>, bool)> = None;
         let mut foe_shots = std::mem::take(&mut self.foe_shots);
         let mut enemies = std::mem::take(&mut self.enemies);
         let mut touched: Vec<u32> = vec![];
@@ -1832,7 +1850,7 @@ impl World {
                 if can_hurt {
                     let eff = self.incoming(e.dmg, &typ, e.physical);
                     if hit.as_ref().is_none_or(|h| eff > h.0) {
-                        hit = Some((eff, e.dmg, typ, e.physical));
+                        hit = Some((eff, e.dmg, typ, e.physical, Some(e.id), true));
                     }
                 }
             }
@@ -1844,6 +1862,7 @@ impl World {
                 self.mech_touched(i);
                 if can_hurt {
                     self.items_contact(i);
+                    self.ab_contact(i);
                 }
             }
         }
@@ -1856,7 +1875,7 @@ impl World {
             if can_hurt && s.life > 0.0 && pp.sub(s.pos).len() < PLAYER_R + s.r {
                 let eff = self.incoming(s.dmg, &s.typ, s.physical);
                 if hit.as_ref().is_none_or(|h| eff > h.0) {
-                    hit = Some((eff, s.dmg, s.typ.clone(), s.physical));
+                    hit = Some((eff, s.dmg, s.typ.clone(), s.physical, None, false));
                 }
                 s.life = 0.0;
             }
@@ -1865,8 +1884,12 @@ impl World {
         foe_shots.extend(std::mem::take(&mut self.foe_shots));
         self.foe_shots = foe_shots;
         // El golpe más fuerte y luego invulnerable 0,45 s (Player.hurt de la web).
-        if let Some((_, dmg, typ, ph)) = hit {
+        if let Some((_, dmg, typ, ph, src, touch)) = hit {
+            self.ab.src = src.and_then(|id| self.idx_of(id));
+            self.ab.touch = touch;
             self.hurt_player(dmg, &typ, ph);
+            self.ab.src = None;
+            self.ab.touch = false;
         }
         // Separación sencilla para que no se amontonen en un punto.
         let n = self.enemies.len();
@@ -1914,6 +1937,12 @@ impl World {
         let now = self.time;
         let before = self.enemies.len();
         let mut drops = vec![];
+        if self.ab.fx.is_some() {
+            let dead: Vec<usize> = (0..self.enemies.len()).filter(|&i| self.enemies[i].hp <= 0.0).collect();
+            for i in dead {
+                self.ab_kill(i);
+            }
+        }
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
             self.gems.push(Gem { pos: e.pos, xp: e.xp, pulled: false, kind: Pick::Xp });
             self.sounds.push(crate::audio::Sfx::new(if e.boss { "bossDown" } else { "faint" }));
@@ -1925,9 +1954,10 @@ impl World {
                 self.dir.kill(e.hp_max, e.dmg_in, now - t0);
             }
         }
+        let judges = self.enemies.iter().filter(|e| e.hp <= 0.0 && e.judge).count();
         self.enemies.retain(|e| e.hp > 0.0);
         self.kills += (before - self.enemies.len()) as u32;
-        for _ in 0..self.enemies.iter().filter(|e| e.hp <= 0.0 && e.judge).count() {
+        for _ in 0..judges {
             self.judge_down();
         }
         // En la Sentencia sólo dan experiencia.

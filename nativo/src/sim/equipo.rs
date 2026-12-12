@@ -456,7 +456,7 @@ impl World {
 
     /// Te curas (Player.heal): Cascabel Alivio cura más y, con Campana Serena, lo que sobra va a la barrera.
     pub fn heal_player(&mut self, amount: f32) {
-        let amount = amount * (1.0 + self.player.it("heal"));
+        let amount = amount * (1.0 + self.player.it("heal")) * self.ab.fx.as_ref().map_or(1.0, |f| if f.heal_mul > 0.0 { f.heal_mul } else { 1.0 });
         if let Some(it) = self.has_item("soothebell").filter(|i| i.evo) {
             let extra = self.player.hp + amount - self.player.hp_max;
             if extra > 0.0 {

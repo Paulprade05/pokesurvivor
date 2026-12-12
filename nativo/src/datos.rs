@@ -285,6 +285,11 @@ pub struct Datos {
     /// Arenas de la grieta: bioma de la primera y, por tipo, (tipo, charcos, columnas, clima, claro).
     pub arena_first: usize,
     pub arenas: Vec<ArenaTh>,
+    /// Habilidades de cada Pokémon: [1, 2 o "", oculta o ""] (G.DEX_ABIL).
+    pub dex_abil: HashMap<u32, [String; 3]>,
+    /// Nombre (es, en) y texto (d, d2) de cada habilidad (G.ABIL, AbilityFX.FX).
+    pub abil: HashMap<String, (String, String)>,
+    pub abil_d: HashMap<String, (String, String)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -517,7 +522,28 @@ impl Datos {
                 clear: a.get("clear").and_then(Value::as_f64).unwrap_or(0.0),
             })
             .collect();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end };
+        let sv = |x: Option<&Value>| x.and_then(Value::as_str).unwrap_or("").to_string();
+        let mut dex_abil = HashMap::new();
+        if let Some(o) = v.get("DEX_ABIL").and_then(Value::as_object) {
+            for (k, l) in o {
+                if let Ok(n) = k.parse::<u32>() {
+                    dex_abil.insert(n, [sv(l.get(0)), sv(l.get(1)), sv(l.get(2))]);
+                }
+            }
+        }
+        let mut abil = HashMap::new();
+        if let Some(o) = v.get("ABIL").and_then(Value::as_object) {
+            for (k, l) in o {
+                abil.insert(k.clone(), (sv(l.get(0)), sv(l.get(1))));
+            }
+        }
+        let mut abil_d = HashMap::new();
+        if let Some(o) = v.get("AbilityFX").and_then(|a| a.get("FX")).and_then(Value::as_object) {
+            for (k, l) in o {
+                abil_d.insert(k.clone(), (sv(l.get("d")), sv(l.get("d2"))));
+            }
+        }
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }

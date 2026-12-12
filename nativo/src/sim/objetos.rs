@@ -367,7 +367,9 @@ impl World {
             }
         }
         let pp = self.player.pos;
-        if self.player.hp > 0.0 && pp.sub(at).len() < TRAP_R * 0.7 {
+        // (Levitación y Muro Mágico: nada; Flexibilidad y parecidas, la pegajosa no frena.)
+        let (lev, proof, steady) = self.ab.fx.as_ref().map_or((false, false, false), |f| (f.levitate, f.trap_proof, f.steady));
+        if self.player.hp > 0.0 && pp.sub(at).len() < TRAP_R * 0.7 && !lev && !proof && !(k == 1 && steady) {
             self.player.iframe = 0.0;
             let mx = self.player.hp_max;
             match k {

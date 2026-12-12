@@ -165,6 +165,11 @@ impl Enemy {
     pub fn apply_stun(&mut self, dur: f32) {
         self.st.stun_t = self.st.stun_t.max(dur);
     }
+    /// Quema (enemy.js applyBurn): pilas hasta 8, 3 s.
+    pub fn apply_burn(&mut self, n: f32) {
+        self.st.burn = (self.st.burn + n).min(8.0);
+        self.st.burn_t = 3.0;
+    }
     /// Envenena (enemy.js applyPoison): pilas hasta 8, 4 s.
     pub fn apply_poison(&mut self, n: f32) {
         self.st.poison = (self.st.poison + n).min(8.0);

@@ -434,7 +434,7 @@ impl World {
         let datos = self.datos.clone();
         let wxk = self.wx_mult(&c.typ);
         let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit() + self.coins.len() as f32 * 0.02 + self.rainbow_crit() + self.items_crit(&c.typ);
-        let cm = self.player.crit_mul();
+        let cm = self.player.crit_mul() + self.ab.fx.as_ref().map_or(0.0, |f| if f.crit_mul > 0.0 { f.crit_mul - crate::sim::CRIT_MUL } else { 0.0 });
         let now = self.time;
         let e = &mut self.enemies[ei];
         if e.hp <= 0.0 {
@@ -479,16 +479,30 @@ impl World {
         }
         self.last_hit = Some(self.enemies[ei].id);
         // Cambio de Marcha y el crítico seguro de Maquinación.
-        k *= self.gear_k() * self.efield_k(c, ei) * self.items_out(&c.typ, ei);
+        k *= self.gear_k() * self.efield_k(c, ei) * self.items_out(&c.typ, ei) * self.ab_out(c, ei);
         crit = crit || self.plan_crit(c);
         if !c.sub {
             k *= self.mech_k(c, ei, base * k);
             let x = self.mech_crit(c, ei);
             crit = crit || x >= 1.0 || (x > 0.0 && self.rng.next_f32() < x);
         }
+        // Potencia Bruta: sin estados ni empujones; Dicha: el doble (combat.js statusK).
+        let sk = self.ab.fx.as_ref().map_or(1.0, |f| if f.sheer { 0.0 } else if f.serene { 2.0 } else { 1.0 });
+        let knock = if sk > 0.0 { knock } else { 0.0 };
+        let st2;
+        let st = if sk == 1.0 {
+            &c.st
+        } else {
+            let mut x = c.st.clone();
+            x.burn *= sk;
+            x.poison *= sk;
+            x.slow = (x.slow * sk).min(0.8);
+            st2 = x;
+            &st2
+        };
         let e = &mut self.enemies[ei];
         let raw = base * k * if crit { cm } else { 1.0 };
-        hit_enemy(e, raw, now, &c.st);
+        hit_enemy(e, raw, now, st);
         self.last_dmg = raw;
         let e = &mut self.enemies[ei];
         let id = e.id;
@@ -502,8 +516,11 @@ impl World {
                 self.items_hit(ei);
             }
         }
+        if !c.sub && ei < self.enemies.len() {
+            self.ab_hit(ei, c);
+        }
         // Hielo sobre empapado: congela.
-        if c.typ == "ice" && wet && self.enemies[ei].st_has(super::estados::K::Wet) && self.enemies[ei].hp > 0.0 {
+        if c.typ == "ice" && wet && sk > 0.0 && self.enemies[ei].st_has(super::estados::K::Wet) && self.enemies[ei].hp > 0.0 {
             self.st_add(ei, super::estados::K::Freeze, 0.9, 0.0, Default::default());
         }
         if !c.sub && !self.in_shot {
@@ -674,7 +691,11 @@ impl World {
 
     pub(super) fn cooldown(&self, c: &Cast) -> f32 {
         let min = if c.st.cd_min > 0.0 { c.st.cd_min } else { 0.05 };
-        (c.st.cd * self.player.cd_mul()).max(min)
+        let st = match self.ab.fx.as_ref() {
+            Some(f) if f.status_cd > 0.0 && (c.kind == "buff" || c.kind == "ward") => f.status_cd,
+            _ => 1.0,
+        };
+        (c.st.cd * self.player.cd_mul() * st).max(min)
     }
 
     /// Ráfaga: hacia donde andas, o al enemigo más cercano en ese lado.
