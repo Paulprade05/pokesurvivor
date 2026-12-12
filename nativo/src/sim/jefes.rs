@@ -393,6 +393,7 @@ impl World {
 
     fn boss_think(&mut self, i: usize, ai: &mut BossAi) {
         ai.tell = (ai.tell - DT).max(0.0);
+        self.sig_boss_tick(i, ai);
         // Aturdido: corta lo que estaba lanzando (sus avisos sin caer se borran) y no hace nada.
         let phase_i = self.enemies[i].bs.as_ref().map(|b| b.phase_i).unwrap_or(0);
         if self.enemies[i].st.stun_t > 0.0 {
@@ -685,14 +686,24 @@ impl World {
         if self.foe_shots.len() > MAX_FOE_SHOTS {
             return;
         }
+        let p = self.enemies[i].pos;
+        self.boss_fire_at(i, p, a, sp, k, r, life);
+    }
+
+    /// Disparo de jefe desde otro sitio (esquirlas, copias de Gengar...): shotAt.
+    pub(super) fn boss_fire_at(&mut self, i: usize, p: V2, a: f32, sp: f32, k: f32, r: f32, life: f32) {
+        if self.foe_shots.len() > MAX_FOE_SHOTS {
+            return;
+        }
+        let typ = self.atk_type(i);
         let e = &self.enemies[i];
         self.foe_shots.push(FoeShot {
-            pos: e.pos,
+            pos: p,
             vel: V2::from_angle(a).scale(sp),
             life,
             dmg: e.shot_dmg * k,
             r,
-            typ: e.types.first().cloned().unwrap_or_default(),
+            typ,
             physical: e.physical,
             flags: 0,
         });

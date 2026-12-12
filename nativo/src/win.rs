@@ -480,6 +480,13 @@ impl App {
                     order.push((e.pos.y, d, e.pos, face, false, 0.0, 1.0, 0.0));
                 }
             }
+            // Copias falsas de un jefe (Bola Sombra de Gengar).
+            for f in &w.sfields {
+                if let sim::SKind::Decoy { dex } = f.kind {
+                    let face = w.player.pos.sub(f.pos).norm();
+                    order.push((f.pos.y, dex, f.pos, face, true, 0.0, 1.6, 0.0));
+                }
+            }
             order.sort_by(|a, b| a.0.total_cmp(&b.0));
             for (_, si, pos, face, moving, flash, k, up) in order {
                 let s = to_screen(pos);

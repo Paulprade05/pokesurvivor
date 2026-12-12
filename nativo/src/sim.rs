@@ -27,6 +27,7 @@
 mod ataques;
 mod evo;
 mod firmas;
+mod firmas_leg;
 mod horda;
 mod estados;
 mod jefes;
@@ -74,7 +75,7 @@ pub fn equipo_evo_t() -> f32 {
 pub use clima::Weather;
 pub use objetos::Pick;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
-pub use firmas::{sig_name_en, PStatus, SField};
+pub use firmas::{sig_name_en, PStatus, SField, SKind};
 pub use estados::Sts;
 pub use horda::FoeAi;
 pub use jefes::{BossAi, Hazard};
@@ -652,6 +653,8 @@ pub struct World {
     /// Firmas de los jefes: lo programado, lo que dejan en el suelo y lo que te han hecho.
     sig_jobs: Vec<firmas::SigJob>,
     pub sfields: Vec<SField>,
+    /// Jefes que atacan con otro tipo un rato (id, tipo).
+    pub sig_atk: Vec<(u32, String)>,
     pub ps: PStatus,
     /// El Pokémon que elegiste (empiezas en la primera fase de su línea) y su evolución en la partida.
     pub chosen: u32,
@@ -885,6 +888,7 @@ impl World {
             grp_seq: 0,
             sig_jobs: Vec::new(),
             sfields: Vec::new(),
+            sig_atk: Vec::new(),
             ps: PStatus::default(),
             chosen,
             evo: evo::EvoState { plan, ..Default::default() },
@@ -1059,6 +1063,13 @@ impl World {
             mv = V2::default();
         }
         ps.imm = (ps.imm - DT).max(0.0);
+        // Confuso: los controles al revés. Sobre hielo de una firma: resbalas.
+        if ps.conf > 0.0 {
+            ps.conf -= DT;
+            mv = mv.scale(-1.0);
+        }
+        let slide = slide || ps.ice > 0.0;
+        ps.ice = (ps.ice - DT).max(0.0);
         let mut slow = if ps.slow > 0.0 { 0.5 } else { 1.0 } * lq;
         ps.slow = (ps.slow - DT).max(0.0);
         // Ataques únicos: encerrado (Búnker) no se mueve; licuado (Armadura Ácida), al doble.
@@ -1098,6 +1109,30 @@ impl World {
         p.hurt = (p.hurt - DT).max(0.0);
         p.iframe = (p.iframe - DT).max(0.0);
         p.tick_buffs();
+        // Quemado (cada 0,5 s) y Bostezo (a los 2 s, dormido).
+        let ps = &mut self.ps;
+        let mut burn = 0.0;
+        if ps.burn > 0.0 {
+            ps.burn -= DT;
+            ps.bt -= DT;
+            if ps.bt <= 0.0 {
+                ps.bt = 0.5;
+                burn = ps.bd;
+            }
+        } else {
+            ps.bd = 0.0;
+        }
+        if ps.yawn > 0.0 {
+            ps.yawn -= DT;
+            if ps.yawn <= 0.0 && ps.imm <= 0.0 && ps.stun <= 0.0 {
+                ps.stun = 1.3;
+            }
+        }
+        if burn > 0.0 {
+            self.player.iframe = 0.0;
+            self.hurt_player(burn, "fire", false);
+        }
+        let p = &mut self.player;
         p.hp = (p.hp + p.regen() * DT).min(p.hp_max);
     }
 
