@@ -486,6 +486,7 @@ impl World {
         match mx.tag {
             "phase" => Some(u32::MAX),
             "pyro" if mx.c != 0.0 => Some(u32::MAX),
+            "eb" if mx.b > 0.0 => Some(u32::MAX),
             "lock" if mx.d > 0.0 && mx.c >= 0.0 => Some(mx.c as u32),
             "dart" => Some(if mx.b > 0.0 { u32::MAX } else { mx.c as u32 }),
             _ => None,

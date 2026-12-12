@@ -75,7 +75,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)).or_else(|| self.cast_siniestro(c, target)).or_else(|| self.cast_normal(c, target)).or_else(|| self.cast_fuego(c, target)).or_else(|| self.cast_agua(c, target)).or_else(|| self.cast_planta(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)).or_else(|| self.cast_siniestro(c, target)).or_else(|| self.cast_normal(c, target)).or_else(|| self.cast_fuego(c, target)).or_else(|| self.cast_agua(c, target)).or_else(|| self.cast_planta(c, target)).or_else(|| self.cast_electrico(c, target)),
         }
     }
 
@@ -103,6 +103,9 @@ impl World {
             "fairy-wind" => Some(MxShot { tag: "pk", ..Default::default() }),
             "dark-pulse" => Some(MxShot { tag: "dpk", ..Default::default() }),
             "draining-kiss" | "springtide-storm" => Some(MxShot { tag: "hit", ..Default::default() }),
+            "thunder-shock" => Some(MxShot { tag: "zig", ..Default::default() }),
+            "electro-ball" => Some(MxShot { tag: "eb", ..Default::default() }),
+            "aura-wheel" => Some(MxShot { tag: "aw", ..Default::default() }),
             _ => None,
         }
     }
@@ -154,6 +157,7 @@ impl World {
             "wisp" | "pyro" => self.fuego_shot_upd(p),
             "bub" | "bwave" | "cannon" | "wsh" => self.agua_shot_upd(p),
             "leaf" | "eball" => self.planta_shot_upd(p),
+            "zig" | "zcan" | "eb" => self.electrico_shot_upd(p),
             "dpk" => {
                 if mx.a == 0.0 {
                     mx.a = self.uq_val("dp_g");
@@ -194,6 +198,7 @@ impl World {
             "rollout" => p.mx.as_ref().map(|m| m.a.max(1.0)).unwrap_or(1.0),
             "dragon-breath" => World::breath_k(p),
             "water-shuriken" => self.wsh_k(p, ei),
+            "aura-wheel" if p.mx.as_ref().is_some_and(|m| m.a > 0.0) => 1.3,
             _ => 1.0,
         }
     }
@@ -226,7 +231,7 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei) && !self.dragon_shot_hit(p, ei) && !self.hada_shot_hit(p, ei) && !self.siniestro_shot_hit(p, ei) && !self.normal_shot_hit(p, ei) && !self.fuego_shot_hit(p, ei) && !self.agua_shot_hit(p, ei) && !self.planta_shot_hit(p, ei);
+                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei) && !self.dragon_shot_hit(p, ei) && !self.hada_shot_hit(p, ei) && !self.siniestro_shot_hit(p, ei) && !self.normal_shot_hit(p, ei) && !self.fuego_shot_hit(p, ei) && !self.agua_shot_hit(p, ei) && !self.planta_shot_hit(p, ei) && !self.electrico_shot_hit(p, ei);
             }
         }
     }
@@ -236,7 +241,7 @@ impl World {
         match c.id.as_str() {
             "twister" if World::flies(&self.enemies[ei]) => 1.5,
             "whirlpool" if c.evolved && self.enemies[ei].hp < self.enemies[ei].hp_max * 0.5 => 2.0,
-            _ => self.hada_k(c, ei) * self.acero_k(c) * self.siniestro_k(c, ei) * self.normal_k(c, ei),
+            _ => self.hada_k(c, ei) * self.acero_k(c) * self.siniestro_k(c, ei) * self.normal_k(c, ei) * self.electrico_k(c),
         }
     }
 
@@ -259,6 +264,7 @@ impl World {
         self.hada_after(c, ei);
         self.acero_after(c, ei);
         self.siniestro_after(c, ei);
+        self.electrico_after(c, ei);
     }
 
     /// Un paso de un campo propio → true: se acaba.
@@ -270,6 +276,7 @@ impl World {
             "zone" => self.zone_upd(f, &mut mx),
             "bpop" => self.bpop_upd(f, &mut mx),
             "pull" => self.pull_upd(f, &mut mx),
+            "spark" => self.spark_upd(f, &mut mx),
             "vines" => self.vines_upd(f, &mut mx),
             "lspiral" => self.lspiral_upd(f, &mut mx),
             "petals" => self.petals_upd(f, &mut mx),
@@ -401,7 +408,7 @@ impl World {
         match c.id.as_str() {
             "bulldoze" => c.evolved || self.player.moving,
             // (Rayo Solar se lanza solo desde su paso: planta_tick.)
-            "solar-beam" => false,
+            "solar-beam" | "discharge" => false,
             _ => true,
         }
     }
@@ -431,6 +438,7 @@ impl World {
         self.normal_tick(c);
         self.fuego_tick(c);
         self.planta_tick(c);
+        self.electrico_tick(c);
     }
 
     /// Un enemigo te toca (mxTouched: Cuerpo Pesado, Fortaleza...).
@@ -626,12 +634,14 @@ impl World {
                     self.fuego_looks(f, mx, fade, out);
                     self.agua_looks(f, mx, fade, out);
                     self.planta_looks(f, mx, fade, out);
+                    self.electrico_looks(f, mx, fade, out);
                     World::zone_looks(f, mx, fade, out);
                 }
             }
         }
         self.stuck_looks(out);
         self.solar_looks(out);
+        self.discharge_looks(out);
     }
 
     // ---------------- ayudas comunes (las de combat.js) ----------------

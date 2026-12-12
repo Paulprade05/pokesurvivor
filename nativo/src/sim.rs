@@ -48,6 +48,7 @@ mod mech_zona;
 mod mech_fuego;
 mod mech_agua;
 mod mech_planta;
+mod mech_electrico;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -579,6 +580,8 @@ pub struct World {
     pub bursts: Vec<(u32, u32, bool, u32, u32)>,
     /// Cuándo puede volver a tropezar cada enemigo (Gigadrenado).
     pub trip: std::collections::HashMap<u32, f32>,
+    /// Cuándo golpeó por última vez cada tipo (TYPE_AT).
+    pub type_at: std::collections::HashMap<String, f32>,
 }
 
 /// Lo que dice el aviso grande.
@@ -720,6 +723,7 @@ impl World {
             stuck: vec![],
             bursts: vec![],
             trip: Default::default(),
+            type_at: Default::default(),
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -1554,7 +1558,8 @@ mod tests {
             w.step(quieto());
         }
         let lost = 1000.0 - w.enemies[0].hp;
-        assert!((lost - one).abs() < 0.01, "perdió {lost}, un golpe ×2 = {one}");
+        // (El zigzag puede darle con su arco, a mitad de daño, en vez del disparo.)
+        assert!((lost - one).abs() < 0.01 || (lost - one * 0.5).abs() < 0.01, "perdió {lost}, un golpe ×2 = {one}");
     }
 
     #[test]

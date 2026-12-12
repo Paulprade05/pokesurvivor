@@ -192,7 +192,12 @@ impl World {
     }
 
     fn zone_step(&mut self, f: &mut Field, z: &mut Zone) -> bool {
-        if z.follow != 0 {
+        if z.follow == u32::MAX {
+            if self.player.hp <= 0.0 {
+                return true;
+            }
+            f.pos = self.player.pos;
+        } else if z.follow != 0 {
             match self.idx_of(z.follow).filter(|&i| self.enemies[i].hp > 0.0) {
                 Some(i) => f.pos = self.enemies[i].pos,
                 None => return true,
@@ -258,6 +263,11 @@ impl World {
                     self.uq.insert("crit_t", self.time + 0.3);
                     p.hp = (p.hp + p.hp_max * 0.01 * DT).min(p.hp_max);
                 }
+                false
+            }
+            "efield" => {
+                // Y a ti no te pueden frenar.
+                self.ps.slow = 0.0;
                 false
             }
             _ => false,

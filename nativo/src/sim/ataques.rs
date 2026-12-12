@@ -446,7 +446,7 @@ impl World {
         }
         self.last_hit = Some(self.enemies[ei].id);
         // Cambio de Marcha y el crítico seguro de Maquinación.
-        k *= self.gear_k();
+        k *= self.gear_k() * self.efield_k(c, ei);
         crit = crit || self.plan_crit(c);
         if !c.sub {
             k *= self.mech_k(c, ei, base * k);
@@ -469,6 +469,12 @@ impl World {
         }
         if !c.sub && !self.in_shot {
             self.mech_after(c, ei, raw, crit);
+        }
+        match self.type_at.get_mut(c.typ.as_str()) {
+            Some(t) => *t = now,
+            None => {
+                self.type_at.insert(c.typ.clone(), now);
+            }
         }
         // Planta o Agua sobre un mar de Voto Fuego.
         if c.typ == "grass" || c.typ == "water" {
@@ -1262,6 +1268,10 @@ impl World {
                 if f.t < *delay {
                     return false;
                 }
+                if c.id == "thunder-wave" && !c.sub {
+                    self.twave_zone(&c, f.pos, f.r, f.dmg);
+                    return true;
+                }
                 let stun = if s.stun > 0.0 { s.stun } else { 1.0 };
                 for ei in self.in_circle(f.pos, f.r) {
                     let d = self.enemies[ei].pos.sub(f.pos);
@@ -1687,7 +1697,11 @@ impl World {
                 }
                 p.prev = p.pos;
                 if p.ricochet {
-                    if self.ricochet(p) && p.c.st.blast > 0.0 {
+                    let b = self.ricochet(p);
+                    if b && p.c.id == "aura-wheel" {
+                        self.aura_flip(p);
+                    }
+                    if b && p.c.st.blast > 0.0 {
                         let c = p.c.clone();
                         self.blast(p.pos, c.st.blast, p.dmg * 0.6, &c);
                     }
