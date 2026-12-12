@@ -144,6 +144,8 @@ pub struct OwnedMove {
     pub charges: u32,
     /// Evolucionado (carta de evolución: al máximo y con su pasiva a la mitad de su tope).
     pub evolved: bool,
+    /// Rareza de la carta de cada nivel (`rr[i]`: la que lo subió del nivel i+1 al i+2; 0 común … 3 legendaria).
+    pub rr: Vec<u8>,
 }
 
 #[derive(Clone, Debug)]
@@ -171,6 +173,8 @@ pub struct Player {
     pub moves: Vec<OwnedMove>,
     /// Cartas de pasiva cogidas (id → cuántas).
     pub pass: Vec<(&'static str, u32)>,
+    /// Valor de cada pasiva con la rareza de sus cartas (`statsVal`); si falta, vale lo que sus cartas.
+    pub pval: Vec<(&'static str, f32)>,
     /// Radio del imán de experiencia (78 en la web).
     pub magnet: f32,
     /// Poder de una torre (Furia, Rayo, Imán, Prisa) y los s que le quedan.
@@ -188,6 +192,67 @@ pub const MAX_MOVES: usize = 4;
 pub const MAX_PASSIVES: usize = 4;
 /// Daño de un crítico (combat.js CRIT_MUL) sin las cartas de Puntería.
 const CRIT_MUL: f32 = 1.5;
+/// Rareza de las cartas (G.Rarity.W, suerte 0) y lo que agranda cada una (G.CardRarity.MULT, NONNUM).
+const RARITY_W: [f32; 4] = [55.0, 30.0, 12.0, 3.0];
+pub const CARD_MULT: [f32; 4] = [1.0, 1.2, 1.5, 2.0];
+pub const CARD_NONNUM: [f32; 4] = [0.0, 0.03, 0.06, 0.10];
+/// Tope de valor de una pasiva: VAL_K veces su tope de cartas (levelup.js).
+const VAL_K: f32 = 2.0;
+
+/// La mejora `m` agrandada k veces (G.Moves.scaleUp) y si había algo que agrandar.
+pub fn scale_up(d: &crate::datos::Datos, m: &[(String, f32)], k: f32) -> (Vec<(String, f32)>, bool) {
+    if k <= 1.0 {
+        return (m.to_vec(), true);
+    }
+    let r4 = |v: f32| (v * 10000.0).round() / 10000.0;
+    let mut num = false;
+    let out = m
+        .iter()
+        .map(|(key, v)| {
+            let key_s = key.as_str();
+            if key_s == "spread" || key_s == "arc" {
+                return (key.clone(), *v);
+            }
+            let lower = matches!(key_s, "cd" | "rate" | "charge");
+            if d.mv_mult.iter().any(|x| x == key) && (if lower { *v < 1.0 } else { *v > 1.0 }) {
+                num = true;
+                (key.clone(), r4(1.0 + (v - 1.0) * k))
+            } else if d.mv_add.iter().any(|x| x == key) && *v > 0.0 {
+                num = true;
+                (key.clone(), r4(v * k))
+            } else {
+                (key.clone(), *v)
+            }
+        })
+        .collect();
+    (out, num)
+}
+
+/// Lo que sube la carta de la mejora `m` con rareza r (G.Moves.upMods).
+pub fn up_mods(d: &crate::datos::Datos, m: &[(String, f32)], r: u8) -> Vec<(String, f32)> {
+    if r == 0 {
+        return m.to_vec();
+    }
+    let (sc, num) = scale_up(d, m, CARD_MULT[r as usize]);
+    if num {
+        return sc;
+    }
+    let dmg = m.iter().find(|(k, _)| k == "dmg").map(|(_, v)| *v).unwrap_or(1.0);
+    let mut out: Vec<_> = m.iter().filter(|(k, _)| k != "dmg").cloned().collect();
+    out.push(("dmg".into(), ((dmg * (1.0 + CARD_NONNUM[r as usize])) * 10000.0).round() / 10000.0));
+    out
+}
+
+/// «Mejora ×1,5» o, sin números, «+6 % de daño».
+fn rarity_text(r: u8, num: bool, x: f32, en: bool) -> String {
+    if num {
+        let v = format!("{}", (x * 100.0).round() / 100.0);
+        if en { format!("Upgrade ×{v}") } else { format!("Mejora ×{}", v.replace('.', ",")) }
+    } else {
+        let p = (CARD_NONNUM[r as usize] * 100.0).round();
+        if en { format!("+{p}% damage") } else { format!("+{p} % de daño") }
+    }
+}
 /// Velocidad a la que vuelan las gemas hacia el jugador dentro del imán.
 const GEM_FLY: f32 = 420.0;
 
@@ -223,8 +288,16 @@ fn passive(id: &str) -> Option<&'static PassiveDef> {
 
 impl Player {
     /// Cuántas cartas lleva de una pasiva.
+    /// Valor de la pasiva `id` (cartas de valor: la rareza de cada carta la multiplica; sin rareza, las cartas).
     pub fn n(&self, id: &str) -> f32 {
-        self.pass.iter().find(|(k, _)| *k == id).map(|(_, n)| *n as f32).unwrap_or(0.0)
+        match self.pval.iter().find(|(k, _)| *k == id) {
+            Some((_, v)) => *v,
+            None => self.taken(id) as f32,
+        }
+    }
+    /// Cartas cogidas de la pasiva `id` (su nivel y lo que piden las evoluciones).
+    pub fn taken(&self, id: &str) -> u32 {
+        self.pass.iter().find(|(k, _)| *k == id).map(|(_, n)| *n).unwrap_or(0)
     }
     /// ¿Lleva el poder `k` de una torre? (0 Furia, 1 Rayo, 2 Imán, 3 Prisa)
     pub fn has_power(&self, k: u8) -> bool {
@@ -489,10 +562,12 @@ pub struct Gem {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Card {
     New(String),
-    Up(usize),
+    /// Subir el ataque i con una carta de rareza r (0-3).
+    Up(usize, u8),
     /// Evoluciona el ataque i.
     Evo(usize),
-    Stat(&'static str),
+    /// Pasiva con rareza r y lo que suma de verdad (x, recortado a su tope de valor).
+    Stat(&'static str, u8, f32),
     Heal,
 }
 
@@ -687,8 +762,9 @@ impl World {
                 sa: p.as_ref().map(|p| p.sa).unwrap_or(1.0),
                 taken_ph: p.as_ref().map(|p| datos::guard(p.df)).unwrap_or(1.0),
                 taken_sp: p.as_ref().map(|p| datos::guard(p.sd)).unwrap_or(1.0),
-                moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false }).collect(),
+                moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }).collect(),
                 pass: vec![],
+                pval: vec![],
                 magnet: 78.0,
                 power: (0, 0.0),
                 aim: PI / 2.0,
@@ -891,7 +967,7 @@ impl World {
     pub fn set_moves(&mut self, ids: Vec<String>) {
         let ok: Vec<String> = ids.into_iter().filter(|id| self.datos.mv(id).is_some_and(|m| !m.lvls.is_empty())).take(MAX_MOVES).collect();
         if !ok.is_empty() {
-            self.player.moves = ok.iter().map(|id| OwnedMove { id: id.clone(), lvl: 1, cd: 0.0, charges: 0, evolved: false }).collect();
+            self.player.moves = ok.iter().map(|id| OwnedMove { id: id.clone(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }).collect();
         }
         self.start_moves_set = ok.clone();
         self.start_moves = ok;
@@ -1374,9 +1450,11 @@ impl World {
                 all.push((Card::New(id), 10.0));
             }
         }
-        for (i, o) in self.player.moves.iter().enumerate() {
+        for i in 0..self.player.moves.len() {
+            let o = &self.player.moves[i];
             if self.datos.mv(&o.id).is_some_and(|m| o.lvl < m.max_lvl) {
-                all.push((Card::Up(i), 8.0));
+                let r = self.roll_rarity();
+                all.push((Card::Up(i, r), 8.0));
             }
         }
         // Evoluciones: al máximo y con la pasiva que pide a la mitad de su tope (levelup.js evoLvl), peso 40.
@@ -1387,10 +1465,13 @@ impl World {
         }
         let full = self.player.pass.len() >= MAX_PASSIVES;
         for p in &PASSIVES {
-            let n = self.player.n(p.id) as u32;
+            let n = self.player.taken(p.id);
             let has = n > 0;
-            if n < p.max && (has || !full) {
-                all.push((Card::Stat(p.id), if can_learn { 4.0 } else { 7.0 }));
+            let room = self.val_room(p.id);
+            if n < p.max && room > 1e-6 && (has || !full) {
+                let r = self.roll_rarity();
+                let x = CARD_MULT[r as usize].min(room);
+                all.push((Card::Stat(p.id, r, x), if can_learn { 4.0 } else { 7.0 }));
             }
         }
         let mut cards = vec![];
@@ -1428,18 +1509,31 @@ impl World {
         let card = o.cards[o.sel].clone();
         self.offer = None;
         match card {
-            Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false }),
-            Card::Up(i) => self.player.moves[i].lvl += 1,
+            Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }),
+            Card::Up(i, r) => {
+                let o = &mut self.player.moves[i];
+                if r > 0 || !o.rr.is_empty() {
+                    o.rr.resize(o.lvl as usize - 1, 0);
+                    o.rr.push(r);
+                }
+                o.lvl += 1;
+            }
             Card::Evo(i) => self.player.moves[i].evolved = true,
-            Card::Stat(id) => {
+            Card::Stat(id, _, x) => {
                 let p = &mut self.player;
+                let v = p.n(id) + x;
+                match p.pval.iter_mut().find(|(k, _)| *k == id) {
+                    Some((_, n)) => *n = (v * 100.0).round() / 100.0,
+                    None => p.pval.push((id, (v * 100.0).round() / 100.0)),
+                }
                 match p.pass.iter_mut().find(|(k, _)| *k == id) {
                     Some((_, n)) => *n += 1,
                     None => p.pass.push((id, 1)),
                 }
                 if id == "hp" {
-                    p.hp_max += 20.0;
-                    p.hp = (p.hp + 20.0).min(p.hp_max);
+                    let hp = (20.0 * x).round();
+                    p.hp_max += hp;
+                    p.hp = (p.hp + hp).min(p.hp_max);
                 }
             }
             Card::Heal => self.player.hp = (self.player.hp + self.player.hp_max * 0.2).min(self.player.hp_max),
@@ -1448,12 +1542,36 @@ impl World {
 
     /// Título y texto de una carta (`en` = en inglés si hay traducción).
     /// ¿Puede evolucionar ya el ataque i? Al máximo, sin evolucionar y con su pasiva a la mitad de su tope.
+    /// Rareza de una carta (G.Rarity.roll con suerte 0: 55/30/12/3).
+    fn roll_rarity(&mut self) -> u8 {
+        let u = self.rng.next_f32() * 100.0;
+        let mut acc = 0.0;
+        for (i, w) in RARITY_W.iter().enumerate() {
+            acc += w;
+            if u < acc {
+                return i as u8;
+            }
+        }
+        3
+    }
+
+    /// Valor que le queda a la pasiva `id` hasta su tope (VAL_K veces su tope de cartas; Réplica: el tope de cantidad).
+    fn val_room(&self, id: &str) -> f32 {
+        if id == "amt" {
+            return (self.datos.extra_max - self.player.n("amt")).max(0.0);
+        }
+        match passive(id) {
+            Some(p) if p.max > 0 => (p.max as f32 * VAL_K - self.player.n(id)).max(0.0),
+            _ => f32::INFINITY,
+        }
+    }
+
     pub fn can_evolve(&self, i: usize) -> bool {
         let Some(o) = self.player.moves.get(i) else { return false };
         let Some(m) = self.datos.mv(&o.id) else { return false };
         let Some(e) = m.evo.as_ref() else { return false };
         let need = passive(&e.needs).map(|p| p.max.div_ceil(2)).unwrap_or(1);
-        !o.evolved && o.lvl >= m.max_lvl && self.player.n(&e.needs) as u32 >= need
+        !o.evolved && o.lvl >= m.max_lvl && self.player.taken(&e.needs) >= need
     }
 
     /// Nombre del ataque i (el de su evolución si ya ha evolucionado).
@@ -1474,16 +1592,25 @@ impl World {
                 let m = d.mv(id).unwrap();
                 (format!("{} ({})", d.tr(&m.name, en), if en { "new" } else { "nuevo" }), d.tr(&m.desc, en).to_string())
             }
-            Card::Up(i) => {
+            Card::Up(i, r) => {
                 let o = &self.player.moves[*i];
                 let m = d.mv(&o.id).unwrap();
                 let up = m.ups.get(o.lvl as usize - 1).map(String::as_str).unwrap_or("");
-                (format!("{}  Nv.{} > {}", d.tr(&m.name, en), o.lvl, o.lvl + 1), d.tr(up, en).to_string())
+                let mut t = d.tr(up, en).to_string();
+                if *r > 0 {
+                    let num = m.up_m.get(o.lvl as usize - 1).is_some_and(|um| scale_up(d, um, CARD_MULT[*r as usize]).1);
+                    t = format!("{t}  ({})", rarity_text(*r, num, CARD_MULT[*r as usize], en));
+                }
+                (format!("{}  Nv.{} > {}", d.tr(&m.name, en), o.lvl, o.lvl + 1), t)
             }
-            Card::Stat(id) => {
+            Card::Stat(id, _, x) => {
                 let p = passive(id).unwrap();
-                let n = self.player.n(id) as u32;
-                (format!("{}  {}/{}", d.tr(p.title, en), n + 1, p.max), d.tr(p.desc, en).to_string())
+                let n = self.player.taken(id);
+                let mut t = d.tr(p.desc, en).to_string();
+                if *x > 1.0 + 1e-6 {
+                    t = format!("{t}  ({})", rarity_text(1, true, *x, en));
+                }
+                (format!("{}  {}/{}", d.tr(p.title, en), n + 1, p.max), t)
             }
             Card::Evo(i) => {
                 let o = &self.player.moves[*i];
@@ -1756,6 +1883,37 @@ mod tests {
     }
 
     #[test]
+    fn rareza_agranda_la_mejora() {
+        let d = Rc::new(datos::real());
+        let mut w = World::new(15, d.clone(), 4);
+        // Placaje: la mejora 1 es «+47 % daño» (dmg ×1,47): legendaria → ×1,94.
+        w.player.moves = vec![OwnedMove { id: "tackle".into(), lvl: 2, cd: 0.0, charges: 0, evolved: false, rr: vec![] }];
+        let a = w.baked(0).unwrap().dmg;
+        w.player.moves[0].rr = vec![3];
+        let b = w.baked(0).unwrap().dmg;
+        assert!((b / a - 1.94 / 1.47).abs() < 1e-3, "{a} {b}");
+        // «+1 proyectil» legendario suma 2; «−25 % recarga» épico da −37,5 %.
+        let up = |m: &[(&str, f32)], r| up_mods(&d, &m.iter().map(|(k, v)| (k.to_string(), *v)).collect::<Vec<_>>(), r);
+        assert_eq!(up(&[("count", 1.0)], 3), vec![("count".to_string(), 2.0)]);
+        assert_eq!(up(&[("cd", 0.75)], 2), vec![("cd".to_string(), 0.625)]);
+        // Sin números (sólo la forma): daño de más.
+        assert_eq!(up(&[("spread", 1.2)], 1).iter().find(|(k, _)| k == "dmg").unwrap().1, 1.03);
+    }
+
+    #[test]
+    fn pasiva_con_rareza_cuenta_valor() {
+        let d = Rc::new(datos::real());
+        let mut w = World::new(15, d, 4);
+        w.offer = Some(Offer { cards: vec![Card::Stat("atk", 3, 2.0)], sel: 0 });
+        w.choose(Input { confirm: true, ..Default::default() });
+        assert_eq!(w.player.taken("atk"), 1);
+        assert!((w.player.atk_mul() - 1.2).abs() < 1e-4);
+        // Tope de valor: 10 cartas × 2.
+        w.player.pval = vec![("atk", 19.5)];
+        assert!((w.val_room("atk") - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
     fn ascuas_quema() {
         // Charmander (Ascuas: burn 1): el enemigo sigue perdiendo vida tras el golpe.
         let d = Rc::new(datos::real());
@@ -1803,7 +1961,7 @@ mod tests {
         w.spawn_off = true;
         // Potencia ×3 = +30 % de daño; Coraza ×2 = 12 % menos; Imán: recoge desde más lejos.
         for id in ["atk", "atk", "atk", "def", "def", "hp"] {
-            w.offer = Some(Offer { cards: vec![Card::Stat(id)], sel: 0 });
+            w.offer = Some(Offer { cards: vec![Card::Stat(id, 0, 1.0)], sel: 0 });
             w.step(Input { confirm: true, ..quieto() });
         }
         assert!((w.player.atk_mul() - 1.3).abs() < 1e-5);
@@ -1817,18 +1975,18 @@ mod tests {
         assert!(w.gems.is_empty(), "el imán no la trajo");
         // Con 4 pasivas distintas ya no salen nuevas.
         for id in ["mag"] {
-            w.offer = Some(Offer { cards: vec![Card::Stat(id)], sel: 0 });
+            w.offer = Some(Offer { cards: vec![Card::Stat(id, 0, 1.0)], sel: 0 });
             w.step(Input { confirm: true, ..quieto() });
         }
         for _ in 0..50 {
             let o = w.make_offer();
             for c in &o.cards {
-                if let Card::Stat(id) = c {
+                if let Card::Stat(id, ..) = c {
                     assert!(w.player.n(id) > 0.0, "salió una pasiva nueva ({id}) con los 4 huecos llenos");
                 }
             }
         }
-        let (t, _) = w.card_text(&Card::Stat("atk"), true);
+        let (t, _) = w.card_text(&Card::Stat("atk", 0, 1.0), true);
         assert!(t.starts_with("Power") || t.contains("4/10"), "{t}");
     }
 

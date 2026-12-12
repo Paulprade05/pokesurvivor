@@ -596,8 +596,8 @@ impl App {
                     let sel = i == o.sel;
                     let typ = match c {
                         sim::Card::New(id) => w.datos.mv(id).map(|m| m.typ.clone()),
-                        sim::Card::Up(k) | sim::Card::Evo(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
-                        sim::Card::Stat(_) | sim::Card::Heal => None,
+                        sim::Card::Up(k, _) | sim::Card::Evo(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
+                        sim::Card::Stat(..) | sim::Card::Heal => None,
                     }
                     .unwrap_or_default();
                     let (r, g, b) = tcol(&w.datos, &typ);
@@ -606,9 +606,21 @@ impl App {
                     rt.FillRoundedRectangle(&box_, br);
                     br.SetColor(&color(r, g, b, 1.0));
                     rt.DrawRoundedRectangle(&box_, br, if sel { 5.0 } else { 2.0 }, None);
+                    // Rareza (G.Rarity.TIERS): una franja de su color en el borde izquierdo y su nombre arriba a la derecha.
+                    let rar = match c {
+                        sim::Card::Up(_, r) | sim::Card::Stat(_, r, _) => *r,
+                        _ => 0,
+                    };
+                    if rar > 0 {
+                        let (rc, nes, nen) = [((0.35, 0.66, 1.0), "Raro", "Rare"), ((0.72, 0.48, 1.0), "Épico", "Epic"), ((1.0, 0.70, 0.25), "Legendario", "Legendary")][rar as usize - 1];
+                        br.SetColor(&color(rc.0, rc.1, rc.2, 1.0));
+                        rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(x0 + 4.0, y + 10.0, x0 + 10.0, y + cardh - 10.0), radiusX: 3.0, radiusY: 3.0 }, br);
+                        let nm = wide(if self.en { nen } else { nes });
+                        rt.DrawText(&nm, &self.text_small, &rect(x0 + cardw - 110.0, y + 12.0, x0 + cardw - 12.0, y + 34.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+                    }
                     let (title, text) = w.card_text(c, self.en);
                     br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
-                    rt.DrawText(&wide(&title), &self.text, &rect(x0 + 18.0, y + 10.0, x0 + cardw - 18.0, y + 34.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+                    rt.DrawText(&wide(&title), &self.text, &rect(x0 + 18.0, y + 10.0, x0 + cardw - 115.0, y + 34.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
                     br.SetColor(&color(0.85, 0.88, 0.95, 1.0));
                     rt.DrawText(&wide(&text), &self.text_small, &rect(x0 + 18.0, y + 38.0, x0 + cardw - 18.0, y + cardh - 6.0), br, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
                 }

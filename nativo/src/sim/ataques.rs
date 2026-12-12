@@ -302,6 +302,27 @@ impl World {
             _ => (*m.lvls.get(om.lvl.max(1) as usize - 1)?, m.xl.get(om.lvl.max(1) as usize - 1).cloned().unwrap_or_default()),
         };
         let mut st = base;
+        // Rareza de las cartas de cada nivel (G.Moves.instance con rr): lo que de más sube cada carta.
+        let lv = om.lvl.max(1) as usize;
+        for (i, &r) in om.rr.iter().enumerate().take(lv - 1) {
+            let Some(um) = m.up_m.get(i) else { continue };
+            if r == 0 {
+                continue;
+            }
+            let big = crate::sim::up_mods(&self.datos, um, r);
+            for (k, v) in &big {
+                let base_v = um.iter().find(|(a, _)| a == k).map(|(_, x)| *x);
+                let Some(f) = st.key_mut(k) else { continue };
+                if self.datos.mv_mult.iter().any(|x| x == k) {
+                    let b = base_v.unwrap_or(1.0);
+                    if b != 0.0 {
+                        *f *= v / b;
+                    }
+                } else if self.datos.mv_add.iter().any(|x| x == k) {
+                    *f += v - base_v.unwrap_or(0.0);
+                }
+            }
+        }
         let p = &self.player;
         let (a, d, s, n) = (p.area(), p.dur_k(), p.pspd_k(), p.n("amt"));
         if let Some(r) = self.datos.pass_rules.get(&m.kind) {
@@ -1981,7 +2002,7 @@ mod tests {
     fn mundo_con(id: &str) -> World {
         let mut w = World::new(9, Rc::new(datos::real()), 25);
         w.spawn_off = true;
-        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false }];
+        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }];
         w.player.hp_max = 1e9;
         w.player.hp = 1e9;
         w
@@ -2067,7 +2088,7 @@ mod tests {
     impl World {
         fn baked_for(&mut self, id: &str) -> Cast {
             let keep = self.player.moves.clone();
-            self.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false }];
+            self.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }];
             let c = self.baked(0).unwrap();
             self.player.moves = keep;
             c

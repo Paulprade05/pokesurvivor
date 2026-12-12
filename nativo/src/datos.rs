@@ -82,6 +82,8 @@ pub struct Move {
     pub max_lvl: u32,
     /// Texto de cada mejora (la del nivel n → n+1 es `ups[n-1]`).
     pub ups: Vec<String>,
+    /// Lo que cambia cada mejora (`ups[n-1].m`), para agrandarlo con la rareza de su carta.
+    pub up_m: Vec<Vec<(String, f32)>>,
     /// Los números del ataque en cada nivel, ya calculados por la web (`G.Moves.instance`).
     pub lvls: Vec<MoveStats>,
     /// Columna: sobre ti («self») o en el enemigo («target»).
@@ -260,6 +262,9 @@ pub struct Datos {
     /// Reglas de los pasivos por familia y tope de cantidad extra (`G.Moves.EXTRA_MAX`).
     pub pass_rules: HashMap<String, PassRule>,
     pub extra_max: f32,
+    /// Lo que multiplica y lo que suma en las mejoras (`G.Moves.MULT` / `ADD`).
+    pub mv_mult: Vec<String>,
+    pub mv_add: Vec<String>,
 }
 
 fn f(v: &Value, k: &str) -> f32 {
@@ -355,6 +360,15 @@ impl Datos {
                     desc: s(m, "desc"),
                     cat: s(m, "cat"),
                     ups: arr(m, &["ups"]).iter().map(|u| s(u, "t")).collect(),
+                    up_m: arr(m, &["ups"])
+                        .iter()
+                        .map(|u| {
+                            u.get("m")
+                                .and_then(Value::as_object)
+                                .map(|o| o.iter().filter_map(|(k, x)| x.as_f64().map(|x| (k.clone(), x as f32))).collect())
+                                .unwrap_or_default()
+                        })
+                        .collect(),
                     lvls: lvls(&id),
                     cd: f(m, "cd"),
                     dmg: f(m, "dmg"),
@@ -454,7 +468,9 @@ impl Datos {
                     .collect()
             })
             .unwrap_or_default();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, evo };
+        let strs = |k: &str| arr(&v, &["Moves", k]).iter().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<_>>();
+        let (mv_mult, mv_add) = (strs("MULT"), strs("ADD"));
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, evo };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }
