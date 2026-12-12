@@ -500,8 +500,11 @@ impl World {
             return;
         }
         let mv = self.pl_v > 30.0;
-        let rate = 0.85 / if c.st.charge > 0.0 { c.st.charge } else { 0.85 };
-        let ch = self.uq_val("sb_c") + DT * rate * if mv { 0.5 } else { 1.0 };
+        // Con lluvia, niebla o en la cueva, a la mitad; con sol, carga al instante.
+        let w = self.wx();
+        let cave = self.datos.biome_names.get(self.map.biome).is_some_and(|n| n.to_lowercase().contains("cueva"));
+        let rate = 0.85 / if c.st.charge > 0.0 { c.st.charge } else { 0.85 } * if matches!(w, Some("rain" | "fog")) || cave { 0.5 } else { 1.0 };
+        let ch = if w == Some("sun") { 2.0 } else { self.uq_val("sb_c") + DT * rate * if mv { 0.5 } else { 1.0 } };
         self.uq.insert("sb_c", ch);
         if !mv && ch >= 0.3 {
             self.uq.insert("sb_still", 1.0);

@@ -98,7 +98,8 @@ impl World {
     fn thunder_shock(&mut self, c: &Rc<Cast>) -> bool {
         if c.evolved {
             let pp = self.player.pos;
-            let n = (c.st.count as usize).max(1) + 1;
+            // Con lluvia caen 2 más.
+            let n = (c.st.count as usize).max(1) + 1 + if self.wx() == Some("rain") { 2 } else { 0 };
             if let Some(first) = self.nearest(pp, 380.0) {
                 let fid = self.enemies[first].id;
                 let mut list = vec![first];

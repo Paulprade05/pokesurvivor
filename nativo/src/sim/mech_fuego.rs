@@ -212,21 +212,22 @@ impl World {
             self.eruption(c);
         }
         let s = c.st;
-        // Un frente en arco que avanza despacio (sin tiempo: nunca hay sol).
+        // Un frente en arco que avanza despacio; con sol, llega el doble y quema el doble.
+        let sun = self.wx() == Some("sun");
         let arc = (2.8 * (s.count.max(1.0) / 10.0).sqrt()).min(TAU);
-        let reach = 200.0 * Self::size_k(c);
+        let reach = 200.0 * Self::size_k(c) * if sun { 2.0 } else { 1.0 };
         let sp = 120.0 * (if s.speed > 0.0 { s.speed } else { 250.0 }) / 250.0;
         let dk = 1.2 * (s.count.max(1.0) / 10.0).sqrt();
         let pp = self.player.pos;
         let aim = self.player.aim;
-        self.mx_field(c, "hwave", pp, reach / sp + 0.2, 8.0, c.dmg * dk, MxF { a: aim, b: arc, pts: vec![(V2::new(reach, sp), 0.0)], ..Default::default() });
+        self.mx_field(c, "hwave", pp, reach / sp + 0.2, 8.0, c.dmg * dk, MxF { a: aim, b: arc, k: sun as i32, pts: vec![(V2::new(reach, sp), 0.0)], ..Default::default() });
         true
     }
 
     pub(super) fn hwave_upd(&mut self, f: &mut Field, mx: &mut MxF) -> bool {
         let (reach, sp) = (mx.pts[0].0.x, mx.pts[0].0.y);
         f.r = reach.min(8.0 + sp * f.t);
-        let ho = Self::burn_as(&f.c, 1.0, false);
+        let ho = Self::burn_as(&f.c, if mx.k == 1 { 2.0 } else { 1.0 }, false);
         for ei in self.foes_in(f.pos, f.r + 10.0) {
             let e = &self.enemies[ei];
             if mx.ids.contains(&e.id) {

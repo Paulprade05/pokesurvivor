@@ -199,6 +199,8 @@ impl World {
             "dragon-breath" => World::breath_k(p),
             "water-shuriken" => self.wsh_k(p, ei),
             "aura-wheel" if p.mx.as_ref().is_some_and(|m| m.a > 0.0) => 1.3,
+            // Con sol, ×1,3.
+            "energy-ball" if self.wx() == Some("sun") => 1.3,
             _ => 1.0,
         }
     }
@@ -241,6 +243,8 @@ impl World {
         match c.id.as_str() {
             "twister" if World::flies(&self.enemies[ei]) => 1.5,
             "whirlpool" if c.evolved && self.enemies[ei].hp < self.enemies[ei].hp_max * 0.5 => 2.0,
+            "ice-beam" if c.evolved && self.wx() == Some("snow") => 1.5,
+            "energy-ball" if self.wx() == Some("sun") => 1.3,
             _ => self.hada_k(c, ei) * self.acero_k(c) * self.siniestro_k(c, ei) * self.normal_k(c, ei) * self.electrico_k(c),
         }
     }

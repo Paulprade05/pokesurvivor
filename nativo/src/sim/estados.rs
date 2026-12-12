@@ -200,6 +200,8 @@ impl World {
     /// Pone (o alarga) un estado (stAdd). → true si le afecta.
     pub(super) fn st_add(&mut self, i: usize, kind: K, dur: f32, v: f32, o: StO) -> bool {
         let now = self.time;
+        // Con nieve, congelar dura ×1,5.
+        let dur = if kind == K::Freeze && self.wx() == Some("snow") { dur * 1.5 } else { dur };
         let rnd = self.rng.next_f32();
         let e = &mut self.enemies[i];
         if e.hp <= 0.0 || dur.is_nan() || dur <= 0.0 {

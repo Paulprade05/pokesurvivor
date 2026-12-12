@@ -405,6 +405,7 @@ impl World {
     /// Un golpe del ataque `c` al enemigo `ei` (combat.js hit): tipo, defensa, crítico, estados y empujón.
     pub fn hit(&mut self, ei: usize, dmg: f32, c: &Cast, dir: V2, knock: f32) -> f32 {
         let datos = self.datos.clone();
+        let wxk = self.wx_mult(&c.typ);
         let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit() + self.coins.len() as f32 * 0.02 + self.rainbow_crit();
         let cm = self.player.crit_mul();
         let now = self.time;
@@ -412,7 +413,7 @@ impl World {
         if e.hp <= 0.0 {
             return 0.0;
         }
-        let base = dmg * datos.type_mult(&c.typ, &e.types) * e.taken(&c.cat);
+        let base = dmg * datos.type_mult(&c.typ, &e.types) * wxk * e.taken(&c.cat);
         // Estados (hitPre): empapado, congelado (×1,5 y se rompe), dormido (un golpe fuerte lo despierta ×1,25).
         let mut k = 1.0;
         let mut wet = false;

@@ -242,7 +242,7 @@ impl World {
         let p = &self.player;
         let mut a = amount * if physical { p.taken_ph } else { p.taken_sp } * self.young_k();
         if !typ.is_empty() {
-            a *= self.datos.type_mult(typ, &p.types);
+            a *= self.datos.type_mult(typ, &p.types) * self.wx_mult(typ);
         }
         let close = if p.moves.iter().any(|m| self.datos.mv(&m.id).is_some_and(|m| m.kind == "melee")) { 0.75 } else { 1.0 };
         (a * (1.0 - p.dmg_reduce()) * close).max(1.0)

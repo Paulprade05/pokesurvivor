@@ -52,6 +52,8 @@ mod mech_electrico;
 mod mech_hielo;
 mod objetos;
 mod liquidos;
+mod clima;
+pub use clima::Weather;
 pub use objetos::Pick;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
@@ -606,6 +608,10 @@ pub struct World {
     /// Reloj de la lava del mapa contigo y tu velocidad en el hielo (resbalas).
     pub lava_t: f32,
     pub pl_sv: V2,
+    /// El clima que hace y sus relojes (weather.js).
+    pub weather: Option<Weather>,
+    pub wx_check: f32,
+    pub wx_chip: f32,
 }
 
 /// Lo que dice el aviso grande.
@@ -624,6 +630,8 @@ pub enum Banner {
     Evolved(String),
     /// «Magnitud N» (de 4 a 10).
     Magnitude(u32),
+    /// Llega un clima (sun, rain, sand, snow, fog).
+    Weather(String),
 }
 
 /// Cada 240 s el mapa cambia de bioma (game.js: `Math.floor(time / 240)`): el terreno es el mismo, cambia la hoja.
@@ -755,6 +763,9 @@ impl World {
             open_was: false,
             lava_t: 0.0,
             pl_sv: V2::default(),
+            weather: None,
+            wx_check: 60.0,
+            wx_chip: 0.0,
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -786,6 +797,7 @@ impl World {
             self.map.biome = b;
             self.banner = Some((Banner::Biome(b), 3.0));
         }
+        self.tick_weather();
         self.move_player(input);
         self.spawn();
         self.boss_ai();
@@ -817,6 +829,7 @@ impl World {
 
     fn move_player(&mut self, input: Input) {
         let (lq, slide) = self.player_liquid();
+        let lq = lq * self.wx_speed(&self.player.types);
         let p = &mut self.player;
         let mut mv = input.mv;
         if mv.len() > 1.0 {

@@ -1,6 +1,5 @@
 //! Ataques únicos de Hielo (combat.js «mech: hielo»): Rayo Hielo, Nieve Polvo, Granizo, Canto Helado,
 //! Liofilización, Chuzos y Rayo Aurora, con sus evoluciones.
-//! (Sin tiempo atmosférico todavía: lo que va «con nieve» no se aplica.)
 
 use super::ataques::{in_arc, Cast, Field, FieldKind, FxKind, Look};
 use super::estados::{K, StO};
@@ -126,7 +125,8 @@ impl World {
         }
         f.pos = self.player.pos;
         let rage = self.hail_rage();
-        mx.a += 8.0 * ((f.c.st.count as i32).max(1) as f32 / 4.0) * rage * DT;
+        let snow = if self.wx() == Some("snow") { 2.0 } else { 1.0 };
+        mx.a += 8.0 * ((f.c.st.count as i32).max(1) as f32 / 4.0) * snow * rage * DT;
         let mut n = 0;
         while mx.a >= 1.0 && n < 4 {
             n += 1;
@@ -419,7 +419,9 @@ impl World {
         }
         match c.id.as_str() {
             "ice-beam" => {
-                if self.enemies[ei].hp > 0.0 && self.rng.next_f32() < if c.evolved { 0.3 } else { 0.15 } {
+                // Con nieve, la Ventisca congela siempre.
+                let snow = c.evolved && self.wx() == Some("snow");
+                if self.enemies[ei].hp > 0.0 && (snow || self.rng.next_f32() < if c.evolved { 0.3 } else { 0.15 }) {
                     self.st_add(ei, K::Freeze, 1.0, 0.0, StO::default());
                 }
             }

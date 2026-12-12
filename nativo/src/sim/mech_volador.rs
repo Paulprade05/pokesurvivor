@@ -19,7 +19,7 @@ impl World {
             let mut c = c;
             c.st.count = 1.0;
             c.st.radius = 100.0;
-            c.st.size *= 2.4;
+            c.st.size *= if self.wx() == Some("rain") { 4.4 } else { 2.4 };
             c.st.knock = 60.0;
             c.st.speed *= 1.3;
             return c;

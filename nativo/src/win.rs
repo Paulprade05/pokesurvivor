@@ -460,6 +460,18 @@ impl App {
                 rt.FillRectangle(&rect(s.x - wbar / 2.0, s.y + 3.0 * zoom, s.x - wbar / 2.0 + wbar * (e.hp / e.hp_max).max(0.0), s.y + 5.0 * zoom), br);
             }
 
+            // Clima: un tinte leve sobre el mundo (weather.js draw).
+            if let Some(k) = w.wx() {
+                let t = match k {
+                    "sun" => (1.0, 0.75, 0.35, 0.07),
+                    "rain" => (0.2, 0.35, 0.67, 0.09),
+                    "sand" => (0.78, 0.63, 0.35, 0.09),
+                    "snow" => (0.82, 0.9, 1.0, 0.08),
+                    _ => (0.75, 0.76, 0.82, 0.12),
+                };
+                br.SetColor(&color(t.0, t.1, t.2, t.3 * w.wx_level()));
+                rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
+            }
             // Interfaz: vida, experiencia, tiempo, FPS.
             let p = &w.player;
             br.SetColor(&color(0.0, 0.0, 0.0, 0.55));
@@ -481,6 +493,11 @@ impl App {
                 w.run_coins,
                 fps
             );
+            if let Some(k) = w.wx() {
+                let (es, en, ..) = wx_text(k);
+                let left = w.weather.as_ref().map_or(0.0, |x| (x.dur - x.t).max(0.0));
+                hud += &format!("   {} {:.0} s", if self.en { en } else { es }, left);
+            }
             if p.power.1 > 0.0 {
                 let names = if self.en { ["Fury", "Bolt", "Magnet", "Haste"] } else { ["Furia", "Rayo", "Imán", "Prisa"] };
                 hud += &format!("   {} {:.0} s", names[p.power.0.min(3) as usize], p.power.1);
@@ -539,6 +556,11 @@ impl App {
                     sim::Banner::Magnitude(n) => {
                         br.SetColor(&if *n >= 9 { color(1.0, 0.6, 0.24, 1.0) } else if *n >= 7 { color(1.0, 0.82, 0.25, 1.0) } else { color(0.86, 0.71, 0.42, 1.0) });
                         if self.en { format!("Magnitude {n}") } else { format!("Magnitud {n}") }
+                    }
+                    sim::Banner::Weather(k) => {
+                        let (es, en, hint_es, hint_en, c) = wx_text(k);
+                        br.SetColor(&color(c.0, c.1, c.2, 1.0));
+                        if self.en { format!("{en}: {hint_en}") } else { format!("{es}: {hint_es}") }
                     }
                     sim::Banner::Biome(b) => {
                         let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
@@ -813,5 +835,16 @@ pub fn run() -> Result<()> {
                 fps_t = Instant::now();
             }
         }
+    }
+}
+
+/// Nombre, aviso y color de cada clima (weather.js KINDS).
+fn wx_text(k: &str) -> (&'static str, &'static str, &'static str, &'static str, (f32, f32, f32)) {
+    match k {
+        "sun" => ("Sol abrasador", "Harsh sun", "el Fuego se potencia y el Agua se debilita", "Fire gets stronger and Water weaker", (1.0, 0.8, 0.24)),
+        "rain" => ("Lluvia", "Rain", "el Agua se potencia y el Fuego se debilita", "Water gets stronger and Fire weaker", (0.5, 0.72, 1.0)),
+        "sand" => ("Tormenta de arena", "Sandstorm", "Roca, Tierra y Acero se potencian; el resto sufre", "Rock, Ground and Steel get stronger; the rest suffer", (0.88, 0.75, 0.45)),
+        "snow" => ("Nevada", "Snow", "el Hielo se potencia; el resto sufre y va más lento", "Ice gets stronger; the rest suffer and slow down", (0.85, 0.95, 1.0)),
+        _ => ("Niebla", "Fog", "Fantasma, Hada y Psíquico se potencian", "Ghost, Fairy and Psychic get stronger", (0.79, 0.81, 0.86)),
     }
 }

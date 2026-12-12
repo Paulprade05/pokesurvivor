@@ -271,6 +271,17 @@ impl World {
         let life = if c.st.dur > 0.0 { c.st.dur } else { 3.0 };
         self.fx(FxKind::Ring { r0: r, r: 6.0 }, at, 0.4, "ground");
         self.mx_field(c, "qs", at, life, r, c.dmg, MxF { tick: 0.2, a: 0.5, ..Default::default() });
+        // Con tormenta de arena, otra arena movediza sobre otro enemigo (a más de 120 px del primero).
+        if self.wx() == Some("sand") {
+            let o = (0..self.enemies.len()).find(|&i| {
+                let e = &self.enemies[i];
+                e.hp > 0.0 && Some(i) != target && e.pos.sub(pp).len() < 300.0 && e.pos.sub(at).len() > 120.0
+            });
+            if let Some(o) = o {
+                let at2 = self.enemies[o].pos;
+                self.mx_field(c, "qs", at2, life, r, c.dmg, MxF { tick: 0.2, a: 0.5, ..Default::default() });
+            }
+        }
         self.mx_trim("qs", &c.id, 2);
         true
     }
@@ -435,6 +446,10 @@ impl World {
 
     /// En sus charcos, los disparos enemigos salen desviados.
     pub(super) fn mudbomb_upd(&mut self, f: &mut Field) {
+        // Al caer: evolucionado, con sol o en el volcán, dura el doble.
+        if f.t <= DT * 1.5 && f.c.evolved && (self.wx() == Some("sun") || self.liq_kind() == "lava") {
+            f.life *= 2.0;
+        }
         if (f.t / 0.2).floor() == ((f.t - DT) / 0.2).floor() {
             return;
         }
