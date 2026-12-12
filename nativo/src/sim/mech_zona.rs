@@ -217,6 +217,9 @@ impl World {
             ho.st.burn = z.burn;
             ho.st.slow = z.slow;
             ho.st.poison = 0.0;
+            if f.dmg > 0.0 && matches!(z.shape, ZShape::Circle) {
+                self.props_area(f.pos, f.r, f.dmg);
+            }
             for ei in self.foes_in(f.pos, z.reach(f.r) + 20.0) {
                 let (p, r) = (self.enemies[ei].pos, self.enemies[ei].r);
                 if !z.has(f.pos, f.r, p, r) {

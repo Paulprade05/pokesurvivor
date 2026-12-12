@@ -436,8 +436,8 @@ mod tests {
     fn viento_feerico_trae_la_experiencia() {
         let mut w = mundo_con("fairy-wind", false);
         pon(&mut w, V2::new(150.0, 0.0));
-        w.gems.push(Gem { pos: V2::new(40.0, 0.0), xp: 1.0, pulled: false });
-        w.gems.push(Gem { pos: V2::new(0.0, 40.0), xp: 1.0, pulled: false });
+        w.gems.push(Gem { pos: V2::new(40.0, 0.0), xp: 1.0, pulled: false, kind: Pick::Xp });
+        w.gems.push(Gem { pos: V2::new(0.0, 40.0), xp: 1.0, pulled: false, kind: Pick::Xp });
         pasos(&mut w, 30);
         assert!(w.gems.len() < 2 || w.gems.iter().any(|g| g.pulled));
     }

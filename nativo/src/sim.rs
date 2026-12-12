@@ -50,6 +50,8 @@ mod mech_agua;
 mod mech_planta;
 mod mech_electrico;
 mod mech_hielo;
+mod objetos;
+pub use objetos::Pick;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -106,6 +108,8 @@ pub struct Input {
     pub up: bool,
     pub down: bool,
     pub confirm: bool,
+    /// Botón «abrir» MANTENIDO (cofres).
+    pub open: bool,
 }
 
 /// Generador xorshift32: partidas reproducibles con la misma semilla.
@@ -166,6 +170,8 @@ pub struct Player {
     pub pass: Vec<(&'static str, u32)>,
     /// Radio del imán de experiencia (78 en la web).
     pub magnet: f32,
+    /// Poder de una torre (Furia, Rayo, Imán, Prisa) y los s que le quedan.
+    pub power: (u8, f32),
     /// Hacia dónde apunta (rad): al enemigo más cercano o hacia donde mira.
     pub aim: f32,
     /// Potenciadores activos (Danza Espada, Agilidad...).
@@ -217,14 +223,18 @@ impl Player {
     pub fn n(&self, id: &str) -> f32 {
         self.pass.iter().find(|(k, _)| *k == id).map(|(_, n)| *n as f32).unwrap_or(0.0)
     }
+    /// ¿Lleva el poder `k` de una torre? (0 Furia, 1 Rayo, 2 Imán, 3 Prisa)
+    pub fn has_power(&self, k: u8) -> bool {
+        self.power.1 > 0.0 && self.power.0 == k
+    }
     pub fn atk_mul(&self) -> f32 {
-        (1.0 + 0.10 * self.n("atk")) * (1.0 + self.buff_k("atk"))
+        (1.0 + 0.10 * self.n("atk")) * (1.0 + self.buff_k("atk")) * if self.has_power(0) { 2.0 } else { 1.0 }
     }
     pub fn spd_mul(&self) -> f32 {
-        (1.0 + 0.07 * self.n("spd")) * (1.0 + self.buff_k("spd"))
+        (1.0 + 0.07 * self.n("spd")) * (1.0 + self.buff_k("spd")) * if self.has_power(1) { 1.45 } else { 1.0 }
     }
     pub fn cd_mul(&self) -> f32 {
-        0.92f32.powf(self.n("cd"))
+        0.92f32.powf(self.n("cd")) * if self.has_power(3) { 0.6 } else { 1.0 }
     }
     /// Reducción de daño (Coraza; techo 0,75).
     pub fn dmg_reduce(&self) -> f32 {
@@ -467,6 +477,8 @@ pub struct Gem {
     pub xp: f32,
     /// Te la trae Viento Feérico (vuela a ti aunque esté fuera del imán).
     pub pulled: bool,
+    /// Experiencia, baya, imán, bomba o monedas.
+    pub kind: Pick,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -583,6 +595,11 @@ pub struct World {
     pub trip: std::collections::HashMap<u32, f32>,
     /// Cuándo golpeó por última vez cada tipo (TYPE_AT).
     pub type_at: std::collections::HashMap<String, f32>,
+    /// Monedas de la partida, cofres abiertos, el cofre a tu alcance y si el botón ya estaba pulsado.
+    pub run_coins: u32,
+    pub chests: u32,
+    pub near_chest: Option<usize>,
+    pub open_was: bool,
 }
 
 /// Lo que dice el aviso grande.
@@ -659,6 +676,7 @@ impl World {
                 moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false }).collect(),
                 pass: vec![],
                 magnet: 78.0,
+                power: (0, 0.0),
                 aim: PI / 2.0,
                 buffs: vec![],
                 dash_at: None,
@@ -725,6 +743,10 @@ impl World {
             bursts: vec![],
             trip: Default::default(),
             type_at: Default::default(),
+            run_coins: 0,
+            chests: 0,
+            near_chest: None,
+            open_was: false,
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -770,6 +792,7 @@ impl World {
         self.sample_dps();
         self.reap();
         self.collect();
+        self.tick_props(input.open);
         self.tick_evo();
         let frac = self.player.hp / self.player.hp_max;
         self.dir.update(DT, self.time, frac, self.player.level);
@@ -1185,7 +1208,7 @@ impl World {
         for s in &mut foe_shots {
             s.pos = s.pos.add_scaled(s.vel, DT);
             s.life -= DT;
-            if self.map.solid_at(s.pos.x, s.pos.y) || self.walls3.iter().any(|w| s.pos.sub(w.0).len() < w.1 + s.r) {
+            if self.map.solid_at(s.pos.x, s.pos.y) || self.map.solid_prop_near(s.pos.x, s.pos.y, s.r).is_some() || self.walls3.iter().any(|w| s.pos.sub(w.0).len() < w.1 + s.r) {
                 s.life = 0.0;
             }
             if can_hurt && s.life > 0.0 && pp.sub(s.pos).len() < PLAYER_R + s.r {
@@ -1243,8 +1266,10 @@ impl World {
     fn reap(&mut self) {
         let now = self.time;
         let before = self.enemies.len();
+        let mut drops = vec![];
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
-            self.gems.push(Gem { pos: e.pos, xp: e.xp, pulled: false });
+            self.gems.push(Gem { pos: e.pos, xp: e.xp, pulled: false, kind: Pick::Xp });
+            drops.push((e.pos, e.boss));
             if e.boss {
                 self.bosses_down += 1;
             }
@@ -1254,18 +1279,26 @@ impl World {
         }
         self.enemies.retain(|e| e.hp > 0.0);
         self.kills += (before - self.enemies.len()) as u32;
+        for (at, boss) in drops {
+            self.kill_drops(at, boss);
+        }
     }
 
     fn collect(&mut self) {
         let pp = self.player.pos;
-        let mag = self.player.magnet * (1.0 + 0.30 * self.player.n("mag"));
+        let mag = self.player.magnet * (1.0 + 0.30 * self.player.n("mag")) * if self.player.has_power(2) { 4.0 } else { 1.0 };
         let mut got = 0.0;
+        let mut picks = vec![];
         // Dentro del imán, las gemas vuelan hacia el jugador; al tocarle, se cogen.
         self.gems.retain_mut(|g| {
             let d = pp.sub(g.pos);
             let l = d.len();
             if l < PLAYER_R + 8.0 {
-                got += g.xp;
+                if g.kind == Pick::Xp {
+                    got += g.xp;
+                } else {
+                    picks.push(g.kind);
+                }
                 return false;
             }
             if l < mag || g.pulled {
@@ -1273,6 +1306,9 @@ impl World {
             }
             true
         });
+        for k in picks {
+            self.pick_up(k);
+        }
         let p = &mut self.player;
         p.xp += got * p.xp_mul();
         while p.xp >= p.xp_next {
@@ -1567,7 +1603,7 @@ mod tests {
     fn sube_de_nivel_y_elige_carta() {
         let mut w = nueva(5);
         w.spawn_off = true;
-        w.gems.push(Gem { pos: V2::default(), xp: xp_for(1), pulled: false });
+        w.gems.push(Gem { pos: V2::default(), xp: xp_for(1), pulled: false, kind: Pick::Xp });
         w.step(quieto());
         assert_eq!(w.player.level, 2);
         let o = w.offer.clone().expect("sin cartas");
@@ -1740,7 +1776,7 @@ mod tests {
         assert!((w.player.dmg_reduce() - 0.12).abs() < 1e-5);
         assert_eq!(w.player.hp_max, w.datos.poke(172).unwrap().hp + 20.0);
         assert_eq!(w.player.pass.len(), 3);
-        w.gems.push(Gem { pos: V2::new(70.0, 0.0), xp: 1.0, pulled: false });
+        w.gems.push(Gem { pos: V2::new(70.0, 0.0), xp: 1.0, pulled: false, kind: Pick::Xp });
         for _ in 0..30 {
             w.step(quieto());
         }

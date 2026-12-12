@@ -80,6 +80,8 @@ pub struct Orb {
 /// Un disparo del jugador (G.Projectiles de la web, con todas sus variantes).
 #[derive(Clone, Debug)]
 pub struct Shot {
+    /// Objetos del mapa que ya ha golpeado (índices).
+    pub phits: Vec<u32>,
     pub pos: V2,
     pub prev: V2,
     pub vel: V2,
@@ -143,6 +145,7 @@ impl Shot {
             spd: 0.0,
             rehit: 0.5,
             log: vec![],
+            phits: vec![],
             bounce: c.st.bounce as i32,
             orb: None,
             knock: c.st.knock,
@@ -490,6 +493,7 @@ impl World {
             let d = self.enemies[ei].pos.sub(pos);
             self.hit(ei, dmg, c, d, c.st.knock);
         }
+        self.props_area(pos, r, dmg);
     }
 
     pub(super) fn fx(&mut self, kind: FxKind, pos: V2, life: f32, typ: &str) {
@@ -686,6 +690,7 @@ impl World {
                         self.hit(ei, c.dmg, &c, ep.sub(pp), s.knock);
                     }
                 }
+                self.props_area(pp, s.radius, c.dmg);
                 self.fx(FxKind::Arc { r: s.radius, dir: aim, arc: s.arc.min(TAU) }, pp, 0.18, &typ);
             }
             "beam" => self.beam(&c, aim),
@@ -699,6 +704,7 @@ impl World {
                 if healed > 0.0 {
                     self.player.hp = (self.player.hp + healed.min(6.0)).min(self.player.hp_max);
                 }
+                self.props_area(pp, s.radius, c.dmg);
                 self.fx(FxKind::Ring { r0: s.radius * 0.5, r: s.radius }, pp, 0.28, &typ);
             }
             "buff" => {
@@ -1012,6 +1018,7 @@ impl World {
                 self.hit(ei, c.dmg, c, dir, 0.0);
             }
         }
+        self.props_seg(pp, end, w, c.dmg);
         self.fx(FxKind::Line { b: end, w }, pp, 0.2, &c.typ);
     }
 
@@ -1286,6 +1293,7 @@ impl World {
                         e.st.stun_t = e.st.stun_t.max(stun * if e.boss { 0.35 } else { 1.0 });
                     }
                 }
+                self.props_area(f.pos, f.r, f.dmg);
                 self.fx(FxKind::Ring { r0: 4.0, r: f.r }, f.pos, 0.35, typ);
                 true
             }
@@ -1727,6 +1735,11 @@ impl World {
                 p.mx = World::mech_pp(&p.c);
             }
             if p.mx.is_some() && self.mech_shot_upd(p) {
+                p.life = -1.0;
+                continue;
+            }
+            // Objetos del mapa (árboles y cofres paran; rocas y hierba se rompen). De paso (vuelve, cae...), nada.
+            if World::mech_shot_only(p) != Some(u32::MAX) && self.shot_props(p) {
                 p.life = -1.0;
                 continue;
             }

@@ -265,6 +265,79 @@ impl App {
                 }
             }
 
+            // Objetos del mapa: árboles (la pared suelta del tileset), rocas, hierba, cofres, altares, manantiales y trampas.
+            let (vx0, vy0) = (cam.x - cw / 2.0 / zoom - 60.0, cam.y - ch / 2.0 / zoom - 60.0);
+            let (vx1, vy1) = (cam.x + cw / 2.0 / zoom + 60.0, cam.y + ch / 2.0 / zoom + 60.0);
+            for k in w.map.props_in((vx0 + vx1) / 2.0, (vy0 + vy1) / 2.0, ((vx1 - vx0).max(vy1 - vy0)) * 0.75) {
+                let pr = &w.map.props[k];
+                if pr.x < vx0 || pr.x > vx1 || pr.y < vy0 || pr.y > vy1 {
+                    continue;
+                }
+                let s = to_screen(V2::new(pr.x, pr.y));
+                let z = zoom;
+                let oval = |x: f32, y: f32, rx: f32, ry: f32| rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(x - rx, y - ry, x + rx, y + ry), radiusX: rx, radiusY: ry }, br);
+                let flash = if pr.flash > 0.0 { 1.0 } else { 0.0 };
+                match pr.t {
+                    map::PropT::Tree => {
+                        let p = to_screen(V2::new(pr.tx as f32 * map::TS, pr.ty as f32 * map::TS));
+                        let dst = rect(p.x.floor(), p.y.floor(), (p.x + tile).floor(), (p.y + tile).floor());
+                        if let Some((_, sheet)) = &self.tiles {
+                            let (c, r) = map::Map::lone_wall_cell();
+                            let src = rect(c as f32 * 24.0, r as f32 * 24.0, (c + 1) as f32 * 24.0, (r + 1) as f32 * 24.0);
+                            rt.DrawBitmap(sheet, Some(&dst), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src));
+                        } else {
+                            br.SetColor(&color(0.12, 0.35, 0.17, 1.0));
+                            oval(s.x, s.y - 14.0 * z, 13.0 * z, 14.0 * z);
+                        }
+                    }
+                    map::PropT::Rock => {
+                        br.SetColor(&color(0.48 + 0.5 * flash, 0.5 + 0.5 * flash, 0.54 + 0.4 * flash, 1.0));
+                        oval(s.x, s.y - 8.0 * z, 12.0 * z, 9.0 * z);
+                        br.SetColor(&color(0.7, 0.72, 0.76, 1.0));
+                        oval(s.x - 3.0 * z, s.y - 11.0 * z, 4.0 * z, 3.0 * z);
+                    }
+                    map::PropT::Grass => {
+                        br.SetColor(&color(0.16, 0.5, 0.22, 0.9));
+                        for i in 0..4 {
+                            let ox = (i as f32 - 1.5) * 7.0 * z;
+                            let sw = ((w.time * 2.0 + pr.x * 0.05 + i as f32).sin()) * 2.0 * z;
+                            let hgt = (12.0 + (i % 2) as f32 * 5.0) * z;
+                            rt.FillRectangle(&rect(s.x + ox + sw * 0.5 - 1.5 * z, s.y - hgt, s.x + ox + sw * 0.5 + 1.5 * z, s.y), br);
+                        }
+                    }
+                    map::PropT::Chest | map::PropT::BigChest => {
+                        let k = if pr.t == map::PropT::BigChest { 1.3 } else { 1.0 };
+                        br.SetColor(&color(0.55, 0.33, 0.15, 1.0));
+                        rt.FillRectangle(&rect(s.x - 11.0 * z * k, s.y - 16.0 * z * k, s.x + 11.0 * z * k, s.y), br);
+                        br.SetColor(&color(0.95, 0.77, 0.26, 1.0));
+                        rt.FillRectangle(&rect(s.x - 11.0 * z * k, s.y - 11.0 * z * k, s.x + 11.0 * z * k, s.y - 8.0 * z * k), br);
+                        if pr.t == map::PropT::BigChest && pr.open > 0.0 {
+                            // Lo que lleva abierto.
+                            let f = (pr.open / 3.5).min(1.0);
+                            rt.FillRectangle(&rect(s.x - 14.0 * z, s.y - 26.0 * z, s.x - 14.0 * z + 28.0 * z * f, s.y - 23.0 * z), br);
+                        }
+                    }
+                    map::PropT::Altar => {
+                        let c = [(1.0, 0.37, 0.43), (0.37, 0.83, 1.0), (1.0, 0.54, 0.85), (1.0, 0.82, 0.25)][pr.kind.min(3) as usize];
+                        let a = if pr.used { 0.35 } else { 1.0 };
+                        br.SetColor(&color(0.6, 0.58, 0.62, 1.0));
+                        rt.FillRectangle(&rect(s.x - 7.0 * z, s.y - 26.0 * z, s.x + 7.0 * z, s.y), br);
+                        br.SetColor(&color(c.0, c.1, c.2, a));
+                        oval(s.x, s.y - 32.0 * z, 5.0 * z, 5.0 * z);
+                    }
+                    map::PropT::Spring => {
+                        let a = if pr.dry { 0.25 } else { 0.4 + 0.5 * pr.charge };
+                        br.SetColor(&color(0.35, 0.75, 1.0, a));
+                        oval(s.x, s.y - 8.0 * z, 22.0 * z, 12.0 * z);
+                    }
+                    map::PropT::Trap => {
+                        let c = [(0.78, 0.42, 0.86), (0.55, 0.85, 0.29), (1.0, 0.48, 0.24)][pr.kind.min(2) as usize];
+                        br.SetColor(&color(c.0, c.1, c.2, 0.55));
+                        oval(s.x, s.y - 8.0 * z, 9.0 * z, 5.0 * z);
+                    }
+                }
+            }
+
             // Ataques: lo que está en el suelo (charcos, zonas, columnas, minas sin armar...).
             // Avisos de los enemigos en el suelo (debajo de todo) y luego lo de los ataques.
             for (l, t, a) in w.hazard_looks() {
@@ -276,11 +349,18 @@ impl App {
                 self.draw_look(rt, br, &w.datos, l, t, *a, &to_screen, zoom);
             }
 
-            // Gemas.
-            br.SetColor(&color(0.45, 0.85, 1.0, 1.0));
+            // Gemas y lo demás del suelo (bayas, imanes, bombas, monedas).
             for gm in &w.gems {
                 let s = to_screen(gm.pos);
                 let r = 3.0 * zoom;
+                br.SetColor(&match gm.kind {
+                    sim::Pick::Xp => color(0.45, 0.85, 1.0, 1.0),
+                    sim::Pick::Heal => color(0.95, 0.35, 0.5, 1.0),
+                    sim::Pick::Magnet => color(1.0, 0.55, 0.85, 1.0),
+                    sim::Pick::Bomb => color(0.25, 0.25, 0.3, 1.0),
+                    sim::Pick::Coin(_) => color(1.0, 0.82, 0.25, 1.0),
+                });
+                let r = if gm.kind == sim::Pick::Xp { r } else { r * 1.3 };
                 rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - r, s.y - r, s.x + r, s.y + r), radiusX: r * 0.4, radiusY: r * 0.4 }, br);
             }
 
@@ -391,16 +471,36 @@ impl App {
             rt.FillRectangle(&rect(24.0, 42.0, 24.0 + 304.0 * xpk, 48.0), br);
             br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
             let secs = w.time as u32;
-            let hud = format!(
-                "Nv {}   {:02}:{:02}   KO {}   Enemigos {}   {:.0} FPS",
+            let mut hud = format!(
+                "Nv {}   {:02}:{:02}   KO {}   Enemigos {}   Monedas {}   {:.0} FPS",
                 p.level,
                 secs / 60,
                 secs % 60,
                 w.kills,
                 w.enemies.len(),
+                w.run_coins,
                 fps
             );
+            if p.power.1 > 0.0 {
+                let names = if self.en { ["Fury", "Bolt", "Magnet", "Haste"] } else { ["Furia", "Rayo", "Imán", "Prisa"] };
+                hud += &format!("   {} {:.0} s", names[p.power.0.min(3) as usize], p.power.1);
+            }
             rt.DrawText(&wide(&hud), &self.text, &rect(24.0, 50.0, 900.0, 76.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            // El cofre a tu alcance: cómo se abre.
+            if let Some(k) = w.near_chest {
+                let big = w.map.props[k].t == map::PropT::BigChest;
+                let t = match (self.en, big) {
+                    (false, false) => "F / A: abrir el cofre",
+                    (false, true) => "Mantén F / A para abrir el cofre",
+                    (true, false) => "F / A: open the chest",
+                    (true, true) => "Hold F / A to open the chest",
+                };
+                let s = to_screen(w.map.props[k].pos());
+                br.SetColor(&color(0.0, 0.0, 0.0, 0.55));
+                rt.FillRectangle(&rect(s.x - 150.0, s.y - 70.0 * zoom - 4.0, s.x + 150.0, s.y - 70.0 * zoom + 22.0), br);
+                br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
+                rt.DrawText(&wide(t), &self.text_small, &rect(s.x - 146.0, s.y - 70.0 * zoom, s.x + 146.0, s.y - 70.0 * zoom + 22.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            }
             // Jefe: su vida arriba en el centro y su nombre al salir.
             if let Some(b) = w.enemies.iter().find(|e| e.boss) {
                 let bw = 520.0f32.min(cw - 80.0);
@@ -533,6 +633,7 @@ struct Held {
     up: bool,
     down: bool,
     confirm: bool,
+    open: bool,
 }
 
 /// Teclado (WASD y flechas) + mando XInput (stick izquierdo y cruceta), mezclados.
@@ -555,6 +656,7 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
             h.down = true;
         }
         h.confirm |= key(VK_RETURN.0 as u8) || key(VK_SPACE.0 as u8);
+        h.open |= key(b'F') || key(b'E');
     }
     for pad in 0..4 {
         let mut st = XINPUT_STATE::default();
@@ -586,8 +688,9 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
             h.down = true;
         }
         h.confirm |= b & (XINPUT_GAMEPAD_START.0 | XINPUT_GAMEPAD_A.0) != 0;
+        h.open |= b & (XINPUT_GAMEPAD_A.0 | XINPUT_GAMEPAD_X.0) != 0;
     }
-    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm };
+    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open };
     *prev = h;
     input
 }

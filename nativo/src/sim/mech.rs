@@ -685,6 +685,9 @@ impl World {
             let d = self.enemies[ei].pos.sub(p);
             self.hit(ei, dmg, c, d, knock);
         }
+        if dmg > 0.0 {
+            self.props_area(p, r, dmg);
+        }
         list
     }
 
@@ -702,6 +705,7 @@ impl World {
         for &ei in &list {
             self.hit(ei, dmg, c, b.sub(a), knock);
         }
+        self.props_seg(a, b, w, dmg);
         list
     }
 
