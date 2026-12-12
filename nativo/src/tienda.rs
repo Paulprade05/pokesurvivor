@@ -97,6 +97,98 @@ pub fn buy(s: &mut Save, d: &Datos, what: &str) -> bool {
     true
 }
 
+// ---------------- movimiento Z (shop.js) ----------------
+
+/// Cristales Z: (tipo, nombre en español; el inglés sale de la traducción), en el orden de los tipos.
+pub const Z_NAME: [(&str, &str); 18] = [
+    ("normal", "Normastal Z"),
+    ("fire", "Pirostal Z"),
+    ("water", "Hidrostal Z"),
+    ("grass", "Fitostal Z"),
+    ("electric", "Electrostal Z"),
+    ("ice", "Criostal Z"),
+    ("fighting", "Lizastal Z"),
+    ("poison", "Toxistal Z"),
+    ("ground", "Geostal Z"),
+    ("flying", "Aerostal Z"),
+    ("psychic", "Psicostal Z"),
+    ("bug", "Insectostal Z"),
+    ("rock", "Litostal Z"),
+    ("ghost", "Espectrostal Z"),
+    ("dragon", "Dracostal Z"),
+    ("dark", "Nictostal Z"),
+    ("steel", "Metalostal Z"),
+    ("fairy", "Feeristal Z"),
+];
+pub const Z_PRICE: u32 = 6000;
+pub const RING_PRICE: u32 = 3000;
+/// Ataques del tipo del cristal que hay que llevar.
+pub const Z_NEED: u32 = 2;
+
+fn on(v: &serde_json::Value) -> bool {
+    !v.is_null() && *v != json!(false) && *v != json!(0)
+}
+pub fn z_has(s: &Save, t: &str) -> bool {
+    Z_NAME.iter().any(|z| z.0 == t) && on(&s.0["zc"][t])
+}
+/// Tus cristales, en el orden de siempre.
+pub fn z_owned(s: &Save) -> Vec<String> {
+    Z_NAME.iter().filter(|z| z_has(s, z.0)).map(|z| z.0.to_string()).collect()
+}
+pub fn ring_has(s: &Save, dex: u32) -> bool {
+    on(&s.0["pz"][dex.to_string()])
+}
+/// El tipo Z elegido para los empates (Mejoras → Pulsera Z).
+pub fn z_pref(s: &Save, dex: u32) -> Option<String> {
+    s.0["pzt"][dex.to_string()].as_str().filter(|t| Z_NAME.iter().any(|z| z.0 == *t)).map(String::from)
+}
+/// Qué lleva: «mega», «z» o nada (una cosa u otra; con las dos, lo elegido o lo último comprado).
+pub fn wears(s: &Save, d: &Datos, dex: u32) -> Option<&'static str> {
+    let worn = mega_worn(s, d, dex);
+    let z = ring_has(s, dex);
+    match (!worn.is_empty(), z) {
+        (true, false) => Some("mega"),
+        (false, true) => Some("z"),
+        (false, false) => None,
+        (true, true) => match s.0["pmg"][dex.to_string()][0].as_str() {
+            Some("mega") => Some("mega"),
+            Some("z") => Some("z"),
+            _ => Some(if stamp(s, "mst", worn[0]) >= stamp(s, "pz", dex) { "mega" } else { "z" }),
+        },
+    }
+}
+/// Comprar un cristal («z:tipo») o la Pulsera Z de un Pokémon tuyo («zr:dex»).
+pub fn buy_z(s: &mut Save, what: &str) -> Result<(), (&'static str, &'static str)> {
+    let (k, id, price) = if let Some(dex) = what.strip_prefix("zr:") {
+        if s.0["owned"][dex].is_null() {
+            return Err(("", ""));
+        }
+        if on(&s.0["pz"][dex]) {
+            return Err(("Ese Pokémon ya lleva la Pulsera Z.", "That Pokémon already has the Z-Ring."));
+        }
+        ("pz", dex.to_string(), RING_PRICE)
+    } else if let Some(t) = what.strip_prefix("z:") {
+        if !Z_NAME.iter().any(|z| z.0 == t) {
+            return Err(("", ""));
+        }
+        if z_has(s, t) {
+            return Err(("Ya tienes ese Cristal Z.", "You already have that Z-Crystal."));
+        }
+        ("zc", t.to_string(), Z_PRICE)
+    } else {
+        return Err(("", ""));
+    };
+    if s.coins() < price {
+        return Err(("No tienes Pokémonedas suficientes.", "You don't have enough PokéCoins."));
+    }
+    s.0["coins"] = json!(s.coins() - price);
+    if !s.0[k].is_object() {
+        s.0[k] = json!({});
+    }
+    s.0[k][id] = json!(now_ms());
+    Ok(())
+}
+
 // ---------------- megaevolución (shop.js) ----------------
 
 /// ¿Tienes el Mega-Aro? Es el premio del logro de la primera grieta.

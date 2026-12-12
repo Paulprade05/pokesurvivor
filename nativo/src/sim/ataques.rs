@@ -689,6 +689,46 @@ impl World {
         self.fx.retain(|f| f.t < f.life);
     }
 
+    /// Lanza un ataque que no está en tus huecos (el movimiento Z) con su propia recarga `cd`, como los de siempre.
+    pub(super) fn fire_extra(&mut self, c: Cast, cd: &mut f32) {
+        *cd -= DT;
+        if *cd > 0.0 {
+            return;
+        }
+        if !self.mech_ready(&c) {
+            *cd = 0.05;
+            return;
+        }
+        let pp = self.player.pos;
+        let reach = Self::reach(&c);
+        let targeted = TARGETED.contains(&c.kind.as_str()) || (c.kind == "column" && c.anchor == "target");
+        let ambient = AMBIENT.contains(&c.kind.as_str()) || (c.kind == "column" && c.anchor != "target");
+        let saved = self.player.aim;
+        let mut target = None;
+        if targeted {
+            match self.nearest(pp, reach) {
+                Some(t) => {
+                    target = Some(t);
+                    self.player.aim = self.enemies[t].pos.sub(pp).angle();
+                }
+                None => {
+                    *cd = 0.05;
+                    return;
+                }
+            }
+        } else if ambient && self.nearest(pp, reach).is_none() {
+            *cd = 0.05;
+            return;
+        }
+        let k = self.cooldown(&c);
+        *cd = k;
+        if let Some(sk) = crate::audio::shot_kind(&c.kind) {
+            self.sounds.push(crate::audio::Sfx::shot(sk, &c.typ));
+        }
+        self.run(usize::MAX, Rc::new(c), target, k);
+        self.player.aim = saved;
+    }
+
     pub(super) fn cooldown(&self, c: &Cast) -> f32 {
         let min = if c.st.cd_min > 0.0 { c.st.cd_min } else { 0.05 };
         let st = match self.ab.fx.as_ref() {

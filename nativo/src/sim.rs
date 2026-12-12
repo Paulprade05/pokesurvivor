@@ -65,6 +65,7 @@ mod oleadas;
 mod sentencia;
 pub(crate) mod habilidad;
 pub(crate) mod mega;
+pub(crate) mod zmov;
 mod hab_fx;
 mod hab_fx2;
 mod hab_fx3;
@@ -685,6 +686,8 @@ pub enum Card {
     Enc(encuentros::EncCard),
     /// Elegir qué mega (X o Y).
     Mega(u32),
+    /// Elegir el tipo del movimiento Z.
+    ZType(String),
 }
 
 #[derive(Clone, Debug)]
@@ -738,6 +741,8 @@ pub struct World {
     pub ab: habilidad::AbState,
     /// Megaevolución (mega.rs): None si no lleva megapiedra.
     pub mega: Option<mega::MegaSt>,
+    /// Movimiento Z (zmov.rs): None sin Pulsera Z.
+    pub z: Option<zmov::ZSt>,
     /// Cambios de cartas gastados, descartes y lo descartado (levelup.js: no vuelve a salir), y si se está descartando.
     pub rerolls: u32,
     pub discards: u32,
@@ -1044,6 +1049,7 @@ impl World {
             offer: None,
             ab: Default::default(),
             mega: None,
+            z: None,
             rerolls: 0,
             discards: 0,
             banned: vec![],
@@ -1279,7 +1285,11 @@ impl World {
             self.set_active(input.slot as usize - 1);
         }
         if input.mega {
-            self.mega_use(None);
+            if self.z.is_some() {
+                self.z_use();
+            } else {
+                self.mega_use(None);
+            }
             if self.offer.is_some() {
                 return;
             }
@@ -1323,6 +1333,7 @@ impl World {
         self.tick_evo();
         self.tick_items();
         self.mega_tick(DT);
+        self.z_tick();
         self.ab_tick();
         if !self.rift_planned {
             self.rift_planned = true;
@@ -2239,6 +2250,7 @@ impl World {
             Card::Mega(id) => {
                 self.mega_use(Some(id));
             }
+            Card::ZType(t) => self.z_choose(&t),
             Card::Over => {
                 if self.player.can_over_fuse() {
                     self.player.over += 1;
@@ -2290,6 +2302,7 @@ impl World {
         match c {
             Card::Enc(e) => self.enc_card_text(e, en),
             Card::Mega(id) => self.mega_card_text(*id, en),
+            Card::ZType(t) => self.z_card_text(t, en),
             Card::New(id) => {
                 let m = d.mv(id).unwrap();
                 (format!("{} ({})", d.tr(&m.name, en), if en { "new" } else { "nuevo" }), d.tr(&m.desc, en).to_string())

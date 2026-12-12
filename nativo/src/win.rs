@@ -786,6 +786,18 @@ impl App {
             if let Some(t) = &w.enc.trap {
                 hud += &format!("   {} {:.0} s", if self.en { "Offering" } else { "Ofrenda" }, (10.0 - t.t).max(0.0));
             }
+            if let Some(z) = &w.z {
+                hud += &if w.z_active() {
+                    format!("   Z {:.0} s", z.t)
+                } else if z.cd > 0.0 {
+                    format!("   Z {}:{:02}", z.cd as u32 / 60, z.cd as u32 % 60)
+                } else if let Some(t) = &z.typ {
+                    let n = w.z_name(t);
+                    format!("   {} (Z / X)", if self.en { n.1 } else { n.0 })
+                } else {
+                    format!("   {}", w.z_hint(self.en))
+                };
+            }
             if let Some(g) = &w.mega {
                 hud += &if g.t > 0.0 {
                     format!("   Mega {:.0} s", g.t)
@@ -979,6 +991,7 @@ impl App {
                         sim::Card::Fuse(k, _) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
                         sim::Card::Stat(..) | sim::Card::Heal | sim::Card::Item(..) | sim::Card::Keep | sim::Card::Over | sim::Card::Enc(_) => None,
                         sim::Card::Mega(id) => w.datos.mega(*id).and_then(|m| m.mon.types.first().cloned()),
+                        sim::Card::ZType(t) => Some(t.clone()),
                     }
                     .unwrap_or_default();
                     let (r, g, b) = tcol(&w.datos, &typ);
@@ -1473,6 +1486,17 @@ impl App {
                     }
                 } else {
                     for r in g.shop_rows() {
+                        if let Some(rest) = r.strip_prefix("zr:") {
+                            let has = g.save.0["pz"][rest].is_number();
+                            rows.push((l("Pulsera Z (este Pokémon)", "Z-Ring (this Pokémon)"), if has { l("✓ La lleva", "✓ Equipped") } else { format!("{} {}", t::RING_PRICE, l("monedas", "coins")) }));
+                            continue;
+                        }
+                        if let Some(ty) = r.strip_prefix("z:") {
+                            let nm = t::Z_NAME.iter().find(|z| z.0 == ty).map(|z| d.tr(z.1, en).to_string()).unwrap_or_default();
+                            let right = if t::z_has(&g.save, ty) { l("✓ Lo tienes", "✓ Owned") } else { format!("{} {}", t::Z_PRICE, l("monedas", "coins")) };
+                            rows.push((format!("{nm} · {}", sim::type_label(ty, en)), right));
+                            continue;
+                        }
                         if let Some(id) = r.strip_prefix("mg:").and_then(|x| x.parse::<u32>().ok()) {
                             let m = d.mega(id);
                             let stone = m.map(|m| if en { m.stone.1.clone() } else { m.stone.0.clone() }).unwrap_or_default();

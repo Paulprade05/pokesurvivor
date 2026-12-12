@@ -413,13 +413,17 @@ impl Datos {
                 })
                 .unwrap_or_default()
         };
+        // (Los movimientos Z van detrás, con id «z-<tipo>» y un solo nivel: el de su definición.)
+        let zs: Vec<&Value> = v.get("Moves").and_then(|m| m.get("Z")).and_then(Value::as_object).map(|o| o.values().collect()).unwrap_or_default();
         let moves = arr(&v, &["Moves", "ALL"])
             .iter()
+            .chain(zs)
             .map(|m| {
                 let id = s(m, "id");
+                let z = m.get("z").and_then(Value::as_bool).unwrap_or(false);
                 let def = xn_of(&Xn::new(), Some(m));
                 let rows = v.get("MOVE_LVL").and_then(|x| x.get(id.as_str())).and_then(Value::as_array);
-                let xl = rows.map(|a| a.iter().map(|r| Rc::new(xn_of(&def, Some(r)))).collect()).unwrap_or_default();
+                let xl = if z { vec![Rc::new(def.clone())] } else { rows.map(|a| a.iter().map(|r| Rc::new(xn_of(&def, Some(r)))).collect()).unwrap_or_default() };
                 Move {
                     name: s(m, "name"),
                     typ: s(m, "type"),
@@ -436,7 +440,7 @@ impl Datos {
                                 .unwrap_or_default()
                         })
                         .collect(),
-                    lvls: lvls(&id),
+                    lvls: if z { vec![MoveStats::from_json(m)] } else { lvls(&id) },
                     cd: f(m, "cd"),
                     dmg: f(m, "dmg"),
                     radius: f(m, "radius"),

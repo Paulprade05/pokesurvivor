@@ -222,8 +222,12 @@ impl Game {
         if !ab.is_empty() {
             w.set_ability(&ab);
         }
-        // Megapiedras que lleva (con el Mega-Aro).
-        w.set_megas(crate::tienda::mega_worn(&self.save, &w.datos, dex));
+        // Megapiedra (con el Mega-Aro) o Pulsera Z: una cosa u otra.
+        match crate::tienda::wears(&self.save, &w.datos, dex) {
+            Some("mega") => w.set_megas(crate::tienda::mega_worn(&self.save, &w.datos, dex)),
+            Some("z") => w.set_z(crate::tienda::z_owned(&self.save), crate::tienda::z_pref(&self.save, dex)),
+            _ => {}
+        }
         if self.flags.mega {
             let path = w.datos.evo_path(dex);
             for &f in path.iter().skip(1) {
@@ -550,8 +554,10 @@ impl Game {
         if self.tab == 0 {
             let mut l: Vec<String> = t::ITEMS.iter().map(|x| x.0.to_string()).collect();
             l.extend(t::daily_tms(&self.save, d, (crate::guardado::now_ms() / 1000) as i64).into_iter().map(|id| format!("tm:{id}")));
-            // Megapiedras del Pokémon elegido (si tiene mega).
+            // Megapiedras del Pokémon elegido (si tiene mega), su Pulsera Z y los Cristales Z.
             l.extend(d.mega_ids(self.cur_dex()).iter().map(|id| format!("mg:{id}")));
+            l.push(format!("zr:{}", self.cur_dex()));
+            l.extend(t::Z_NAME.iter().map(|z| format!("z:{}", z.0)));
             l
         } else {
             let dex = self.cur_dex();
@@ -583,6 +589,16 @@ impl Game {
         let what = rows[self.sel].clone();
         let dex = self.cur_dex();
         self.note = None;
+        if what.starts_with("z:") || what.starts_with("zr:") {
+            let r = crate::tienda::buy_z(&mut self.save, &what);
+            self.sfx(if r.is_ok() { "buy" } else { "error" });
+            match r {
+                Ok(()) => self.store(),
+                Err((es, en)) if !es.is_empty() => self.note = Some((es.into(), en.into())),
+                Err(_) => self.note = Some(("Antes tienes que tener ese Pokémon.".into(), "You need to own that Pokémon first.".into())),
+            }
+            return;
+        }
         if let Some(id) = what.strip_prefix("mg:").and_then(|x| x.parse().ok()) {
             let r = crate::tienda::buy_stone(&mut self.save, &d, id);
             self.sfx(if r.is_ok() { "buy" } else { "error" });
