@@ -1099,7 +1099,7 @@ impl App {
             return;
         }
         unsafe {
-            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
+            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready | Scene::Upgrades) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
             rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
         }
         let white = (1.0, 1.0, 1.0, 1.0);
@@ -1191,10 +1191,11 @@ impl App {
                     if day.is_some() { format!("{}   {} ({})", l("Dificultad", "Difficulty"), dname, l("desafío", "challenge")) } else { format!("{}   ◀ {} ▶", l("Dificultad", "Difficulty"), dname) },
                     format!("{}   ◀ {} ▶", l("Modo", "Mode"), if en { mn.1 } else { mn.0 }),
                     l("¡Jugar!", "Play!"),
+                    if day.is_some() { l("Mejoras (no en el desafío)", "Upgrades (not in the challenge)") } else { format!("{} · {} {}", l("Mejoras", "Upgrades"), g.save.coins(), l("monedas", "coins")) },
                 ];
                 self.menu_rows(rt, br, &rows, g.sel, cw, ch * 0.18 + 70.0, None);
                 center(&self.text);
-                let y = ch * 0.18 + 70.0 + 3.0 * 58.0 + 10.0;
+                let y = ch * 0.18 + 70.0 + 4.0 * 58.0 + 10.0;
                 self.txt(rt, br, if en { v.3 } else { v.2 }, &self.text, rect(0.0, y, cw, y + 26.0), soft);
                 self.txt(rt, br, if en { v.5 } else { v.4 }, &self.text, rect(0.0, y + 28.0, cw, y + 54.0), (v.6 .0, v.6 .1, v.6 .2, 1.0));
                 self.txt(rt, br, if en { md.1 } else { md.0 }, &self.text, rect(0.0, y + 62.0, cw, y + 88.0), soft);
@@ -1303,6 +1304,47 @@ impl App {
                 left(&self.text);
                 let rows = [l("Otra vez", "Play again"), l("Elegir otro Pokémon", "Choose another Pokémon")];
                 self.menu_rows(rt, br, &rows, g.sel, cw, y + 20.0 + lines.len() as f32 * 28.0, None);
+            }
+            Scene::Upgrades => {
+                let dex = d.starters.get(g.pick).copied().unwrap_or(25);
+                self.txt(rt, br, &format!("{} · {}", l("Mejoras", "Upgrades"), self.poke_name(d, dex)), &self.text_big, rect(0.0, 24.0, cw, 70.0), white);
+                center(&self.text);
+                self.txt(rt, br, &format!("{} {}", g.save.coins(), l("monedas", "coins")), &self.text, rect(0.0, 74.0, cw, 100.0), (1.0, 0.82, 0.25, 1.0));
+                left(&self.text);
+                let list = &crate::mejoras::LIST;
+                let n = list.len() + 1;
+                let rh = 34.0f32;
+                let fit = (((ch - 190.0) / rh) as usize).max(5).min(n);
+                let first = g.sel.saturating_sub(fit / 2).min(n - fit);
+                let (rw, x0) = (760.0f32.min(cw - 40.0), (cw - 760.0f32.min(cw - 40.0)) / 2.0);
+                for (k, row) in (first..first + fit).enumerate() {
+                    let y = 110.0 + k as f32 * rh;
+                    let box_ = D2D1_ROUNDED_RECT { rect: rect(x0, y, x0 + rw, y + rh - 4.0), radiusX: 8.0, radiusY: 8.0 };
+                    unsafe {
+                        br.SetColor(&color(0.10, 0.12, 0.18, 0.95));
+                        rt.FillRoundedRectangle(&box_, br);
+                        let c = if row == g.sel { (1.0, 0.82, 0.25) } else { (0.3, 0.34, 0.42) };
+                        br.SetColor(&color(c.0, c.1, c.2, 1.0));
+                        rt.DrawRoundedRectangle(&box_, br, if row == g.sel { 3.0 } else { 1.0 }, None);
+                    }
+                    if row == n - 1 {
+                        self.txt(rt, br, &l("Volver", "Back"), &self.text_small, rect(x0 + 14.0, y + 7.0, x0 + rw, y + rh), white);
+                        continue;
+                    }
+                    let u = list[row];
+                    let lv = g.save.up_lvl(dex, u.0).min(u.4);
+                    let left_txt = format!("{}  {}/{}  · {}", d.tr(u.2, en), lv, u.4, d.tr(u.3, en));
+                    self.txt(rt, br, &left_txt, &self.text_small, rect(x0 + 14.0, y + 7.0, x0 + rw - 120.0, y + rh), white);
+                    let (price, col) = match g.save.up_cost(dex, u.0) {
+                        Some(c) if c <= g.save.coins() => (format!("{c}"), (1.0, 0.82, 0.25, 1.0)),
+                        Some(c) => (format!("{c}"), (0.6, 0.45, 0.45, 1.0)),
+                        None => (l("Máx.", "Max"), (0.37, 0.83, 0.42, 1.0)),
+                    };
+                    self.txt(rt, br, &price, &self.text_small, rect(x0 + rw - 110.0, y + 7.0, x0 + rw - 10.0, y + rh), col);
+                }
+                center(&self.text_small);
+                hint(l("Arriba / abajo: elegir · Intro / A: comprar un nivel · Esc / B: volver", "Up / down: choose · Enter / A: buy a level · Esc / B: back"));
+                left(&self.text_small);
             }
             Scene::Play => {}
         }

@@ -219,6 +219,16 @@ pub struct Player {
     pub tw_spd: f32,
     /// Naturaleza (mons.js formFor): ×1,1 / ×0,9 a pa, sa, df, sd o spd de cada fase.
     pub nat: &'static crate::mons::Nature,
+    /// Lo que dan las Mejoras (perks): × recarga, defensa, vida/s, críticos y los pasivos de los ataques de base.
+    pub cd_k: f32,
+    pub red0: f32,
+    pub regen0: f32,
+    pub crit0: f32,
+    pub dur0: f32,
+    pub pspd0: f32,
+    pub amt0: f32,
+    /// Cambios de cartas comprados (Mejoras → Cambio de cartas).
+    pub rerolls0: u32,
     /// Valor de cada pasiva con la rareza de sus cartas (`statsVal`); si falta, vale lo que sus cartas.
     pub pval: Vec<(&'static str, f32)>,
     /// Objetos equipados (equipo.rs), lo que suman (con tope, en el orden de equipo::STATS) y la vida que dan.
@@ -356,7 +366,9 @@ fn passive(id: &str) -> Option<&'static PassiveDef> {
 impl Player {
     /// Valor de la pasiva `id` (cartas de valor: la rareza de cada carta la multiplica; sin rareza, las cartas).
     pub fn n(&self, id: &str) -> f32 {
-        match self.pval.iter().find(|(k, _)| *k == id) {
+        // (Réplica de Mejoras va con la de las cartas: pl.pass.amt.)
+        let base = if id == "amt" { self.amt0 } else { 0.0 };
+        base + match self.pval.iter().find(|(k, _)| *k == id) {
             Some((_, v)) => *v,
             None => self.taken(id) as f32,
         }
@@ -376,24 +388,24 @@ impl Player {
         self.tw_spd * (1.0 + 0.07 * self.n("spd")) * (1.0 + self.it("spd")) * (1.0 + self.vit[5]) * (1.0 + self.buff_k("spd")) * if self.has_power(1) { 1.45 } else { 1.0 }
     }
     pub fn cd_mul(&self) -> f32 {
-        0.92f32.powf(self.n("cd")) * (1.0 - self.it("cd")) * if self.has_power(3) { 0.6 } else { 1.0 }
+        self.cd_k * 0.92f32.powf(self.n("cd")) * (1.0 - self.it("cd")) * if self.has_power(3) { 0.6 } else { 1.0 }
     }
     /// Reducción de daño (Coraza; techo 0,75).
     pub fn dmg_reduce(&self) -> f32 {
         if self.nocap {
-            return 0.06 * self.n("def") + self.it("red") + self.buff_k("def");
+            return self.red0 + 0.06 * self.n("def") + self.it("red") + self.buff_k("def");
         }
-        ((0.06 * self.n("def")).min(0.75) + self.it("red") + self.buff_k("def")).min(0.85)
+        ((self.red0 + 0.06 * self.n("def")).min(0.75) + self.it("red") + self.buff_k("def")).min(0.85)
     }
     pub fn regen(&self) -> f32 {
-        0.9 * self.n("rgn") + self.hp_max * self.it("regen") + self.buff_k("regen")
+        self.regen0 + 0.9 * self.n("rgn") + self.hp_max * self.it("regen") + self.buff_k("regen")
     }
     /// Persistencia y Propulsión (multiplicadores de duración y de velocidad).
     pub fn dur_k(&self) -> f32 {
-        1.0 + 0.12 * self.n("dur")
+        1.0 + self.dur0 + 0.12 * self.n("dur")
     }
     pub fn pspd_k(&self) -> f32 {
-        1.0 + 0.10 * self.n("pspd")
+        1.0 + self.pspd0 + 0.10 * self.n("pspd")
     }
     pub fn xp_mul(&self) -> f32 {
         (1.0 + 0.12 * self.n("xp")) * (1.0 + self.it("xp")) * self.xp_k
@@ -402,7 +414,7 @@ impl Player {
         1.0 + 0.10 * self.n("area")
     }
     pub fn crit(&self) -> f32 {
-        0.05 * self.n("luck") + self.it("crit")
+        self.crit0 + 0.05 * self.n("luck") + self.it("crit")
     }
     pub fn crit_mul(&self) -> f32 {
         CRIT_MUL + 0.10 * self.n("luck") + self.it("critD")
@@ -915,6 +927,14 @@ impl World {
                 tw_atk: 1.0,
                 tw_spd: 1.0,
                 nat: &crate::mons::NATURES[0],
+                cd_k: 1.0,
+                red0: 0.0,
+                regen0: 0.0,
+                crit0: 0.0,
+                dur0: 0.0,
+                pspd0: 0.0,
+                amt0: 0.0,
+                rerolls0: 0,
                 speed: spd,
                 level: 1,
                 xp: 0.0,
@@ -1105,6 +1125,44 @@ impl World {
         self.player.coin_k *= d.coin / self.diff.coin;
         self.player.xp_k *= d.xp / self.diff.xp;
         self.diff = d;
+    }
+
+    /// Las Mejoras de este Pokémon (G.Player con perks): al empezar, antes de la naturaleza.
+    pub fn apply_perks(&mut self, k: &crate::mejoras::Perks) {
+        let p = &mut self.player;
+        p.hp_max += k.hp;
+        p.hp = p.hp_max;
+        p.tw_atk *= k.atk_mul;
+        p.tw_spd *= k.spd_mul;
+        p.cd_k *= k.cd_mul;
+        p.red0 += k.dmg_reduce;
+        p.regen0 += k.regen;
+        p.magnet *= k.magnet_mul;
+        p.xp_k *= k.xp_mul;
+        p.coin_k *= k.coin_mul;
+        p.crit0 += k.crit;
+        p.dur0 += k.pass_dur - 1.0;
+        p.pspd0 += k.pass_spd - 1.0;
+        p.amt0 += k.pass_amt;
+        p.rerolls0 += k.rerolls;
+        p.add_fortune(k.fortune);
+        for _ in 0..k.curse {
+            self.curse_up();
+        }
+        // Repertorio: un segundo ataque al azar de los suyos (que haga daño).
+        if k.start_moves >= 2 {
+            let have: Vec<String> = self.player.moves.iter().map(|m| m.id.clone()).collect();
+            let pool: Vec<String> = self
+                .datos
+                .pool_for(&self.player.types)
+                .into_iter()
+                .filter(|id| !have.contains(id) && self.datos.mv(id).is_some_and(|m| !m.lvls.is_empty() && !huecos::non_attacking(&m.kind)))
+                .collect();
+            if !pool.is_empty() {
+                let pick = pool[self.rng.below(pool.len())].clone();
+                self.set_moves(have.into_iter().chain(std::iter::once(pick)).collect());
+            }
+        }
     }
 
     /// Pone la naturaleza y rehace los stats de la fase de ahora.

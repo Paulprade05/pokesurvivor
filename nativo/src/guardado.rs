@@ -245,6 +245,47 @@ impl Save {
         p.unwrap_or_else(|| crate::mons::rolled_nature(dex, self.0["created"].as_f64().unwrap_or(0.0)))
     }
 
+    /// Nivel comprado de la mejora `id` de ese Pokémon (save.pupg[dex][id]).
+    pub fn up_lvl(&self, dex: u32, id: &str) -> u32 {
+        self.0["pupg"][dex.to_string()][id].as_f64().unwrap_or(0.0).max(0.0) as u32
+    }
+
+    /// Niveles comprados de ese Pokémon en total (para el recargo).
+    pub fn up_bought(&self, dex: u32) -> u32 {
+        crate::mejoras::LIST.iter().map(|u| self.up_lvl(dex, u.0).min(u.4)).sum::<u32>() + self.up_lvl(dex, "ban").min(3) + self.up_lvl(dex, "start").min(1) + self.up_lvl(dex, "start2").min(1)
+    }
+
+    /// Precio del siguiente nivel (None si está al máximo).
+    pub fn up_cost(&self, dex: u32, id: &str) -> Option<u32> {
+        let u = crate::mejoras::by(id)?;
+        let l = self.up_lvl(dex, id);
+        (l < u.4).then(|| crate::mejoras::cost(id, l, self.up_bought(dex)))
+    }
+
+    /// Compra un nivel si te llega: → true si se ha comprado.
+    pub fn buy_up(&mut self, dex: u32, id: &str) -> bool {
+        let Some(c) = self.up_cost(dex, id) else { return false };
+        if self.coins() < c {
+            return false;
+        }
+        let l = self.up_lvl(dex, id);
+        self.0["coins"] = json!(self.coins() - c);
+        if !self.0["pupg"].is_object() {
+            self.0["pupg"] = json!({});
+        }
+        let k = dex.to_string();
+        if !self.0["pupg"][&k].is_object() {
+            self.0["pupg"][&k] = json!({});
+        }
+        self.0["pupg"][&k][id] = json!(l + 1);
+        true
+    }
+
+    /// Lo que dan sus Mejoras.
+    pub fn perks_of(&self, dex: u32) -> crate::mejoras::Perks {
+        crate::mejoras::perks(|id| self.up_lvl(dex, id))
+    }
+
     /// Mejor marca del sin fin (segundos).
     pub fn endless_best(&self) -> u32 {
         self.0["modes"]["endless"]["t"].as_f64().unwrap_or(0.0) as u32
@@ -359,6 +400,18 @@ mod tests {
         assert_eq!(s.0["stats"]["runs"], json!(7));
         assert_eq!(s.0["stats"]["bestTime"], json!(0));
         assert!(s.0["tickets"].is_object() && s.0["prec"].is_object());
+    }
+
+    #[test]
+    fn comprar_mejoras() {
+        let mut s = Save::new("");
+        assert_eq!(s.up_cost(25, "hp"), Some(60));
+        assert!(s.buy_up(25, "hp"));
+        assert_eq!(s.up_lvl(25, "hp"), 1);
+        assert_eq!(s.coins(), START_COINS - 60);
+        assert!(!s.buy_up(25, "amt"), "no te llega");
+        assert_eq!(s.perks_of(25).hp, 8.0);
+        assert_eq!(s.perks_of(4).hp, 0.0);
     }
 
     #[test]

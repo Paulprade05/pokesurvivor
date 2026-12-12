@@ -14,7 +14,7 @@ pub const OVER_K: f32 = 0.08;
 pub const OVER_MAX: u32 = 8;
 
 /// Familias que no hacen daño (G.Moves.nonAttacking): con ellas la Cinta Elección deja cambiar.
-fn non_attacking(kind: &str) -> bool {
+pub(crate) fn non_attacking(kind: &str) -> bool {
     matches!(kind, "buff" | "ward" | "wipe")
 }
 

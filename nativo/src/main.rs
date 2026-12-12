@@ -14,6 +14,7 @@ mod director;
 mod guardado;
 mod map;
 mod menu;
+mod mejoras;
 mod meta;
 mod modos;
 mod mons;

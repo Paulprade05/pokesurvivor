@@ -20,6 +20,8 @@ pub enum Scene {
     Settings,
     /// Resumen de la partida al caer o abandonar.
     Summary,
+    /// Mejoras del Pokémon elegido (data/upgrades.js), desde la ventana Jugar.
+    Upgrades,
 }
 
 /// Opciones de Ajustes (volúmenes de 0 a 10, como los deslizadores de la web en pasos de 10 %).
@@ -80,7 +82,8 @@ pub const COLS: usize = 8;
 pub const PAUSE_N: usize = 4;
 pub const SET_N: usize = 5;
 pub const SUM_N: usize = 2;
-pub const READY_N: usize = 3;
+pub const READY_N: usize = 4;
+pub const UP_N: usize = crate::mejoras::LIST.len() + 1;
 
 pub struct Game {
     pub scene: Scene,
@@ -158,8 +161,11 @@ impl Game {
         w.reroll(self.mode == Mode::Endless);
         // (El desafío del día, igual para todos: siempre normal.)
         w.set_diff(if day.is_some() { 1 } else { self.set.diff as usize });
-        // Naturaleza del elegido (en el desafío, todos «Fuerte»: neutra).
+        // Naturaleza del elegido (en el desafío, todos «Fuerte»: neutra) y sus Mejoras (en el desafío, sin ellas).
         w.set_nature(if day.is_some() { &crate::mons::NATURES[0] } else { self.save.nature_of(dex) });
+        if day.is_none() {
+            w.apply_perks(&self.save.perks_of(dex));
+        }
         if let Some(d) = &day {
             w.apply_twist(&d.twist);
         }
@@ -200,7 +206,7 @@ impl Game {
     pub fn music(&self) -> Option<String> {
         let w = &self.world;
         match self.scene {
-            Scene::Pick | Scene::Ready => return Some("village".into()),
+            Scene::Pick | Scene::Ready | Scene::Upgrades => return Some("village".into()),
             Scene::Summary => return None,
             Scene::Settings if self.set_from == Scene::Pick => return Some("village".into()),
             _ => {}
@@ -241,6 +247,7 @@ impl Game {
             Scene::Pause => self.pause_step(i),
             Scene::Settings => self.set_step(i),
             Scene::Summary => self.sum_step(i),
+            Scene::Upgrades => self.up_step(i),
         }
     }
 
@@ -302,10 +309,43 @@ impl Game {
                 }
             }
         }
+        if i.confirm && self.sel == 3 {
+            if self.mode == Mode::Daily {
+                self.sfx("error");
+                return;
+            }
+            self.scene = Scene::Upgrades;
+            self.sel = 0;
+            self.sfx("click");
+            return;
+        }
         if i.confirm {
             let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
             self.sfx("confirm");
             self.start(dex);
+        }
+    }
+
+    /// Mejoras: arriba/abajo, Intro compra un nivel (si te llega), la última fila o Esc vuelve.
+    fn up_step(&mut self, i: Input) {
+        if i.back || (i.confirm && self.sel == UP_N - 1) {
+            self.scene = Scene::Ready;
+            self.sel = 3;
+            self.sfx("back");
+            return;
+        }
+        self.rows(i, UP_N);
+        if i.confirm {
+            let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
+            let id = crate::mejoras::LIST[self.sel].0;
+            if self.save.buy_up(dex, id) {
+                self.sfx("buy");
+                if let Some(d) = &self.dir {
+                    let _ = self.save.store(&d.join("partida.json"));
+                }
+            } else {
+                self.sfx("error");
+            }
         }
     }
 
@@ -422,6 +462,34 @@ mod tests {
         let mut i = Input::default();
         f(&mut i);
         i
+    }
+
+    #[test]
+    fn mejoras_se_compran_y_se_notan() {
+        let d = Rc::new(datos::real());
+        let mut g = Game::new(d.clone(), 7, Flags::default(), None, None);
+        g.step(press(|i| i.confirm = true));
+        for _ in 0..3 {
+            g.step(press(|i| i.down = true));
+        }
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Upgrades);
+        g.step(press(|i| i.confirm = true));
+        let dex = d.starters[0];
+        assert_eq!(g.save.up_lvl(dex, "hp"), 1);
+        g.step(press(|i| i.back = true));
+        assert_eq!(g.scene, Scene::Ready);
+        g.step(press(|i| i.down = true));
+        g.step(press(|i| i.down = true));
+        g.step(press(|i| i.down = true));
+        g.step(press(|i| i.down = true));
+        g.step(press(|i| i.down = true));
+        g.step(press(|i| i.down = true));
+        g.save.0["pupg"][dex.to_string()]["moves"] = serde_json::json!(1);
+        g.start(dex);
+        let base = d.poke(d.evo_path(dex)[0]).unwrap().hp;
+        assert_eq!(g.world.player.hp_max, base + 8.0);
+        assert_eq!(g.world.player.moves.len(), 2, "Repertorio: dos ataques");
     }
 
     #[test]
