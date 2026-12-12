@@ -183,6 +183,9 @@ impl Enemy {
     }
     /// ¿No te toca? (enamorado, encandilado, con miedo, marioneta, en el aire; confuso, la mitad).
     pub fn no_touch(&self) -> bool {
+        if self.fa.behavior == "thief" {
+            return true;
+        }
         let Some(s) = &self.sts else { return false };
         s.has(K::Infat) || s.has(K::Charm) || s.has(K::Fear) || s.has(K::Control) || s.has(K::Air) || s.get(K::Confuse).is_some_and(|c| c.nt)
     }

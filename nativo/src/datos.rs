@@ -25,6 +25,8 @@ pub struct Poke {
     pub leg: bool,
     /// Suma de estadísticas base (el huevo de Chansey reparte las líneas por la de su última fase).
     pub bst: f32,
+    /// Rareza en la Pokédex (1 común… 5): el Pokémon perdido sale de las 3 primeras.
+    pub rarity: u32,
 }
 
 impl Poke {
@@ -351,6 +353,7 @@ impl Datos {
                 sd: f(p, "sd"),
                 leg: p.get("leg").and_then(Value::as_bool).unwrap_or(false),
                 bst: p.get("bst").and_then(Value::as_f64).unwrap_or(0.0) as f32,
+                rarity: p.get("rarity").and_then(Value::as_u64).unwrap_or(1) as u32,
             })
             .collect();
         let lvls = |id: &str| -> Vec<MoveStats> {

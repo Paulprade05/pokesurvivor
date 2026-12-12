@@ -225,6 +225,13 @@ impl App {
         if let Some(c) = w.comp.as_ref().filter(|c| !c.egg) {
             self.ensure_sprite(c.dex);
         }
+        // Los que esperan en su sitio (perdido y con monedas), si están cerca.
+        for e in w.enc.list.iter().filter(|e| !e.used && matches!(e.t, sim::EncT::Lost | sim::EncT::Thief) && e.pos.sub(w.player.pos).len() < 1600.0) {
+            self.ensure_sprite(w.spot_dex(e.t, e.k));
+        }
+        if let Some(l) = &w.ev.lost {
+            self.ensure_sprite(l.dex);
+        }
         let (cw, ch) = self.client_size();
         let (cw, ch) = (cw as f32, ch as f32);
         // Como la web: 24 px de arte por casilla de 48 (arte ×2). Escala de arte entera para que se vea nítido;
@@ -320,6 +327,23 @@ impl App {
                 if on {
                     br.SetColor(&color(r, g, b, 0.35));
                     rt.FillRectangle(&rect(s.x - 5.0 * zoom, s.y - 900.0, s.x + 5.0 * zoom, s.y - qy), br);
+                }
+            }
+            // La marca verde del Pokémon perdido.
+            if let Some(l) = &w.ev.lost {
+                let s = to_screen(l.to);
+                let k = 0.5 + (w.time * 4.0).sin() * 0.5;
+                let (rx, ry) = (56.0 * zoom, 40.0 * zoom);
+                let ov = D2D1_ROUNDED_RECT { rect: rect(s.x - rx, s.y - ry, s.x + rx, s.y + ry), radiusX: rx, radiusY: ry };
+                br.SetColor(&color(0.37, 0.88, 0.54, 0.25 + k * 0.15));
+                rt.FillRoundedRectangle(&ov, br);
+                br.SetColor(&color(0.49, 1.0, 0.69, 0.9));
+                rt.DrawRoundedRectangle(&ov, br, 2.0, None);
+                if s.x < 0.0 || s.y < 0.0 || s.x > cw || s.y > ch {
+                    let c = V2::new(cw / 2.0, ch / 2.0);
+                    let d = s.sub(c).norm();
+                    let e = c.add_scaled(d, (ch / 2.0 - 40.0).min(cw / 2.0 - 40.0));
+                    rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(e.x - 10.0, e.y - 10.0, e.x + 10.0, e.y + 10.0), radiusX: 10.0, radiusY: 10.0 }, br);
                 }
             }
             // Objetos del mapa: árboles (la pared suelta del tileset), rocas, hierba, cofres, altares, manantiales y trampas.
@@ -442,6 +466,13 @@ impl App {
             if let Some(c) = w.comp.as_ref().filter(|c| !c.egg && !c.dead) {
                 order.push((c.pos.y, c.dex, c.pos, c.face, c.moving, c.flash, 1.0, 0.0));
             }
+            // El Pokémon perdido que te sigue y los que esperan en su sitio.
+            if let Some(l) = &w.ev.lost {
+                order.push((l.pos.y, l.dex, l.pos, l.face, l.moving, l.flash, 1.0, 0.0));
+            }
+            for e in w.enc.list.iter().filter(|e| !e.used && matches!(e.t, sim::EncT::Lost | sim::EncT::Thief) && e.pos.sub(w.player.pos).len() < 1600.0) {
+                order.push((e.pos.y, w.spot_dex(e.t, e.k), e.pos, V2::new(0.0, 1.0), false, 0.0, 1.0, 0.0));
+            }
             // Kecleon, Smeargle, Porygon y Chansey: miran hacia ti.
             for e in w.enc.list.iter().filter(|e| !e.done && !e.used) {
                 if let Some(d) = e.t.dex() {
@@ -517,6 +548,21 @@ impl App {
                         let q = to_screen(V2::new(sh.pos.x, sh.pos.y - 12.0));
                         rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(q.x - 6.0 * zoom, q.y - 6.0 * zoom, q.x + 6.0 * zoom, q.y + 6.0 * zoom), radiusX: 6.0 * zoom, radiusY: 6.0 * zoom }, br);
                     }
+                }
+            }
+            // Encima de los que esperan: «!» (perdido) o una moneda (con monedas).
+            for e in w.enc.list.iter().filter(|e| !e.used && matches!(e.t, sim::EncT::Lost | sim::EncT::Thief)) {
+                let s = to_screen(e.pos);
+                if s.x < -40.0 || s.y < -40.0 || s.x > cw + 40.0 || s.y > ch + 80.0 {
+                    continue;
+                }
+                let by = s.y - 64.0 * zoom - (w.time * 5.0).sin().abs() * 6.0 * zoom;
+                if e.t == sim::EncT::Thief {
+                    br.SetColor(&color(1.0, 0.82, 0.25, 1.0));
+                    rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - 7.0 * zoom, by - 7.0 * zoom, s.x + 7.0 * zoom, by + 7.0 * zoom), radiusX: 7.0 * zoom, radiusY: 7.0 * zoom }, br);
+                } else {
+                    br.SetColor(&color(0.49, 1.0, 0.69, 1.0));
+                    rt.DrawText(&wide("!"), &self.text_big, &rect(s.x - 20.0, by - 24.0, s.x + 20.0, by + 12.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
                 }
             }
             // Estados en el cuerpo (hielo, parálisis, raíces, confusión...).
@@ -625,6 +671,17 @@ impl App {
             }
             if p.fortune > 0.0 {
                 hud += &format!("   {} {:.0} %", if self.en { "Luck" } else { "Suerte" }, p.fortune * 100.0);
+            }
+            if let Some(e) = &w.ev.cur {
+                let left = (30.0 - e.t).max(0.0);
+                if e.gold {
+                    hud += &format!("   {} {:.0} s", if self.en { "Golden hour" } else { "Hora dorada" }, left);
+                } else {
+                    hud += &format!("   {} {} {:.0} s", if self.en { "Horde" } else { "Horda" }, sim::type_label(&e.typ, self.en), left);
+                }
+            }
+            if let Some(l) = &w.ev.lost {
+                hud += &format!("   {} {:.0} s", if self.en { "Lost Pokémon" } else { "Perdido" }, (120.0 - l.t).max(0.0));
             }
             if let Some(c) = &w.comp {
                 let n = w.comp_name(self.en);

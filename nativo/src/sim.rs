@@ -58,8 +58,10 @@ mod huecos;
 mod grieta;
 mod encuentros;
 mod companero;
+mod eventos;
 pub use grieta::{Arena, Rift};
 pub use encuentros::{EncT, CURSE_MAX};
+pub use eventos::type_label;
 /// Lo que hay que andar para que eclosione el huevo.
 pub fn companero_hatch() -> f32 {
     companero::HATCH_D
@@ -761,6 +763,8 @@ pub struct World {
     pub dmg_dealt: f32,
     pub comp_dealt: f32,
     pub comp: Option<companero::Comp>,
+    /// Horda de un tipo, hora dorada y el Pokémon perdido (eventos.rs).
+    pub ev: eventos::EvState,
 }
 
 /// Lo que dice el aviso grande.
@@ -955,6 +959,7 @@ impl World {
             dmg_dealt: 0.0,
             comp_dealt: 0.0,
             comp: None,
+            ev: Default::default(),
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -1011,6 +1016,7 @@ impl World {
         self.tick_props(input.open);
         self.tick_encounters(open_edge);
         self.tick_comp();
+        self.tick_events();
         self.tick_evo();
         self.tick_items();
         if !self.rift_planned {
@@ -1274,20 +1280,26 @@ impl World {
                 self.spawn_acc = 0.0;
                 break;
             }
-            let bag = self.datos.bag_at(c.eff);
-            let total: u32 = bag.iter().map(|(_, w)| w).sum();
-            if total == 0 {
-                break;
-            }
-            let mut pick = (self.rng.next_f32() * total as f32) as u32;
-            let mut f = bag[0].0.clone();
-            for (foe, w) in &bag {
-                if pick < *w {
-                    f = (*foe).clone();
+            // (Durante una horda de un tipo sólo salen los de ese tipo: eventos.rs.)
+            let f = if let Some(h) = self.ev_horde() {
+                h[self.rng.below(h.len())].clone()
+            } else {
+                let bag = self.datos.bag_at(c.eff);
+                let total: u32 = bag.iter().map(|(_, w)| w).sum();
+                if total == 0 {
                     break;
                 }
-                pick -= w;
-            }
+                let mut pick = (self.rng.next_f32() * total as f32) as u32;
+                let mut f = bag[0].0.clone();
+                for (foe, w) in &bag {
+                    if pick < *w {
+                        f = (*foe).clone();
+                        break;
+                    }
+                    pick -= w;
+                }
+                f
+            };
             let pos = self.free_point(SPAWN_R, ENEMY_R);
             let xp = (c.xp * if f.behavior == "tank" { 1.3 } else { 1.0 } * if fight { FIGHT_XP } else { 1.0 }).round().max(1.0);
             let mut e = self.make_enemy(&f, pos, c.hp, c.dmg, c.spd, xp);
@@ -1298,6 +1310,9 @@ impl World {
                 e.hp = e.hp_max;
                 e.dmg *= 1.25;
                 e.xp = (e.xp * 1.6).round();
+            }
+            if self.ev_golden() {
+                eventos::make_golden(&mut e);
             }
             self.enemies.push(e);
         }
@@ -1518,7 +1533,7 @@ impl World {
         let mut drops = vec![];
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
             self.gems.push(Gem { pos: e.pos, xp: e.xp, pulled: false, kind: Pick::Xp });
-            drops.push((e.pos, e.boss, e.legend));
+            drops.push((e.pos, e.boss, e.legend, e.fa.golden, (e.fa.behavior == "thief").then_some(e.dex == 1000)));
             if e.boss && !e.legend {
                 self.bosses_down += 1;
             }
@@ -1528,8 +1543,9 @@ impl World {
         }
         self.enemies.retain(|e| e.hp > 0.0);
         self.kills += (before - self.enemies.len()) as u32;
-        for (at, boss, legend) in drops {
+        for (at, boss, legend, golden, thief) in drops {
             self.kill_drops(at, boss, legend);
+            self.ev_drops(at, golden, thief);
         }
     }
 

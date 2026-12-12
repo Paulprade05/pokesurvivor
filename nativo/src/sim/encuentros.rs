@@ -153,6 +153,8 @@ pub struct Enc {
     pub offers: Option<Vec<ShopOff>>,
     /// Chansey: el huevo que te da (se sortea al hablar con ella).
     pub egg: Option<(u32, u8)>,
+    /// Número al azar de la semilla (qué Pokémon espera en los sitios de eventos.rs).
+    pub k: f32,
 }
 
 impl Enc {
@@ -287,7 +289,7 @@ pub fn rar_pick(w: &[f32; 4], u: f32) -> u8 {
 }
 
 /// Dónde va cada uno (layoutOf): [(tipo, x, y)] con la semilla del mundo.
-pub fn layout_of(map: &crate::map::Map, seed: i32) -> Vec<(EncT, f32, f32)> {
+pub fn layout_of(map: &crate::map::Map, seed: i32) -> Vec<(EncT, f32, f32, f32)> {
     let lim = crate::map::HALF as f64 * crate::map::TS as f64;
     let (x0, y0, x1, y1) = (-lim, -lim, lim, lim);
     let mut rnd = Mulberry(to_i32(seed as f64 * 2654435761.0 + 0x5eed as f64) as u32);
@@ -322,7 +324,7 @@ pub fn layout_of(map: &crate::map::Map, seed: i32) -> Vec<(EncT, f32, f32)> {
         }
         ok >= 6
     };
-    let mut put: Vec<(EncT, f64, f64, f64)> = vec![];
+    let mut put: Vec<(EncT, f64, f64, f64, f64)> = vec![];
     for t in want {
         let zone = t.zone() as f64;
         let mut at = None;
@@ -345,8 +347,7 @@ pub fn layout_of(map: &crate::map::Map, seed: i32) -> Vec<(EncT, f32, f32)> {
                     && free(x - 30.0, y, 20.0)
                     && (zone == 0.0 || zone_ok(x, y, zone));
                 if fits {
-                    rnd.next(); // (k: lo usa events.js)
-                    at = Some((t, x, y, zone));
+                    at = Some((t, x, y, zone, rnd.next()));
                     break;
                 }
             }
@@ -355,7 +356,7 @@ pub fn layout_of(map: &crate::map::Map, seed: i32) -> Vec<(EncT, f32, f32)> {
             put.push(a);
         }
     }
-    put.into_iter().map(|(t, x, y, _)| (t, x as f32, y as f32)).collect()
+    put.into_iter().map(|(t, x, y, _, k)| (t, x as f32, y as f32, k as f32)).collect()
 }
 
 impl Player {
@@ -589,8 +590,8 @@ impl World {
         }
         self.enc.laid = true;
         let seed = self.seed as i32;
-        for (t, x, y) in layout_of(&self.map, seed) {
-            self.enc.list.push(Enc { t, pos: V2::new(x, y), zone: t.zone(), used: false, done: false, charge: 0.0, wt: 0.0, nth: 0, offers: None, egg: None });
+        for (t, x, y, k) in layout_of(&self.map, seed) {
+            self.enc.list.push(Enc { t, pos: V2::new(x, y), zone: t.zone(), used: false, done: false, charge: 0.0, wt: 0.0, nth: 0, offers: None, egg: None, k });
         }
     }
 

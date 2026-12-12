@@ -33,6 +33,9 @@ pub struct FoeAi {
     pub flee_t: f32,
     pub flee_cd: f32,
     pub minions: Vec<u32>,
+    /// Hora dorada (doble de experiencia) y lo que le queda al de las monedas antes de escaparse (eventos.rs).
+    pub golden: bool,
+    pub life: f32,
 }
 
 /// Una cura a un mismo enemigo como mucho cada HEAL_LOCK s; a un jefe, lo que le quitas en BOSS_HEAL_S s.
@@ -69,6 +72,9 @@ impl World {
         let n = self.enemies.len();
         for i in 0..n {
             if self.enemies[i].boss || self.enemies[i].hp <= 0.0 {
+                continue;
+            }
+            if self.thief_ai(i) {
                 continue;
             }
             // El charco del bioma: frena, hace nadar o quema; y los que no pisan el agua.
