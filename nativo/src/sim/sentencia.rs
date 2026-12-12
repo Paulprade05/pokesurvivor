@@ -236,6 +236,7 @@ impl World {
             self.judge_port();
         }
         self.judge_land(true);
+        self.log.judge = true;
         let j = self.judge.as_mut().unwrap();
         j.phase = JPhase::Fight;
         j.arena_t = 0.0;

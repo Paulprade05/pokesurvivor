@@ -394,6 +394,7 @@ impl World {
                 if !left {
                     a.phase = ArenaPhase::Won;
                     a.end_t = 5.0;
+                    self.log.rifts.push(a.typ.clone());
                     self.player.bonds += 1;
                     for g in &mut self.gems {
                         g.pulled = true;

@@ -207,6 +207,7 @@ impl World {
                 self.chests += 1;
             }
             PropT::BigChest => {
+                self.log.chests += 1;
                 self.fx(FxKind::Ring { r0: 6.0, r: 80.0 }, at, 0.6, "electric");
                 for _ in 0..9 {
                     let q = V2::new(at.x + self.rand(-22.0, 22.0), at.y + self.rand(-14.0, 14.0));

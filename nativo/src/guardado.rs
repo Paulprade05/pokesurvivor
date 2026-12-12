@@ -150,7 +150,6 @@ impl Save {
         add(&mut st["runs"], 1.0);
         add(&mut st["totalKills"], r.kills as f64);
         add(&mut st["coinsEarned"], (r.coins + bonus) as f64);
-        add(&mut st["bossesTotal"], r.bosses as f64);
         let max = |v: &mut Value, n: u32| *v = json!((v.as_f64().unwrap_or(0.0) as u32).max(n));
         // (El mejor tiempo de siempre, sólo de las normales: el sin fin no tiene techo.)
         if normal {

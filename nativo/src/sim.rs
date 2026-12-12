@@ -735,6 +735,8 @@ pub struct World {
     pub rerolls: u32,
     pub discards: u32,
     pub banned: Vec<String>,
+    /// Lo que cuenta para misiones y logros (progreso.rs), se cobra al acabar.
+    pub log: crate::progreso::RunLog,
     pub banned_st: Vec<&'static str>,
     pub discarding: bool,
     pending_levels: u32,
@@ -1035,6 +1037,7 @@ impl World {
             rerolls: 0,
             discards: 0,
             banned: vec![],
+            log: Default::default(),
             banned_st: vec![],
             discarding: false,
             pending_levels: 0,
@@ -1945,6 +1948,26 @@ impl World {
                 self.ab_kill(i);
             }
         }
+        // Misiones y logros (Progress.kill): en la Sentencia sus legendarios no son jefes.
+        let (arena, judging, t) = (self.in_arena(), self.judging(), self.time);
+        for e in self.enemies.iter().filter(|e| e.hp <= 0.0 && e.fa.behavior != "gone") {
+            let lg = &mut self.log;
+            lg.kills += 1;
+            for ty in &e.types {
+                *lg.kills_t.entry(ty.clone()).or_insert(0) += 1;
+            }
+            if e.boss && !judging {
+                lg.bosses += 1;
+                let legend = e.legend || arena;
+                if legend {
+                    if !lg.legends.contains(&e.dex) {
+                        lg.legends.push(e.dex);
+                    }
+                } else if !e.judge && t >= crate::progreso::BIG_MIN * 60.0 {
+                    lg.big += 1;
+                }
+            }
+        }
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
             self.gems.push(Gem { pos: e.pos, xp: e.xp, pulled: false, kind: Pick::Xp });
             self.sounds.push(crate::audio::Sfx::new(if e.boss { "bossDown" } else { "faint" }));
@@ -2159,7 +2182,11 @@ impl World {
                 }
                 o.lvl += 1;
             }
-            Card::Evo(i) => self.player.moves[i].evolved = true,
+            Card::Evo(i) => {
+                self.player.moves[i].evolved = true;
+                let id = self.player.moves[i].id.clone();
+                self.log.evolves.push(id);
+            }
             Card::Stat(id, _, x) => {
                 let p = &mut self.player;
                 let v = p.n(id) - if id == "amt" { p.amt0 } else { 0.0 } + x;

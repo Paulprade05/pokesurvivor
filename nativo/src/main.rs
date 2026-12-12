@@ -19,6 +19,7 @@ mod mejoras;
 mod meta;
 mod modos;
 mod mons;
+mod progreso;
 mod sim;
 #[cfg(windows)]
 mod win;

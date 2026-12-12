@@ -53,7 +53,7 @@ pub fn hash01(s: &str) -> f64 {
 }
 
 /// Un número de JavaScript pasado a texto (las fechas de creación son enteros).
-fn js_num(v: f64) -> String {
+pub(crate) fn js_num(v: f64) -> String {
     if v.fract() == 0.0 && v.abs() < 1e21 { format!("{}", v as i64) } else { format!("{v}") }
 }
 

@@ -271,6 +271,7 @@ impl World {
     /// Se pone el objeto k en el hueco `slot` (el de antes se pierde con su progreso).
     pub(super) fn equip_at(&mut self, slot: usize, k: usize, r: u8) {
         let it = Item::new(k, r);
+        self.log.items.push(it.def().id.to_string());
         self.banner = Some((Banner::Item(it.name().into(), 0), 2.6));
         if slot < self.player.items.len() {
             self.player.items[slot] = it;

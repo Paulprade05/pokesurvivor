@@ -82,6 +82,8 @@ struct App {
     tiles: Option<(usize, ID2D1Bitmap)>,
     root: PathBuf,
     meta_src: String,
+    /// `--perf`: ms acumulados (paso, suelo, resto del mundo, menú, EndDraw) y fotogramas.
+    perf: Option<[f64; 6]>,
 }
 
 /// Óvalo relleno (w = 0) o sólo el borde (de grosor w), con rectángulos redondeados (sin el crate de vectores).
@@ -138,6 +140,8 @@ impl App {
                     presentOptions: D2D1_PRESENT_OPTIONS_NONE,
                 },
             )?;
+            // Un píxel de dibujo = un píxel de la ventana (con la escala de Windows al 125 % se salía todo por la derecha y abajo).
+            rt.SetDpi(96.0, 96.0);
             let brush = rt.CreateSolidColorBrush(&color(1.0, 1.0, 1.0, 1.0), None)?;
             for s in self.sprites.values_mut() {
                 s.bmp = load_png(&self.wic, &rt, &s.file).ok();
@@ -286,6 +290,8 @@ impl App {
             }
         }
 
+        let t0 = Instant::now();
+        let mut marks = [0.0f64; 4];
         let g = self.gpu.as_ref().unwrap();
         let rt = &g.rt;
         let br = &g.brush;
@@ -317,6 +323,7 @@ impl App {
                 }
             }
 
+            marks[0] = t0.elapsed().as_secs_f64();
             // La grieta: un óvalo morado que late (sin su hoja de arte todavía) y una flecha si no se ve.
             if let Some(r) = &w.rift {
                 let s = to_screen(r.pos);
@@ -1070,9 +1077,20 @@ impl App {
                     rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
                 }
             }
+            marks[1] = t0.elapsed().as_secs_f64();
             self.draw_menu(rt, br, game, cw, ch);
+            marks[2] = t0.elapsed().as_secs_f64();
 
-            if let Err(e) = rt.EndDraw(None, None) {
+            let end = rt.EndDraw(None, None);
+            marks[3] = t0.elapsed().as_secs_f64();
+            if let Some(p) = self.perf.as_mut() {
+                p[1] += marks[0] * 1e3;
+                p[2] += (marks[1] - marks[0]) * 1e3;
+                p[3] += (marks[2] - marks[1]) * 1e3;
+                p[4] += (marks[3] - marks[2]) * 1e3;
+                p[5] += 1.0;
+            }
+            if let Err(e) = end {
                 if e.code() == D2DERR_RECREATE_TARGET {
                     self.gpu = None; // se rehace en el siguiente fotograma
                 } else {
@@ -1128,7 +1146,7 @@ impl App {
             return;
         }
         unsafe {
-            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
+            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha | Scene::Goals) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
             rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
         }
         let white = (1.0, 1.0, 1.0, 1.0);
@@ -1173,7 +1191,8 @@ impl App {
                             let a = sp.anim;
                             let f = if sel { (g.tick / a.dur.max(1)) % a.frames } else { 0 };
                             let src = rect((f * a.w) as f32, 0.0, ((f + 1) * a.w) as f32, a.h as f32);
-                            let z = ((cell - 34.0) / a.h.max(a.w) as f32).floor().max(1.0);
+                            // Misma escala para todos (como la web): los grandes se ven grandes; sólo baja si no cabe.
+                            let z = ((cell - 34.0) / 40.0).floor().max(1.0).min(((cell - 8.0) / a.h.max(a.w) as f32).floor().max(1.0));
                             let (sw, sh) = (a.w as f32 * z, a.h as f32 * z);
                             let (sx, sy) = (cx + (cell - sw) / 2.0, cy + 6.0 + (cell - 30.0 - sh) / 2.0);
                             unsafe { rt.DrawBitmap(bmp, Some(&rect(sx, sy, sx + sw, sy + sh)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src)) };
@@ -1217,7 +1236,7 @@ impl App {
                     left(&self.text);
                 }
                 center(&self.text_small);
-                hint(l("Flechas / cruceta: elegir · Intro / A: jugar · R / Y: gacha · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · R / Y: gacha · P / Start: settings"));
+                hint(format!("{}{}", l("Flechas / cruceta: elegir · Intro / A: jugar · R / Y: gacha · X: misiones · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · R / Y: gacha · X: missions · P / Start: settings"), match crate::progreso::pending(&g.save) { 0 => String::new(), n => format!(" · {n} {}", l("premios por recoger", "rewards to claim")) }));
                 left(&self.text_small);
             }
             Scene::Ready => {
@@ -1325,6 +1344,12 @@ impl App {
                     format!("{} {:02}:{:02}", l("Tiempo", "Time"), m.secs / 60, m.secs % 60),
                     format!("{} {} · {} {}", m.kills, l("derrotados", "defeated"), m.bosses, l("jefes", "bosses")),
                     format!("{} {:.0} · +{} {} ({} {}) · +{} {}", l("Daño hecho", "Damage dealt"), m.dmg, m.coins, l("monedas", "coins"), l("tienes", "you have"), m.total, m.tickets, l("tickets", "tickets")),
+                    if m.missions.is_empty() && m.ach.is_empty() {
+                        String::new()
+                    } else {
+                        let ach: Vec<String> = crate::progreso::achievements(d).into_iter().filter(|a| m.ach.contains(&a.id)).map(|a| if en { a.name.1 } else { a.name.0 }).collect();
+                        format!("{} {} · {} {}", m.missions.len(), l("misiones completadas", "missions completed"), l("Logros:", "Achievements:"), if ach.is_empty() { "—".to_string() } else { ach.join(", ") })
+                    },
                 ];
                 use crate::modos::Mode;
                 if m.record {
@@ -1398,6 +1423,71 @@ impl App {
                 hint(l("Arriba / abajo: elegir · Intro / A: comprar un nivel · Esc / B: volver", "Up / down: choose · Enter / A: buy a level · Esc / B: back"));
                 left(&self.text_small);
             }
+            Scene::Goals => {
+                use crate::progreso as pg;
+                let title = if g.tab == 0 { l("◀ Misiones ▶", "◀ Missions ▶") } else { l("◀ Logros ▶", "◀ Achievements ▶") };
+                self.txt(rt, br, &title, &self.text_big, rect(0.0, 24.0, cw, 70.0), white);
+                let (rw, x0) = (820.0f32.min(cw - 40.0), (cw - 820.0f32.min(cw - 40.0)) / 2.0);
+                let rh = 40.0f32;
+                let reward = |r: pg::Reward| {
+                    let mut p = vec![];
+                    if r.1 > 0 {
+                        p.push(format!("{} {}", r.1, l("ticket ×10", "×10 ticket")));
+                    }
+                    if r.0 > 0 {
+                        p.push(format!("{} {}", r.0, l("tickets", "tickets")));
+                    }
+                    if r.2 > 0 {
+                        p.push(format!("{} {}", r.2, l("monedas", "coins")));
+                    }
+                    p.join(" · ")
+                };
+                let mut rows: Vec<(String, String, (f32, f32, f32, f32))> = vec![];
+                if g.tab == 0 {
+                    for (weekly, list) in [(false, pg::list(&g.save, false)), (true, pg::list(&g.save, true))] {
+                        for m in list {
+                            let (es, en_t) = pg::text(&m.id, m.goal, &m.param, d);
+                            let tag = if weekly { l("Semanal", "Weekly") } else { l("Diaria", "Daily") };
+                            let st = if m.claimed { l("recogida", "claimed") } else if m.done() { l("¡Recoger!", "Claim!") } else { format!("{}/{}", m.prog.min(m.goal), m.goal) };
+                            let col = if m.claimed { (0.55, 0.6, 0.65, 1.0) } else if m.done() { (0.37, 0.88, 0.54, 1.0) } else { white };
+                            let r = pg::def(&m.id).map(|x| reward(x.3)).unwrap_or_default();
+                            rows.push((format!("{tag} · {}", if en { en_t } else { es }), format!("{st} · {r}"), col));
+                        }
+                    }
+                    rows.push((l("Volver", "Back"), String::new(), white));
+                } else {
+                    for a in pg::achievements(d) {
+                        let have = !g.save.0["ach"][&a.id].is_null();
+                        let v = pg::ach_value(&g.save, d, &a).min(a.goal);
+                        let medal = ["", "🥉", "🥈", "🥇"][a.tier.min(3) as usize];
+                        let name = if en { &a.name.1 } else { &a.name.0 };
+                        let desc = if en { &a.desc.1 } else { &a.desc.0 };
+                        let title = a.title.map(|t| format!(" ({} {})", l("título", "title"), if en { t.1 } else { t.0 })).unwrap_or_default();
+                        rows.push((format!("{medal} {name}: {desc}{title}"), if have { l("✓ conseguido", "✓ unlocked") } else { format!("{v}/{} · {}", a.goal, reward(a.reward)) }, if have { (0.37, 0.88, 0.54, 1.0) } else { white }));
+                    }
+                    rows.push((l("Volver", "Back"), String::new(), white));
+                }
+                let n = rows.len();
+                let fit = (((ch - 170.0) / rh) as usize).max(5).min(n);
+                let first = g.sel.saturating_sub(fit / 2).min(n - fit);
+                for (k, row) in (first..first + fit).enumerate() {
+                    let y = 90.0 + k as f32 * rh;
+                    let box_ = D2D1_ROUNDED_RECT { rect: rect(x0, y, x0 + rw, y + rh - 4.0), radiusX: 8.0, radiusY: 8.0 };
+                    unsafe {
+                        br.SetColor(&color(0.10, 0.12, 0.18, 0.95));
+                        rt.FillRoundedRectangle(&box_, br);
+                        let c = if row == g.sel { (1.0, 0.82, 0.25) } else { (0.3, 0.34, 0.42) };
+                        br.SetColor(&color(c.0, c.1, c.2, 1.0));
+                        rt.DrawRoundedRectangle(&box_, br, if row == g.sel { 3.0 } else { 1.0 }, None);
+                    }
+                    let (a, b, col) = &rows[row];
+                    self.txt(rt, br, a, &self.text_small, rect(x0 + 14.0, y + 9.0, x0 + rw - 250.0, y + rh), *col);
+                    self.txt(rt, br, b, &self.text_small, rect(x0 + rw - 240.0, y + 9.0, x0 + rw - 10.0, y + rh), *col);
+                }
+                center(&self.text_small);
+                hint(l("Izquierda / derecha: misiones o logros · Intro / A: recoger · R / Y: cambiar una diaria (1 al día) · Esc / B: volver", "Left / right: missions or achievements · Enter / A: claim · R / Y: swap a daily (1 a day) · Esc / B: back"));
+                left(&self.text_small);
+            }
             Scene::Gacha => {
                 use crate::gacha::{Gacha, BANNERS, RARITY_COLOR};
                 let (gn, bname) = BANNERS[g.banner];
@@ -1438,7 +1528,7 @@ impl App {
                                 let a = sp.anim;
                                 let f = (g.tick / a.dur.max(1)) % a.frames;
                                 let src = rect((f * a.w) as f32, 0.0, ((f + 1) * a.w) as f32, a.h as f32);
-                                let z = ((cell - 60.0) / a.h.max(a.w) as f32).floor().max(1.0);
+                                let z = ((cell - 60.0) / 40.0).floor().max(1.0).min(((cell - 8.0) / a.h.max(a.w) as f32).floor().max(1.0));
                                 let (sw, sh) = (a.w as f32 * z, a.h as f32 * z);
                                 let (sx, sy) = (cx + (cell - sw) / 2.0, cy + 22.0 + (cell - 70.0 - sh) / 2.0);
                                 unsafe { rt.DrawBitmap(bmp, Some(&rect(sx, sy, sx + sw, sy + sh)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src)) };
@@ -1697,7 +1787,7 @@ pub fn run() -> Result<()> {
         text_big.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
 
         let en = std::env::args().any(|a| a == "--en") || (!std::env::args().any(|a| a == "--es") && GetUserDefaultUILanguage() & 0xff == 0x09);
-        let mut app = App { hwnd, d2d, wic, text, text_big, text_small, en, gpu: None, tiles: None, sprites: HashMap::new(), root, meta_src };
+        let mut app = App { hwnd, d2d, wic, text, text_big, text_small, en, gpu: None, tiles: None, sprites: HashMap::new(), root, meta_src, perf: std::env::args().any(|a| a == "--perf").then_some([0.0; 6]) };
         // Todas las hojas de la horda y los jefes, ya al empezar (cargarlas al salir cada uno daba tirones).
         app.make_gpu()?;
         // Tu línea entera (empiezas en la primera fase y evolucionas en partida).
@@ -1764,6 +1854,7 @@ pub fn run() -> Result<()> {
             last = now;
             // Lo recién pulsado vale para un solo paso (si no, una carta se elegiría dos veces).
             let mut input = read_input(hwnd, &mut held);
+            let ts = Instant::now();
             while acc >= sim::DT {
                 game.step(input);
                 input.up = false;
@@ -1776,6 +1867,9 @@ pub fn run() -> Result<()> {
                 input.slot = 0;
                 input.cycle = 0;
                 acc -= sim::DT;
+            }
+            if let Some(p) = app.perf.as_mut() {
+                p[0] += ts.elapsed().as_secs_f64() * 1e3;
             }
             app.en = game.set.en;
             // Partida nueva: su elenco y sus jefes, ya cargados (si no, tirones al salir cada uno).
@@ -1807,6 +1901,11 @@ pub fn run() -> Result<()> {
             fps_n += 1;
             let el = fps_t.elapsed().as_secs_f32();
             if el >= 0.5 {
+                if let Some(p) = app.perf.as_mut() {
+                    let n = p[5].max(1.0);
+                    eprintln!("fps {:.0} · ms por fotograma: paso {:.2} suelo {:.2} mundo {:.2} menú {:.2} EndDraw {:.2} · enemigos {} · escena {:?}", fps_n as f32 / el, p[0] / n, p[1] / n, p[2] / n, p[3] / n, p[4] / n, game.world.enemies.len(), game.scene);
+                    *p = [0.0; 6];
+                }
                 fps = fps_n as f32 / el;
                 fps_n = 0;
                 fps_t = Instant::now();

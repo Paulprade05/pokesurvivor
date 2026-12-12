@@ -26,6 +26,8 @@ pub enum Scene {
     MovePick,
     /// Gacha: un banner por generación (gacha.rs), desde elegir.
     Gacha,
+    /// Misiones (3 diarias, 2 semanales) y logros (`Game.tab`: 0 misiones, 1 logros).
+    Goals,
 }
 
 /// Opciones de Ajustes (volúmenes de 0 a 10, como los deslizadores de la web en pasos de 10 %).
@@ -83,6 +85,9 @@ pub struct Summary {
     pub best: u32,
     /// Tickets del gacha ganados en la partida.
     pub tickets: u32,
+    /// Misiones completadas y logros conseguidos al acabar.
+    pub missions: Vec<String>,
+    pub ach: Vec<String>,
 }
 
 /// Rejilla de la pantalla de elegir.
@@ -122,6 +127,7 @@ pub struct Game {
     /// Gacha: banners, el elegido (índice de BANNERS), lo último que salió y su azar.
     pub gacha: crate::gacha::Gacha,
     pub banner: usize,
+    pub tab: usize,
     pub got: Vec<crate::gacha::Got>,
     grng: crate::sim::Rng,
     seed: u32,
@@ -135,7 +141,7 @@ impl Game {
         let pick0 = datos.starters.iter().position(|&d| d == dex);
         let world = World::new(seed, datos.clone(), dex);
         let datos2 = datos.clone();
-        let mut g = Game { scene: Scene::Pick, world, datos, pick: 0, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, gacha: crate::gacha::Gacha::new(&datos2), banner: 0, got: vec![], grng: crate::sim::Rng::new(seed ^ 0x9e37_79b9), seed };
+        let mut g = Game { scene: Scene::Pick, world, datos, pick: 0, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, gacha: crate::gacha::Gacha::new(&datos2), banner: 0, tab: 0, got: vec![], grng: crate::sim::Rng::new(seed ^ 0x9e37_79b9), seed };
         if let Some(d) = &g.dir {
             if let Some(s) = Save::load(&d.join("partida.json")) {
                 g.save = s;
@@ -246,11 +252,14 @@ impl Game {
         // Las monedas como la web (endRun): lo de la partida menos lo gastado; se guardan al momento.
         let run = RunEnd { dex: w.chosen, secs: w.time as u32, level: w.player.level, kills: w.kills, bosses: w.bosses_down, coins: w.purse(), judge: w.judge_summary(), mode: self.mode, date: modos::today() };
         let out = self.save.end_run(&run);
+        // Misiones y logros con lo que ha pasado en la partida (progress.js).
+        let d = self.datos.clone();
+        let (mis, ach) = crate::progreso::apply_run(&mut self.save, &d, &w.log, run.secs, run.level, run.coins, &w.player.types);
         if let Some(d) = &self.dir {
             let _ = self.save.store(&d.join("partida.json"));
         }
         let w = &self.world;
-        self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record: out.record, total: self.save.coins(), judge: run.judge, mode: self.mode, bonus: out.bonus, best: out.best, tickets: out.tickets };
+        self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record: out.record, total: self.save.coins(), judge: run.judge, mode: self.mode, bonus: out.bonus, best: out.best, tickets: out.tickets, missions: mis.iter().map(|m| m.id.clone()).collect(), ach: ach.iter().map(|a| a.to_string()).collect() };
         self.scene = Scene::Summary;
         self.sel = 0;
     }
@@ -259,7 +268,7 @@ impl Game {
     pub fn music(&self) -> Option<String> {
         let w = &self.world;
         match self.scene {
-            Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha => return Some("village".into()),
+            Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha | Scene::Goals => return Some("village".into()),
             Scene::Summary => return None,
             Scene::Settings if self.set_from == Scene::Pick => return Some("village".into()),
             _ => {}
@@ -303,11 +312,21 @@ impl Game {
             Scene::Upgrades => self.up_step(i),
             Scene::MovePick => self.mp_step(i),
             Scene::Gacha => self.gacha_step(i),
+            Scene::Goals => self.goals_step(i),
         }
     }
 
     fn pick_step(&mut self, i: Input) {
         let n = self.roster().len().max(1);
+        if i.discard {
+            // X: misiones y logros.
+            crate::progreso::ensure(&mut self.save, (crate::guardado::now_ms() / 1000) as i64);
+            self.scene = Scene::Goals;
+            self.sel = 0;
+            self.tab = 0;
+            self.sfx("click");
+            return;
+        }
         if i.reroll {
             // R / Y: gacha.
             self.scene = Scene::Gacha;
@@ -453,6 +472,42 @@ impl Game {
                 self.store();
             }
             None => self.sfx("error"),
+        }
+    }
+
+    /// Misiones: 3 diarias, 2 semanales y Volver (Intro recoge, R / Y cambia una diaria); logros: lista (izquierda/derecha cambia).
+    fn goals_step(&mut self, i: Input) {
+        let n = if self.tab == 0 { 6 } else { crate::progreso::achievements(&self.datos).len() + 1 };
+        if i.back || (i.confirm && self.sel == n - 1) {
+            self.scene = Scene::Pick;
+            self.sfx("back");
+            return;
+        }
+        if i.left || i.right {
+            self.tab = 1 - self.tab;
+            self.sel = 0;
+            self.sfx("hover");
+            return;
+        }
+        self.rows(i, n);
+        if self.tab != 0 || self.sel >= 5 {
+            return;
+        }
+        let (weekly, k) = if self.sel < 3 { (false, self.sel) } else { (true, self.sel - 3) };
+        let d = self.datos.clone();
+        if i.confirm {
+            let ok = crate::progreso::claim(&mut self.save, &d, k, weekly);
+            self.sfx(if ok { "buy" } else { "error" });
+            if ok {
+                self.store();
+            }
+        }
+        if i.reroll && !weekly {
+            let ok = crate::progreso::reroll(&mut self.save, k);
+            self.sfx(if ok { "select" } else { "error" });
+            if ok {
+                self.store();
+            }
         }
     }
 
