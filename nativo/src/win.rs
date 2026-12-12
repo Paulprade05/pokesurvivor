@@ -1778,6 +1778,11 @@ impl App {
                     }
                 } else {
                     for r in g.shop_rows() {
+                        if r == "wear" {
+                            let w2 = t::wears(&g.save, d, dex);
+                            rows.push((l("Lleva (cambiar)", "Holds (switch)"), if w2 == Some("z") { l("Pulsera Z", "Z-Ring") } else { l("Megapiedra", "Mega Stone") }));
+                            continue;
+                        }
                         if let Some(rest) = r.strip_prefix("zr:") {
                             let has = g.save.0["pz"][rest].is_number();
                             rows.push((l("Pulsera Z (este Pokémon)", "Z-Ring (this Pokémon)"), if has { l("✓ La lleva", "✓ Equipped") } else { format!("{} {}", t::RING_PRICE, l("monedas", "coins")) }));

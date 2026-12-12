@@ -661,6 +661,10 @@ impl Game {
             // Megapiedras del Pokémon elegido (si tiene mega), su Pulsera Z y los Cristales Z.
             l.extend(d.mega_ids(self.cur_dex()).iter().map(|id| format!("mg:{id}")));
             l.push(format!("zr:{}", self.cur_dex()));
+            // Con megapiedra y Pulsera Z: qué lleva (una cosa u otra).
+            if t::ring_has(&self.save, self.cur_dex()) && !t::mega_worn(&self.save, d, self.cur_dex()).is_empty() {
+                l.push("wear".into());
+            }
             l.extend(t::Z_NAME.iter().map(|z| format!("z:{}", z.0)));
             l
         } else {
@@ -693,6 +697,17 @@ impl Game {
         let what = rows[self.sel].clone();
         let dex = self.cur_dex();
         self.note = None;
+        if what == "wear" {
+            let now = crate::tienda::wears(&self.save, &d, dex);
+            let next = if now == Some("mega") { "z" } else { "mega" };
+            if !self.save.0["pmg"].is_object() {
+                self.save.0["pmg"] = serde_json::json!({});
+            }
+            self.save.0["pmg"][dex.to_string()] = serde_json::json!([next, crate::guardado::now_ms()]);
+            self.store();
+            self.sfx("select");
+            return;
+        }
         if what.starts_with("z:") || what.starts_with("zr:") {
             let r = crate::tienda::buy_z(&mut self.save, &what);
             self.sfx(if r.is_ok() { "buy" } else { "error" });
