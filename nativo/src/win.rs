@@ -1146,7 +1146,7 @@ impl App {
             return;
         }
         unsafe {
-            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha | Scene::Goals) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
+            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha | Scene::Goals | Scene::Shop | Scene::Choose) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
             rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
         }
         let white = (1.0, 1.0, 1.0, 1.0);
@@ -1236,7 +1236,7 @@ impl App {
                     left(&self.text);
                 }
                 center(&self.text_small);
-                hint(format!("{}{}", l("Flechas / cruceta: elegir · Intro / A: jugar · R / Y: gacha · X: misiones · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · R / Y: gacha · X: missions · P / Start: settings"), match crate::progreso::pending(&g.save) { 0 => String::new(), n => format!(" · {n} {}", l("premios por recoger", "rewards to claim")) }));
+                hint(format!("{}{}", l("Flechas / cruceta: elegir · Intro / A: jugar · R / Y: gacha · X: misiones · Q / LB: tienda · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · R / Y: gacha · X: missions · Q / LB: shop · P / Start: settings"), match crate::progreso::pending(&g.save) { 0 => String::new(), n => format!(" · {n} {}", l("premios por recoger", "rewards to claim")) }));
                 left(&self.text_small);
             }
             Scene::Ready => {
@@ -1421,6 +1421,84 @@ impl App {
                 }
                 center(&self.text_small);
                 hint(l("Arriba / abajo: elegir · Intro / A: comprar un nivel · Esc / B: volver", "Up / down: choose · Enter / A: buy a level · Esc / B: back"));
+                left(&self.text_small);
+            }
+            Scene::Shop | Scene::Choose => {
+                use crate::tienda as t;
+                let dex = g.cur_dex();
+                let title = if g.scene == Scene::Choose {
+                    if g.mp == "nat" { l("Menta: elige naturaleza", "Mint: choose a nature") } else { l("Cápsula: elige habilidad", "Capsule: choose an ability") }
+                } else if g.tab == 0 {
+                    l("◀ Tienda Kecleon ▶", "◀ Kecleon Shop ▶")
+                } else {
+                    l("◀ Mochila ▶", "◀ Bag ▶")
+                };
+                self.txt(rt, br, &format!("{title} · {}", self.poke_name(d, dex)), &self.text_big, rect(0.0, 24.0, cw, 70.0), white);
+                center(&self.text_small);
+                let nat = g.save.nature_of(dex);
+                let ab = g.save.ability_of(d, dex, false);
+                let abn = d.abil.get(&ab).map(|n| if en { n.1.clone() } else { n.0.clone() }).unwrap_or_default();
+                self.txt(rt, br, &format!("{} {} · {} {} · {} {abn}", g.save.coins(), l("monedas", "coins"), l("naturaleza", "nature"), nat.1[en as usize], l("habilidad", "ability")), &self.text_small, rect(20.0, 74.0, cw - 20.0, 96.0), (1.0, 0.82, 0.25, 1.0));
+                left(&self.text_small);
+                let mut rows: Vec<(String, String)> = vec![];
+                if g.scene == Scene::Choose {
+                    for k in g.choose_rows() {
+                        if g.mp == "nat" {
+                            let n = &crate::mons::NATURES[k];
+                            let st = |x: &str| match x { "pa" => l("Ataque", "Attack"), "sa" => l("At. Esp.", "Sp. Atk"), "df" => l("Defensa", "Defense"), "sd" => l("Def. Esp.", "Sp. Def"), "spd" => l("Velocidad", "Speed"), _ => String::new() };
+                            let eff = if n.2.is_empty() { l("neutra", "neutral") } else { format!("+{} −{}", st(n.2), st(n.3)) };
+                            rows.push((format!("{}{}", if n.0 == nat.0 { "✓ " } else { "" }, n.1[en as usize]), eff));
+                        } else {
+                            let id = d.dex_abil.get(&dex).map(|l| l[k].clone()).unwrap_or_default();
+                            let name = d.abil.get(&id).map(|n| if en { n.1.clone() } else { n.0.clone() }).unwrap_or(id.clone());
+                            let desc = d.abil_d.get(&id).map(|x| d.tr(&x.0, en).to_string()).unwrap_or_default();
+                            rows.push((format!("{name}{}", if k == 2 { l(" (oculta)", " (hidden)") } else { String::new() }), desc));
+                        }
+                    }
+                } else {
+                    for r in g.shop_rows() {
+                        match r.strip_prefix("tm:") {
+                            Some(id) => {
+                                let m = d.mv(id);
+                                let nm = m.map(|m| d.tr(&m.name, en).to_string()).unwrap_or_else(|| id.to_string());
+                                let ty = m.map(|m| sim::type_label(&m.typ, en)).unwrap_or_default();
+                                let can = t::learnable(&g.save, d, dex).iter().any(|x| x == id);
+                                let right = if g.tab == 0 { format!("{} {} · {} {}", t::tm_price(d, id), l("monedas", "coins"), l("tienes", "have"), t::tm_count(&g.save, id)) } else { l("Enseñar", "Teach") };
+                                rows.push((format!("MT {nm} · {ty}{}", if can { String::new() } else { l(" (no la aprende)", " (can't learn)") }), right));
+                            }
+                            None => {
+                                let it = t::ITEMS.iter().find(|x| x.0 == r).unwrap();
+                                let right = if g.tab == 0 { format!("{} {} · {} {}", it.2, l("monedas", "coins"), l("tienes", "have"), t::count(&g.save, it.0)) } else { format!("{} ×{}", l("Usar", "Use"), t::count(&g.save, it.0)) };
+                                rows.push(((if en { it.1 .1 } else { it.1 .0 }).to_string(), right));
+                            }
+                        }
+                    }
+                    if g.tab == 1 && rows.is_empty() {
+                        rows.push((l("La mochila está vacía (o nada sirve a este Pokémon)", "The bag is empty (or nothing fits this Pokémon)"), String::new()));
+                    }
+                }
+                rows.push((l("Volver", "Back"), String::new()));
+                let (rw, x0) = (820.0f32.min(cw - 40.0), (cw - 820.0f32.min(cw - 40.0)) / 2.0);
+                let rh = 38.0f32;
+                let n = rows.len();
+                let fit = (((ch - 170.0) / rh) as usize).max(5).min(n);
+                let first = g.sel.saturating_sub(fit / 2).min(n - fit);
+                for (k, row) in (first..first + fit).enumerate() {
+                    let y = 104.0 + k as f32 * rh;
+                    let box_ = D2D1_ROUNDED_RECT { rect: rect(x0, y, x0 + rw, y + rh - 4.0), radiusX: 8.0, radiusY: 8.0 };
+                    unsafe {
+                        br.SetColor(&color(0.10, 0.12, 0.18, 0.95));
+                        rt.FillRoundedRectangle(&box_, br);
+                        let c = if row == g.sel { (1.0, 0.82, 0.25) } else { (0.3, 0.34, 0.42) };
+                        br.SetColor(&color(c.0, c.1, c.2, 1.0));
+                        rt.DrawRoundedRectangle(&box_, br, if row == g.sel { 3.0 } else { 1.0 }, None);
+                    }
+                    let (a, b) = &rows[row];
+                    self.txt(rt, br, a, &self.text_small, rect(x0 + 14.0, y + 8.0, x0 + rw * 0.55, y + rh), white);
+                    self.txt(rt, br, b, &self.text_small, rect(x0 + rw * 0.55, y + 8.0, x0 + rw - 10.0, y + rh), soft);
+                }
+                center(&self.text_small);
+                hint(l("Izquierda / derecha: tienda o mochila · Intro / A: comprar o usar · Esc / B: volver", "Left / right: shop or bag · Enter / A: buy or use · Esc / B: back"));
                 left(&self.text_small);
             }
             Scene::Goals => {

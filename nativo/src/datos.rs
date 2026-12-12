@@ -300,6 +300,9 @@ pub struct Datos {
     pub mv_idx: HashMap<String, usize>,
     /// Hijos de cada Pokémon (G.Fam KIDS, sólo los que están en el juego).
     pub kids: HashMap<u32, Vec<u32>>,
+    /// MT: quién puede aprender cada una (G.TM_MOVES) y su precio (G.TM_PRICE).
+    pub tm_moves: Vec<(String, Vec<u32>)>,
+    pub tm_price: HashMap<String, u32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -554,9 +557,12 @@ impl Datos {
                 abil_d.insert(k.clone(), (sv(l.get("d")), sv(l.get("d2"))));
             }
         }
+        let mut tm_moves: Vec<(String, Vec<u32>)> = v.get("TM_MOVES").and_then(Value::as_object).map(|o| o.iter().map(|(k, l)| (k.clone(), l.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect()).unwrap_or_default())).collect()).unwrap_or_default();
+        tm_moves.sort_by(|a, b| a.0.cmp(&b.0));
+        let tm_price = v.get("TM_PRICE").and_then(Value::as_object).map(|o| o.iter().filter_map(|(k, x)| Some((k.clone(), x.as_u64()? as u32))).collect()).unwrap_or_default();
         let finals = arr(&v, &["Fam", "FINALS"]).iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect();
         let shiny = arr(&v, &["SPRITES"]).iter().filter(|x| x.get(2).and_then(Value::as_u64) == Some(1)).filter_map(|x| x.get(0)?.as_u64().map(|n| n as u32)).collect();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d, finals, shiny, idx: HashMap::new(), mv_idx: HashMap::new(), kids: HashMap::new() };
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d, finals, shiny, idx: HashMap::new(), mv_idx: HashMap::new(), kids: HashMap::new(), tm_moves, tm_price };
         let mut d = d;
         d.idx = d.dex.iter().enumerate().map(|(i, p)| (p.dex, i)).collect();
         d.mv_idx = d.moves.iter().enumerate().map(|(i, m)| (m.id.clone(), i)).collect();

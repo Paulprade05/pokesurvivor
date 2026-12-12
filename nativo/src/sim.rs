@@ -737,6 +737,8 @@ pub struct World {
     pub banned: Vec<String>,
     /// Lo que cuenta para misiones y logros (progreso.rs), se cobra al acabar.
     pub log: crate::progreso::RunLog,
+    /// Ataques aprendidos con MT (save.ptm del elegido).
+    pub taught: Vec<String>,
     pub banned_st: Vec<&'static str>,
     pub discarding: bool,
     pending_levels: u32,
@@ -1038,6 +1040,7 @@ impl World {
             discards: 0,
             banned: vec![],
             log: Default::default(),
+            taught: vec![],
             banned_st: vec![],
             discarding: false,
             pending_levels: 0,
@@ -1187,8 +1190,7 @@ impl World {
         if k.start_moves >= 2 {
             let have: Vec<String> = self.player.moves.iter().map(|m| m.id.clone()).collect();
             let pool: Vec<String> = self
-                .datos
-                .pool_for(&self.player.types)
+                .my_pool()
                 .into_iter()
                 .filter(|id| !have.contains(id) && !self.banned.contains(id) && self.datos.mv(id).is_some_and(|m| !m.lvls.is_empty() && !huecos::non_attacking(&m.kind)))
                 .collect();
@@ -1198,6 +1200,17 @@ impl World {
                 self.set_moves(have.into_iter().chain(std::iter::once(pick)).collect());
             }
         }
+    }
+
+    /// Ataques que puede aprender: los de sus tipos y normal, y los de MT (Moves.poolFor).
+    pub fn my_pool(&self) -> Vec<String> {
+        let mut l = self.datos.pool_for(&self.player.types);
+        for t in &self.taught {
+            if !l.contains(t) {
+                l.push(t.clone());
+            }
+        }
+        l
     }
 
     /// Pone la naturaleza y rehace los stats de la fase de ahora.
@@ -2044,8 +2057,7 @@ impl World {
         let can_learn = self.player.moves.len() < MAX_MOVES;
         if can_learn {
             let mut news: Vec<String> = self
-                .datos
-                .pool_for(&self.player.types)
+                .my_pool()
                 .into_iter()
                 .filter(|id| self.datos.mv(id).is_some_and(|m| ataques::FAMILIES.contains(&m.kind.as_str()) && !m.lvls.is_empty()))
                 .filter(|id| !self.player.moves.iter().any(|o| &o.id == id) && !self.banned.contains(id))

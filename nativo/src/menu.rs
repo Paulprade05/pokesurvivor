@@ -28,6 +28,10 @@ pub enum Scene {
     Gacha,
     /// Misiones (3 diarias, 2 semanales) y logros (`Game.tab`: 0 misiones, 1 logros).
     Goals,
+    /// Tienda Kecleon (`tab` 0) y Mochila (`tab` 1) para el Pokémon marcado.
+    Shop,
+    /// Elegir naturaleza (Menta) o habilidad (Cápsula): `mp` = "nat", "cap" o "caph".
+    Choose,
 }
 
 /// Opciones de Ajustes (volúmenes de 0 a 10, como los deslizadores de la web en pasos de 10 %).
@@ -205,6 +209,10 @@ impl Game {
         w.set_diff(if day.is_some() { 1 } else { self.set.diff as usize });
         // Naturaleza del elegido (en el desafío, todos «Fuerte»: neutra) y sus Mejoras (en el desafío, sin ellas).
         w.set_nature(if day.is_some() { &crate::mons::NATURES[0] } else { self.save.nature_of(dex) });
+        // MT aprendidas (entran en sus cartas).
+        if day.is_none() {
+            w.taught = crate::tienda::taught(&self.save, &w.datos, dex);
+        }
         // Habilidad (la de la Cápsula o la que le tocó; en el desafío, la primera).
         let ab = self.flags.ability.clone().unwrap_or_else(|| self.save.ability_of(&w.datos, dex, day.is_some()));
         if !ab.is_empty() {
@@ -268,7 +276,7 @@ impl Game {
     pub fn music(&self) -> Option<String> {
         let w = &self.world;
         match self.scene {
-            Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha | Scene::Goals => return Some("village".into()),
+            Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha | Scene::Goals | Scene::Shop | Scene::Choose => return Some("village".into()),
             Scene::Summary => return None,
             Scene::Settings if self.set_from == Scene::Pick => return Some("village".into()),
             _ => {}
@@ -313,11 +321,21 @@ impl Game {
             Scene::MovePick => self.mp_step(i),
             Scene::Gacha => self.gacha_step(i),
             Scene::Goals => self.goals_step(i),
+            Scene::Shop => self.shop_step(i),
+            Scene::Choose => self.choose_step(i),
         }
     }
 
     fn pick_step(&mut self, i: Input) {
         let n = self.roster().len().max(1);
+        if i.cycle != 0 {
+            // Q / E / LB / RB: tienda.
+            self.scene = Scene::Shop;
+            self.sel = 0;
+            self.tab = 0;
+            self.sfx("click");
+            return;
+        }
         if i.discard {
             // X: misiones y logros.
             crate::progreso::ensure(&mut self.save, (crate::guardado::now_ms() / 1000) as i64);
@@ -508,6 +526,104 @@ impl Game {
             if ok {
                 self.store();
             }
+        }
+    }
+
+    /// Filas de la tienda (lo que se compra: objetos y «tm:id») o de la Mochila (qué usar).
+    pub fn shop_rows(&self) -> Vec<String> {
+        use crate::tienda as t;
+        let d = &self.datos;
+        if self.tab == 0 {
+            let mut l: Vec<String> = t::ITEMS.iter().map(|x| x.0.to_string()).collect();
+            l.extend(t::daily_tms(&self.save, d, (crate::guardado::now_ms() / 1000) as i64).into_iter().map(|id| format!("tm:{id}")));
+            l
+        } else {
+            let dex = self.cur_dex();
+            let mut l: Vec<String> = t::ITEMS.iter().filter(|x| t::count(&self.save, x.0) > 0).map(|x| x.0.to_string()).collect();
+            l.extend(t::learnable(&self.save, d, dex).into_iter().filter(|id| t::tm_count(&self.save, id) > 0).map(|id| format!("tm:{id}")));
+            l
+        }
+    }
+
+    fn shop_step(&mut self, i: Input) {
+        let rows = self.shop_rows();
+        let n = rows.len() + 1;
+        if i.back || (i.confirm && self.sel == n - 1) {
+            self.scene = Scene::Pick;
+            self.sfx("back");
+            return;
+        }
+        if i.left || i.right {
+            self.tab = 1 - self.tab;
+            self.sel = 0;
+            self.sfx("hover");
+            return;
+        }
+        self.rows(i, n);
+        if !i.confirm {
+            return;
+        }
+        let d = self.datos.clone();
+        let what = rows[self.sel].clone();
+        let dex = self.cur_dex();
+        if self.tab == 0 {
+            let ok = crate::tienda::buy(&mut self.save, &d, &what);
+            self.sfx(if ok { "buy" } else { "error" });
+            if ok {
+                self.store();
+            }
+            return;
+        }
+        match what.strip_prefix("tm:") {
+            Some(id) => {
+                let ok = crate::tienda::teach(&mut self.save, &d, dex, id);
+                self.sfx(if ok { "levelup" } else { "error" });
+                if ok {
+                    self.store();
+                    self.sel = 0;
+                }
+            }
+            None => {
+                self.mp = if what == "mint" { "nat" } else if what == "caph" { "caph" } else { "cap" };
+                self.up_sel = self.sel;
+                self.scene = Scene::Choose;
+                self.sel = 0;
+                self.sfx("click");
+            }
+        }
+    }
+
+    /// Filas de Choose: naturalezas (índices de NATURES) o huecos de habilidad.
+    pub fn choose_rows(&self) -> Vec<usize> {
+        if self.mp == "nat" {
+            (0..crate::mons::NATURES.len()).collect()
+        } else {
+            crate::tienda::ability_choices(&self.save, &self.datos, self.cur_dex(), self.mp == "caph")
+        }
+    }
+
+    fn choose_step(&mut self, i: Input) {
+        let rows = self.choose_rows();
+        let n = rows.len() + 1;
+        if i.back || (i.confirm && self.sel == n - 1) {
+            self.scene = Scene::Shop;
+            self.sel = self.up_sel;
+            self.sfx("back");
+            return;
+        }
+        self.rows(i, n);
+        if !i.confirm {
+            return;
+        }
+        let dex = self.cur_dex();
+        let d = self.datos.clone();
+        let k = rows[self.sel];
+        let ok = if self.mp == "nat" { crate::tienda::use_mint(&mut self.save, dex, crate::mons::NATURES[k].0) } else { crate::tienda::use_capsule(&mut self.save, &d, dex, k, self.mp == "caph") };
+        self.sfx(if ok { "levelup" } else { "error" });
+        if ok {
+            self.store();
+            self.scene = Scene::Shop;
+            self.sel = 0;
         }
     }
 
@@ -785,6 +901,39 @@ mod tests {
         g.step(press(|i| i.confirm = true));
         assert_eq!(g.scene, Scene::Play);
         assert_eq!(g.world.chosen, nuevos[0]);
+    }
+
+    #[test]
+    fn tienda_menta_y_mt_desde_elegir() {
+        let d = Rc::new(datos::real());
+        let mut g = Game::new(d.clone(), 7, Flags::default(), None, None);
+        let dex = g.cur_dex();
+        g.save.0["coins"] = serde_json::json!(50000);
+        g.step(press(|i| i.cycle = 1));
+        assert_eq!(g.scene, Scene::Shop);
+        g.step(press(|i| i.confirm = true)); // Menta
+        assert_eq!(crate::tienda::count(&g.save, "mint"), 1);
+        // Una MT que aprenda, comprada a mano, y a la Mochila.
+        let mt = crate::tienda::learnable(&g.save, &d, dex)[0].clone();
+        assert!(crate::tienda::buy(&mut g.save, &d, &format!("tm:{mt}")));
+        g.step(press(|i| i.right = true));
+        assert_eq!(g.tab, 1);
+        let rows = g.shop_rows();
+        assert_eq!(rows[0], "mint");
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Choose);
+        g.sel = 3;
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.save.nature_of(dex).0, crate::mons::NATURES[3].0);
+        assert_eq!(g.scene, Scene::Shop);
+        let rows = g.shop_rows();
+        g.sel = rows.iter().position(|r| *r == format!("tm:{mt}")).unwrap();
+        g.step(press(|i| i.confirm = true));
+        g.step(press(|i| i.back = true));
+        g.step(press(|i| i.confirm = true));
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Play);
+        assert!(g.world.my_pool().contains(&mt), "la MT entra en sus cartas");
     }
 
     #[test]
