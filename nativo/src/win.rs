@@ -576,6 +576,8 @@ impl App {
                         let n = w.datos.tr(name, self.en);
                         let evo = sim::ITEMS.iter().find(|d| d.name == name.as_str()).map(|d| w.datos.tr(d.evo, self.en)).unwrap_or_default();
                         match (k, self.en) {
+                            (3, false) => "¡Segundo hueco de objeto! Ya puedes llevar dos".to_string(),
+                            (3, true) => "Second item slot! You can now hold two".to_string(),
                             (0, false) => format!("¡Llevas {n}!"),
                             (0, true) => format!("You hold {n}!"),
                             (1, false) => format!("¡{n} ha evolucionado a {evo}!"),
@@ -594,10 +596,19 @@ impl App {
             }
 
             // Ataques que lleva, debajo de la vida.
-            let moves: Vec<String> = (0..w.player.moves.len())
-                .map(|i| {
-                    let o = &w.player.moves[i];
-                    format!("{} {}{}", w.move_name(i, self.en), o.lvl, if o.evolved { "★" } else { "" })
+            // Por huecos: el activo con ▶ y los fusionados unidos con +.
+            let one = |i: usize| {
+                let o = &w.player.moves[i];
+                format!("{} {}{}", w.move_name(i, self.en), o.lvl, if o.evolved { "★" } else { "" })
+            };
+            let moves: Vec<String> = w
+                .player
+                .slots
+                .iter()
+                .enumerate()
+                .map(|(k, g)| {
+                    let names: Vec<String> = g.iter().filter(|&&i| i < w.player.moves.len()).map(|&i| one(i)).collect();
+                    format!("{}{} {}", if k == w.player.active { "▶" } else { "" }, k + 1, names.join(" + "))
                 })
                 .collect();
             rt.DrawText(&wide(&moves.join("   ")), &self.text, &rect(24.0, 76.0, 900.0, 100.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
@@ -612,7 +623,9 @@ impl App {
                 let y0 = ch / 2.0 - (o.cards.len() as f32 * (cardh + 14.0)) / 2.0;
                 br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
                 let is_item = o.cards.iter().any(|c| matches!(c, sim::Card::Keep));
+                let is_bond = o.cards.iter().any(|c| matches!(c, sim::Card::Fuse(..) | sim::Card::Over));
                 let head = match (is_item, self.en) {
+                    _ if is_bond => (if self.en { "Bond! Choose what to fuse" } else { "¡Vínculo! Elige qué unir" }).to_string(),
                     (true, false) => "Nuevo objeto: ¿te lo pones?".to_string(),
                     (true, true) => "New item: equip it?".to_string(),
                     (false, true) => format!("Level {}! Choose one", p.level),
@@ -625,7 +638,8 @@ impl App {
                     let typ = match c {
                         sim::Card::New(id) => w.datos.mv(id).map(|m| m.typ.clone()),
                         sim::Card::Up(k, _) | sim::Card::Evo(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
-                        sim::Card::Stat(..) | sim::Card::Heal | sim::Card::Item(..) | sim::Card::Keep => None,
+                        sim::Card::Fuse(k, _) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
+                        sim::Card::Stat(..) | sim::Card::Heal | sim::Card::Item(..) | sim::Card::Keep | sim::Card::Over => None,
                     }
                     .unwrap_or_default();
                     let (r, g, b) = tcol(&w.datos, &typ);
@@ -699,6 +713,9 @@ struct Held {
     down: bool,
     confirm: bool,
     open: bool,
+    slot: u8,
+    prev: bool,
+    next: bool,
 }
 
 /// Teclado (WASD y flechas) + mando XInput (stick izquierdo y cruceta), mezclados.
@@ -721,7 +738,14 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
             h.down = true;
         }
         h.confirm |= key(VK_RETURN.0 as u8) || key(VK_SPACE.0 as u8);
-        h.open |= key(b'F') || key(b'E');
+        h.open |= key(b'F');
+        for k in 0..4u8 {
+            if key(b'1' + k) || key(VK_NUMPAD1.0 as u8 + k) {
+                h.slot = k + 1;
+            }
+        }
+        h.prev |= key(b'Q');
+        h.next |= key(b'E') || key(VK_TAB.0 as u8);
     }
     for pad in 0..4 {
         let mut st = XINPUT_STATE::default();
@@ -754,8 +778,13 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
         }
         h.confirm |= b & (XINPUT_GAMEPAD_START.0 | XINPUT_GAMEPAD_A.0) != 0;
         h.open |= b & (XINPUT_GAMEPAD_A.0 | XINPUT_GAMEPAD_X.0) != 0;
+        // LB / RB (o LT / RT): ataque anterior / siguiente.
+        h.prev |= b & XINPUT_GAMEPAD_LEFT_SHOULDER.0 != 0 || gp.bLeftTrigger > 120;
+        h.next |= b & XINPUT_GAMEPAD_RIGHT_SHOULDER.0 != 0 || gp.bRightTrigger > 120;
     }
-    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open };
+    let slot = if h.slot != prev.slot { h.slot } else { 0 };
+    let cycle = (h.next && !prev.next) as i8 - (h.prev && !prev.prev) as i8;
+    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open, slot, cycle };
     *prev = h;
     input
 }

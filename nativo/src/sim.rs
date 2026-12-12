@@ -54,6 +54,7 @@ mod objetos;
 mod liquidos;
 mod clima;
 mod equipo;
+mod huecos;
 pub use equipo::{Item, ITEMS};
 /// Segundos llevando un objeto hasta que evoluciona.
 pub fn equipo_evo_t() -> f32 {
@@ -119,6 +120,9 @@ pub struct Input {
     pub confirm: bool,
     /// Botón «abrir» MANTENIDO (cofres).
     pub open: bool,
+    /// Hueco de ataque pulsado (1-4; 0 ninguno) y anterior / siguiente (-1 / +1).
+    pub slot: u8,
+    pub cycle: i8,
 }
 
 /// Generador xorshift32: partidas reproducibles con la misma semilla.
@@ -185,6 +189,13 @@ pub struct Player {
     pub items: Vec<Item>,
     pub it_s: [f32; 13],
     pub it_hp: f32,
+    /// Huecos de ataque (índices en `moves`; un grupo fusionado se lanza a la vez), el activo, la espera que arrastra
+    /// el cambio de hueco, vínculos sin gastar y sobrefusiones (huecos.rs).
+    pub slots: Vec<Vec<usize>>,
+    pub active: usize,
+    pub swap_lock: f32,
+    pub bonds: u32,
+    pub over: u32,
     /// Radio del imán de experiencia (78 en la web).
     pub magnet: f32,
     /// Poder de una torre (Furia, Rayo, Imán, Prisa) y los s que le quedan.
@@ -200,8 +211,6 @@ pub struct Player {
 pub const MAX_MOVES: usize = 4;
 /// Pasivas distintas como mucho (huecos, levelup.js).
 pub const MAX_PASSIVES: usize = 4;
-/// Huecos de objeto (dos sólo con los 4 ataques fusionados, que aún no hay).
-pub const ITEM_SLOTS: usize = 1;
 /// Daño de un crítico (combat.js CRIT_MUL) sin las cartas de Puntería.
 const CRIT_MUL: f32 = 1.5;
 /// Rareza de las cartas (G.Rarity.W, suerte 0) y lo que agranda cada una (G.CardRarity.MULT, NONNUM).
@@ -584,6 +593,10 @@ pub enum Card {
     Item(usize, usize, u8),
     /// Quedarte con el objeto que llevas.
     Keep,
+    /// Vínculo: une el ataque a con b (b = usize::MAX: lo añade al grupo a medias).
+    Fuse(usize, usize),
+    /// Vínculo: sobrefusión (+8 % de daño al grupo de 4).
+    Over,
 }
 
 #[derive(Clone, Debug)]
@@ -790,6 +803,11 @@ impl World {
                 items: vec![],
                 it_s: [0.0; 13],
                 it_hp: 0.0,
+                slots: vec![],
+                active: 0,
+                swap_lock: 0.0,
+                bonds: 0,
+                over: 0,
                 magnet: 78.0,
                 power: (0, 0.0),
                 aim: PI / 2.0,
@@ -892,6 +910,12 @@ impl World {
         if self.offer.is_some() {
             self.choose(input);
             return;
+        }
+        if input.slot > 0 {
+            self.set_active(input.slot as usize - 1);
+        }
+        if input.cycle != 0 {
+            self.cycle_slot(input.cycle as i32);
         }
         self.time += DT;
         // Bioma: empieza en el 0 (Bosque Umbrío) y cambia cada 240 s, dando la vuelta (world.js setBiome).
@@ -1574,6 +1598,13 @@ impl World {
             Card::Heal => self.heal_player(self.player.hp_max * 0.2),
             Card::Item(slot, k, r) => self.equip_at(slot, k, r),
             Card::Keep => {}
+            Card::Fuse(a, b) => self.fuse(a, b),
+            Card::Over => {
+                if self.player.can_over_fuse() {
+                    self.player.over += 1;
+                    self.player.bonds -= 1;
+                }
+            }
         }
     }
 
@@ -1660,6 +1691,22 @@ impl World {
                 let (t, x) = self.item_text(*k, *r, en);
                 let old = self.player.items.get(*slot).map(|i| d.tr(i.name(), en).to_string()).unwrap_or_default();
                 (t, if en { format!("{x}  (instead of {old})") } else { format!("{x}  (en vez de {old})") })
+            }
+            Card::Fuse(a, b) => {
+                let nm = |i: usize| if i < self.player.moves.len() { self.move_name(i, en) } else { String::new() };
+                if *b == usize::MAX {
+                    let g: Vec<String> = self.player.slots.iter().find(|s| s.len() > 1).map(|s| s.iter().map(|&i| nm(i)).collect()).unwrap_or_default();
+                    let g = g.join(" + ");
+                    if en { (format!("Bond: {} + {g}", nm(*a)), format!("It will be cast at the same time as {g}.")) } else { (format!("Vínculo: {} + {g}", nm(*a)), format!("Se lanzará a la vez que {g}.")) }
+                } else if en {
+                    (format!("Bond: {} + {}", nm(*a), nm(*b)), "Both in one slot: they are cast at the same time.".into())
+                } else {
+                    (format!("Vínculo: {} + {}", nm(*a), nm(*b)), "Los dos en un hueco: se lanzan a la vez.".into())
+                }
+            }
+            Card::Over => {
+                let n = self.player.over;
+                if en { (format!("Overfusion {}/{}", n + 1, huecos::OVER_MAX), "+8% damage to your 4 fused moves.".into()) } else { (format!("Sobrefusión {}/{}", n + 1, huecos::OVER_MAX), "+8 % de daño a tus 4 ataques fusionados.".into()) }
             }
             Card::Keep => {
                 let old = self.player.items.first().map(|i| d.tr(i.name(), en).to_string()).unwrap_or_default();

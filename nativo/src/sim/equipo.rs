@@ -253,7 +253,7 @@ impl World {
                 return;
             }
         }
-        if same.is_none() && self.player.items.len() < ITEM_SLOTS {
+        if same.is_none() && self.player.items.len() < self.player.item_slots() {
             self.equip_at(self.player.items.len(), k, r);
             return;
         }

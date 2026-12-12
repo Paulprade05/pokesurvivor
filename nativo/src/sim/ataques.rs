@@ -346,7 +346,7 @@ impl World {
         // Tope: como mucho EXTRA_MAX más de lo que lanza a su nivel.
         let lvl_count = m.lvls.get(om.lvl.max(1) as usize - 1).map(|l| l.count).unwrap_or(base.count);
         st.count = st.count.min(lvl_count + self.datos.extra_max);
-        let dmg = st.dmg * self.atk_for(&m.cat) * p.atk_mul();
+        let dmg = st.dmg * self.atk_for(&m.cat) * p.atk_mul() * p.over_k(i);
         Some(Cast {
             id: m.id.clone(),
             kind: m.kind.clone(),
@@ -578,8 +578,23 @@ impl World {
             Some(i) => self.enemies[i].pos.sub(pp).angle(),
             None => self.player.face.angle(),
         };
+        self.sync_slots();
+        if self.player.swap_lock > 0.0 {
+            self.player.swap_lock -= DT;
+        }
+        let act: Vec<usize> = self.player.active_group().to_vec();
         for i in 0..self.player.moves.len() {
             let Some(c) = self.baked(i) else { continue };
+            // Sólo el hueco activo: los demás recargan (y Frío Polar actúa esté donde esté: M.idle).
+            if !act.contains(&i) {
+                if self.player.moves[i].cd > 0.0 {
+                    self.player.moves[i].cd -= DT;
+                }
+                if c.id == "freeze-dry" {
+                    self.mech_tick(&c);
+                }
+                continue;
+            }
             self.mech_tick(&c);
             if c.kind == "orbit" && c.id != "fire-spin" {
                 let c = self.mech_orbit(c);
@@ -646,7 +661,7 @@ impl World {
         self.fx.retain(|f| f.t < f.life);
     }
 
-    fn cooldown(&self, c: &Cast) -> f32 {
+    pub(super) fn cooldown(&self, c: &Cast) -> f32 {
         let min = if c.st.cd_min > 0.0 { c.st.cd_min } else { 0.05 };
         (c.st.cd * self.player.cd_mul()).max(min)
     }
