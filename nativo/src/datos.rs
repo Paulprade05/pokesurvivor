@@ -21,6 +21,8 @@ pub struct Poke {
     /// Defensa física y especial base.
     pub df: f32,
     pub sd: f32,
+    /// Legendario o singular (sale en las grietas).
+    pub leg: bool,
 }
 
 impl Poke {
@@ -265,6 +267,18 @@ pub struct Datos {
     /// Lo que multiplica y lo que suma en las mejoras (`G.Moves.MULT` / `ADD`).
     pub mv_mult: Vec<String>,
     pub mv_add: Vec<String>,
+    /// Arenas de la grieta: bioma de la primera y, por tipo, (tipo, charcos, columnas, clima, claro).
+    pub arena_first: usize,
+    pub arenas: Vec<ArenaTh>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArenaTh {
+    pub typ: String,
+    pub pools: f64,
+    pub pillars: f64,
+    pub weather: String,
+    pub clear: f64,
 }
 
 fn f(v: &Value, k: &str) -> f32 {
@@ -333,6 +347,7 @@ impl Datos {
                 sa: f(p, "sa"),
                 df: f(p, "df"),
                 sd: f(p, "sd"),
+                leg: p.get("leg").and_then(Value::as_bool).unwrap_or(false),
             })
             .collect();
         let lvls = |id: &str| -> Vec<MoveStats> {
@@ -470,7 +485,18 @@ impl Datos {
             .unwrap_or_default();
         let strs = |k: &str| arr(&v, &["Moves", k]).iter().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<_>>();
         let (mv_mult, mv_add) = (strs("MULT"), strs("ADD"));
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, evo };
+        let arena_first = v.get("ARENA").map(|a| f(a, "first") as usize).unwrap_or(3);
+        let arenas = arr(&v, &["ARENA", "list"])
+            .iter()
+            .map(|a| ArenaTh {
+                typ: s(a, "type"),
+                pools: a.get("pools").and_then(Value::as_f64).unwrap_or(0.0),
+                pillars: a.get("pillars").and_then(Value::as_f64).unwrap_or(0.0),
+                weather: s(a, "weather"),
+                clear: a.get("clear").and_then(Value::as_f64).unwrap_or(0.0),
+            })
+            .collect();
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }

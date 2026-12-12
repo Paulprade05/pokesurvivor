@@ -375,6 +375,41 @@ impl Map {
         map
     }
 
+    /// Arena de la grieta (world.js setArena / terrainRaw): un círculo de radio `r` casillas alrededor de la casilla
+    /// (0, 0), con columnas y charcos según su tipo y el pasillo libre por donde llegáis; fuera, pared. Los números
+    /// salen de las casillas de verdad de la web (`at` + la casilla) para que se vean igual.
+    pub fn arena(seed: i32, biome: usize, at: (i32, i32), r: f64, th: &crate::datos::ArenaTh) -> Self {
+        let n = (2 * HALF) as usize;
+        let mut terr = vec![WALL; n * n];
+        let lim = (r + 1.0).ceil() as i32;
+        for ly in -lim..=lim {
+            for lx in -lim..=lim {
+                let ad = ((lx * lx + ly * ly) as f64).sqrt();
+                let (ax, ay) = (at.0 + lx, at.1 + ly);
+                let safe = (lx.abs() <= 1 && (-4..=3).contains(&ly))
+                    || ad < 1.7
+                    || (th.clear > 0.0 && (lx as f64).hypot(ly as f64 + 160.0 / TS as f64) < th.clear * 32.0 / TS as f64);
+                let t = if ad >= r {
+                    WALL
+                } else if safe {
+                    FLOOR
+                } else if th.pillars > 0.0 && ad < r - 1.3 && h(ax, ay, seed + 31 + at.0) < th.pillars {
+                    WALL
+                } else if th.pools > 0.0 && ad < r - 1.0 && fbm(ax as f64 / 2.13, ay as f64 / 2.13, seed + 37 + at.0) < th.pools {
+                    LIQUID
+                } else {
+                    FLOOR
+                };
+                if let Some(i) = Self::idx(lx, ly) {
+                    terr[i] = t;
+                }
+            }
+        }
+        let c0 = (-HALF).div_euclid(CN);
+        let nc = ((HALF - 1).div_euclid(CN) - c0 + 1) as usize;
+        Self { biome, terr, props: vec![], pa: vec![0; n * n], chunks: vec![vec![]; nc * nc] }
+    }
+
     fn idx(tx: i32, ty: i32) -> Option<usize> {
         if tx < -HALF || ty < -HALF || tx >= HALF || ty >= HALF {
             return None;

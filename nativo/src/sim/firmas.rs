@@ -151,6 +151,8 @@ pub fn sig_name_en(es: &str) -> Option<&'static str> {
 
 /// Golpe mínimo de las firmas: este % de tu vida (del minuto 12 al 20).
 const SIG_PCT: f32 = 0.12;
+const SIG_PCT_LEG: f32 = 0.15;
+const SIG_LEG: f32 = 2.4;
 
 /// Lo que pasa al acabar la firma (c.onEnd).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -319,6 +321,8 @@ impl World {
 
     fn sig_hz(&mut self, i: usize, kind: HzKind, pos: V2, delay: f32, dmg: f32, grp: u32) {
         let e = &self.enemies[i];
+        // (Legendario de grieta: su firma pega SIG_LEG veces más y con golpe mínimo SIG_PCT_LEG.)
+        let (dmg, pct) = if e.legend { (dmg * SIG_LEG, SIG_PCT_LEG) } else { (dmg, SIG_PCT) };
         let h = Hazard {
             kind,
             pos,
@@ -326,7 +330,7 @@ impl World {
             t: 0.0,
             hit: false,
             dmg,
-            pct: self.boss_pct(SIG_PCT),
+            pct: self.boss_pct(pct),
             typ: e.types.first().cloned().unwrap_or_default(),
             physical: e.physical,
             grp,
@@ -337,6 +341,7 @@ impl World {
 
     fn sfield(&mut self, i: usize, kind: SKind, pos: V2, delay: f32, dur: f32, dmg: f32, slow: f32) {
         let e = &self.enemies[i];
+        let dmg = if e.legend { dmg * SIG_LEG } else { dmg };
         if self.sfields.len() > 110 {
             self.sfields.remove(0);
         }

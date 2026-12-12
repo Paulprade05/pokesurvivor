@@ -55,6 +55,8 @@ mod liquidos;
 mod clima;
 mod equipo;
 mod huecos;
+mod grieta;
+pub use grieta::{Arena, Rift};
 pub use equipo::{Item, ITEMS};
 /// Segundos llevando un objeto hasta que evoluciona.
 pub fn equipo_evo_t() -> f32 {
@@ -383,6 +385,8 @@ pub struct Enemy {
     /// Espera entre toques (en la web, 0,55 s).
     pub touch_cd: f32,
     pub boss: bool,
+    /// Legendario de la grieta (grieta.rs): el tipo le cuenta la mitad (legK) y su firma pega ×2,4.
+    pub legend: bool,
     pub elite: bool,
     /// Radio del cuerpo.
     pub r: f32,
@@ -718,6 +722,13 @@ pub struct World {
     pub pl_sv: V2,
     /// El clima que hace y sus relojes (weather.js).
     pub weather: Option<Weather>,
+    /// Grieta abierta en el mapa, la arena del legendario y el calendario de grietas (grieta.rs).
+    pub rift: Option<Rift>,
+    pub arena: Option<Arena>,
+    rift_plan: Vec<(f32, f32)>,
+    rift_planned: bool,
+    rift_i: usize,
+    rift_retry: f32,
     pub wx_check: f32,
     pub wx_chip: f32,
 }
@@ -740,8 +751,14 @@ pub enum Banner {
     Magnitude(u32),
     /// Llega un clima (sun, rain, sand, snow, fog).
     Weather(String),
-    /// Objeto: 0 «¡Llevas X!», 1 «¡X ha evolucionado!», 2 «Ya llevas X».
+    /// Objeto: 0 «¡Llevas X!», 1 «¡X ha evolucionado!», 2 «Ya llevas X», 3 segundo hueco.
     Item(String, u8),
+    /// «¡Se ha abierto una grieta!», «Has entrado en la grieta…», ganada, perdida y «¡X te esperaba en la grieta!».
+    Rift,
+    RiftIn,
+    RiftWon,
+    RiftLost,
+    Legends(Vec<String>),
 }
 
 /// Cada 240 s el mapa cambia de bioma (game.js: `Math.floor(time / 240)`): el terreno es el mismo, cambia la hoja.
@@ -886,6 +903,12 @@ impl World {
             lava_t: 0.0,
             pl_sv: V2::default(),
             weather: None,
+            rift: None,
+            arena: None,
+            rift_plan: vec![],
+            rift_planned: false,
+            rift_i: 0,
+            rift_retry: 0.0,
             wx_check: 60.0,
             wx_chip: 0.0,
             start_moves: vec![],
@@ -921,7 +944,7 @@ impl World {
         // Bioma: empieza en el 0 (Bosque Umbrío) y cambia cada 240 s, dando la vuelta (world.js setBiome).
         let nb = self.datos.biome_names.len().max(1);
         let b = (self.time / BIOME_EVERY) as usize % nb;
-        if b != self.map.biome {
+        if b != self.map.biome && !self.in_arena() {
             self.map.biome = b;
             self.banner = Some((Banner::Biome(b), 3.0));
         }
@@ -943,9 +966,15 @@ impl World {
         self.tick_props(input.open);
         self.tick_evo();
         self.tick_items();
+        if !self.rift_planned {
+            self.rift_planned = true;
+            // (Con su propio generador: no cambia las demás tiradas de la partida.)
+            self.rift_plan = grieta::plan(&mut Rng::new(self.seed.wrapping_mul(2654435761) ^ 0x5bd1e995));
+        }
+        self.tick_rift();
         let frac = self.player.hp / self.player.hp_max;
         self.dir.update(DT, self.time, frac, self.player.level);
-        if self.player.hp <= 0.0 {
+        if self.player.hp <= 0.0 && !self.in_arena() {
             self.player.hp = 0.0;
             self.over = true;
             self.dir.note_fall(); // (para cuando haya revivir: el director baja la presión)
@@ -1132,7 +1161,14 @@ impl World {
     }
 
     fn spawn(&mut self) {
-        if self.spawn_off {
+        if let Some((_, bt)) = self.banner.as_mut() {
+            *bt -= DT;
+            if *bt <= 0.0 {
+                self.banner = None;
+            }
+        }
+        // (En la arena de la grieta no sale nadie más.)
+        if self.spawn_off || self.in_arena() {
             return;
         }
         let t = self.time;
@@ -1217,12 +1253,6 @@ impl World {
             }
             self.enemies.push(e);
         }
-        if let Some((_, bt)) = self.banner.as_mut() {
-            *bt -= DT;
-            if *bt <= 0.0 {
-                self.banner = None;
-            }
-        }
     }
 
     /// Un sitio a `dist` del jugador sin pared (spawner.js freePoint); si no lo hay en 10 intentos, el último.
@@ -1269,6 +1299,7 @@ impl World {
             physical,
             touch_cd: 0.0,
             boss: false,
+            legend: false,
             elite: false,
             r: ENEMY_R,
             def_k: self.dir.def_k(),
@@ -1438,8 +1469,8 @@ impl World {
         let mut drops = vec![];
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
             self.gems.push(Gem { pos: e.pos, xp: e.xp, pulled: false, kind: Pick::Xp });
-            drops.push((e.pos, e.boss));
-            if e.boss {
+            drops.push((e.pos, e.boss, e.legend));
+            if e.boss && !e.legend {
                 self.bosses_down += 1;
             }
             if let (false, Some(t0)) = (e.boss, e.hit_t0) {
@@ -1448,8 +1479,8 @@ impl World {
         }
         self.enemies.retain(|e| e.hp > 0.0);
         self.kills += (before - self.enemies.len()) as u32;
-        for (at, boss) in drops {
-            self.kill_drops(at, boss);
+        for (at, boss, legend) in drops {
+            self.kill_drops(at, boss, legend);
         }
     }
 
@@ -1749,6 +1780,7 @@ mod tests {
             physical: true,
             touch_cd: 0.0,
             boss: false,
+            legend: false,
             elite: false,
             r: ENEMY_R,
             def_k: 1.0,

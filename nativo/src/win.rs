@@ -265,6 +265,24 @@ impl App {
                 }
             }
 
+            // La grieta: un óvalo morado que late (sin su hoja de arte todavía) y una flecha si no se ve.
+            if let Some(r) = &w.rift {
+                let s = to_screen(r.pos);
+                let pu = 0.5 + (r.t * 2.6).sin() * 0.5;
+                let fade = (r.t * 2.0).min(1.0) * (r.ttl / 1.5).min(1.0);
+                br.SetColor(&color(0.54, 0.30, 1.0, 0.35 * fade));
+                let (rx, ry) = ((60.0 + pu * 10.0) * zoom, (24.0 + pu * 4.0) * zoom);
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - rx, s.y - ry, s.x + rx, s.y + ry), radiusX: rx, radiusY: ry }, br);
+                br.SetColor(&color(0.79, 0.65, 1.0, 0.9 * fade));
+                let (qx, qy) = (14.0 * zoom, 52.0 * zoom);
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - qx, s.y - qy * 2.0, s.x + qx, s.y), radiusX: qx, radiusY: qx }, br);
+                if s.x < 0.0 || s.y < 0.0 || s.x > cw || s.y > ch {
+                    let c = V2::new(cw / 2.0, ch / 2.0);
+                    let d = s.sub(c).norm();
+                    let e = c.add_scaled(d, (ch / 2.0 - 40.0).min(cw / 2.0 - 40.0));
+                    rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(e.x - 12.0, e.y - 12.0, e.x + 12.0, e.y + 12.0), radiusX: 12.0, radiusY: 12.0 }, br);
+                }
+            }
             // Objetos del mapa: árboles (la pared suelta del tileset), rocas, hierba, cofres, altares, manantiales y trampas.
             let (vx0, vy0) = (cam.x - cw / 2.0 / zoom - 60.0, cam.y - ch / 2.0 / zoom - 60.0);
             let (vx1, vy1) = (cam.x + cw / 2.0 / zoom + 60.0, cam.y + ch / 2.0 / zoom + 60.0);
@@ -507,6 +525,14 @@ impl App {
                 let left = w.weather.as_ref().map_or(0.0, |x| (x.dur - x.t).max(0.0));
                 hud += &format!("   {} {:.0} s", if self.en { en } else { es }, left);
             }
+            if let Some(a) = &w.arena {
+                hud += &format!("   {} {:.0} s", if self.en { "Rift" } else { "Grieta" }, a.time_left());
+            } else if let Some(r) = &w.rift {
+                hud += &format!("   {} {:.0} s", if self.en { "Rift open" } else { "Grieta abierta" }, r.ttl);
+            }
+            if p.bonds > 0 {
+                hud += &format!("   {} {}", if self.en { "Bonds" } else { "Vínculos" }, p.bonds);
+            }
             if p.power.1 > 0.0 {
                 let names = if self.en { ["Fury", "Bolt", "Magnet", "Haste"] } else { ["Furia", "Rayo", "Imán", "Prisa"] };
                 hud += &format!("   {} {:.0} s", names[p.power.0.min(3) as usize], p.power.1);
@@ -585,6 +611,30 @@ impl App {
                             (_, false) => format!("Ya llevas {n}"),
                             (_, true) => format!("You already hold {n}"),
                         }
+                    }
+                    sim::Banner::Rift => {
+                        br.SetColor(&color(0.79, 0.65, 1.0, 1.0));
+                        (if self.en { "A rift has opened! Step in to face a legend" } else { "¡Se ha abierto una grieta! Entra para luchar contra un legendario" }).to_string()
+                    }
+                    sim::Banner::RiftIn => {
+                        br.SetColor(&color(0.79, 0.65, 1.0, 1.0));
+                        (if self.en { "You entered the rift…" } else { "Has entrado en la grieta…" }).to_string()
+                    }
+                    sim::Banner::RiftWon => {
+                        br.SetColor(&color(1.0, 0.54, 0.85, 1.0));
+                        (if self.en { "You beat the legends! Bond earned" } else { "¡Has vencido! Ganas un vínculo" }).to_string()
+                    }
+                    sim::Banner::RiftLost => {
+                        br.SetColor(&color(0.79, 0.65, 1.0, 1.0));
+                        (if self.en { "The rift threw you out…" } else { "La grieta te ha expulsado…" }).to_string()
+                    }
+                    sim::Banner::Legends(names) => {
+                        br.SetColor(&color(1.0, 0.45, 0.42, 1.0));
+                        let list = match names.len() {
+                            0 | 1 => names.join(""),
+                            n => format!("{} {} {}", names[..n - 1].join(", "), if self.en { "and" } else { "y" }, names[n - 1]),
+                        };
+                        if self.en { format!("{list} awaited you in the rift!") } else { format!("¡{list} te {} en la grieta!", if names.len() > 1 { "esperaban" } else { "esperaba" }) }
                     }
                     sim::Banner::Biome(b) => {
                         let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
@@ -862,11 +912,15 @@ pub fn run() -> Result<()> {
             app.ensure_sprite(dex);
         }
         let mut world = World::new(1, Rc::new(datos), START);
-        // Para probar: `--prueba` (no le entra daño), `--jefe` y `--ataques id1,id2` (empieza con esos, hasta 4).
+        // Para probar: `--prueba` (no le entra daño), `--jefe`, `--grieta` y `--ataques id1,id2` (empieza con esos, hasta 4).
         let args: Vec<String> = std::env::args().collect();
         world.god = args.iter().any(|a| a == "--prueba");
         // `--jefe`: el primer jefe sale a los 3 s.
         world.boss_now = args.iter().any(|a| a == "--jefe");
+        // `--grieta`: se abre una grieta al empezar (como la del minuto 5).
+        if args.iter().any(|a| a == "--grieta") {
+            world.open_rift(300.0);
+        }
         if let Some(i) = args.iter().position(|a| a == "--ataques") {
             if let Some(list) = args.get(i + 1) {
                 world.set_moves(list.split(',').map(|x| x.trim().to_string()).collect());

@@ -43,13 +43,27 @@ impl World {
 
     /// Lo que suelta un enemigo al caer además de su experiencia (dropXp): a veces una baya, un imán o una bomba;
     /// un jefe, una baya, un imán y monedas.
-    pub(super) fn kill_drops(&mut self, at: V2, boss: bool) {
+    pub(super) fn kill_drops(&mut self, at: V2, boss: bool, legend: bool) {
         if boss {
+            let coin = |w: &mut World, n: usize, v: u32, dx: f32, dy: f32| {
+                for _ in 0..n {
+                    let p = V2::new(at.x + w.rand(-dx, dx), at.y + w.rand(-dy, dy));
+                    w.drop_pick(Pick::Coin(v), p);
+                }
+            };
             self.drop_pick(Pick::Heal, V2::new(at.x + 24.0, at.y));
             self.drop_pick(Pick::Magnet, V2::new(at.x - 24.0, at.y));
-            for _ in 0..BOSS_COINS {
-                let p = V2::new(at.x + self.rand(-40.0, 40.0), at.y + self.rand(-28.0, 28.0));
-                self.drop_pick(Pick::Coin(5), p);
+            // (Los legendarios, sus monedas aparte: enemy.js die.)
+            if !legend {
+                coin(self, BOSS_COINS, 5, 40.0, 28.0);
+            }
+            // Todos los jefes: 10 montones de 5 y siempre un objeto equipable (de los buenos).
+            coin(self, 10, 5, 40.0, 30.0);
+            let (k, r) = self.roll_item(true);
+            self.drop_pick(Pick::Item(k, r), V2::new(at.x - 26.0, at.y - 10.0));
+            if legend {
+                coin(self, 10, 8, 50.0, 35.0);
+                coin(self, 40, 5, 60.0, 42.0);
             }
             return;
         }

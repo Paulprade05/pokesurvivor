@@ -96,7 +96,9 @@ if (E && E.scale) {
   }
 }
 // Nombre de cada bioma (world/tiles.js, el orden de G.World.setBiome: cambia cada 240 s).
-try { load('js/world/tiles.js'); out.BIOME_NAME = G.Tiles.BIOMES.map(b => b.name); out.BIOME_LIQ = G.Tiles.BIOMES.map(b => b.liquid || 'water'); } catch (e) { bad.push('tiles.js: ' + e.message); }
+try { load('js/world/tiles.js'); out.BIOME_NAME = G.Tiles.BIOMES.map(b => b.name); out.BIOME_LIQ = G.Tiles.BIOMES.map(b => b.liquid || 'water');
+  // Arenas de la grieta (rift.js / world.js setArena): bioma = ARENA + su índice; charcos, columnas, clima y claro.
+  out.ARENA = { first: G.Tiles.ARENA, list: G.Tiles.ARENA_TYPES.map(t => { const a = G.Tiles.ARENA_THEMES[t]; return { type: t, pools: a.pools || 0, pillars: a.pillars || 0, weather: a.weather || '', clear: a.clear || 0 }; }) }; } catch (e) { bad.push('tiles.js: ' + e.message); }
 out.TYPE_COLOR = G.U && G.U.TYPE_COLOR; out.TYPE_NAME = G.U && G.U.TYPE_NAME;
 out.EN = EN;
 const dir = path.join(ROOT, 'nativo', 'datos');

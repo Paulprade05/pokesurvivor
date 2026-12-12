@@ -434,7 +434,9 @@ impl World {
         if e.hp <= 0.0 {
             return 0.0;
         }
-        let base = dmg * datos.type_mult(&c.typ, &e.types) * wxk * e.taken(&c.cat);
+        let tk = datos.type_mult(&c.typ, &e.types);
+        let tk = if e.legend { tk.powf(0.5) } else { tk };
+        let base = dmg * tk * wxk * e.taken(&c.cat);
         // Estados (hitPre): empapado, congelado (×1,5 y se rompe), dormido (un golpe fuerte lo despierta ×1,25).
         let mut k = 1.0;
         let mut wet = false;
