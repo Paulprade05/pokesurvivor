@@ -115,6 +115,9 @@ fn tcol(d: &Datos, typ: &str) -> (f32, f32, f32) {
     d.type_color.get(typ).copied().unwrap_or((1.0, 1.0, 1.0))
 }
 
+/// Clave de sprite de la versión shiny: dex + SHINY.
+const SHINY: u32 = 1_000_000;
+
 fn l_(en: bool, es: &str, e: &str) -> String {
     if en { e.to_string() } else { es.to_string() }
 }
@@ -162,9 +165,14 @@ impl App {
             return;
         }
         let fallback = Anim { w: 32, h: 32, frames: 1, rows: 1, dur: 8, ax: 16.0, ay: 24.0 };
-        let file = self.root.join(format!("assets/pokemon/{dex}/Walk.png"));
+        // (dex + SHINY: su versión shiny, en la carpeta «s».)
+        let (real, sub) = if dex >= SHINY { (dex - SHINY, "s/") } else { (dex, "") };
+        let mut file = self.root.join(format!("assets/pokemon/{real}/{sub}Walk.png"));
+        if !file.exists() {
+            file = self.root.join(format!("assets/pokemon/{real}/Walk.png"));
+        }
         let bmp = self.gpu.as_ref().and_then(|g| load_png(&self.wic, &g.rt, &file).ok());
-        let anim = meta::parse_anim(&self.meta_src, dex, "Walk").unwrap_or(fallback);
+        let anim = meta::parse_anim(&self.meta_src, real, "Walk").unwrap_or(fallback);
         self.sprites.insert(dex, Sprite { file, anim, bmp });
     }
 
@@ -248,7 +256,8 @@ impl App {
                 return self.draw_village(game, v);
             }
         }
-        self.ensure_sprite(w.player.dex);
+        let me = if w.shiny { w.player.dex + SHINY } else { w.player.dex };
+        self.ensure_sprite(me);
         if w.judge.is_some() {
             self.ensure_sprite(sim::ARCEUS);
             if let Some(j) = &w.judge {
@@ -280,7 +289,7 @@ impl App {
             let r = game.roster();
             let a = game.pick.saturating_sub(menu::COLS * 4);
             for &d in r.iter().skip(a).take(menu::COLS * 9) {
-                self.ensure_sprite(d);
+                self.ensure_sprite(if game.save.wants_shiny(d) { d + SHINY } else { d });
             }
         }
         for r in &game.got {
@@ -518,7 +527,7 @@ impl App {
                     (e.pos.y, e.dex, e.pos, e.face, true, e.flash, if e.boss { 1.6 } else if e.champ { 1.5 } else if e.elite { 1.2 } else { 1.0 }, lift)
                 })
                 .collect();
-            order.push((w.player.pos.y, w.player.dex, w.player.pos, w.player.face, w.player.moving, w.player.hurt, 1.0, 0.0));
+            order.push((w.player.pos.y, if w.shiny { w.player.dex + SHINY } else { w.player.dex }, w.player.pos, w.player.face, w.player.moving, w.player.hurt, 1.0, 0.0));
             // Tu compañero (caído, no se ve hasta que vuelve).
             if let Some(c) = w.comp.as_ref().filter(|c| !c.egg && !c.dead) {
                 order.push((c.pos.y, c.dex, c.pos, c.face, c.moving, c.flash, 1.0, 0.0));
@@ -591,7 +600,7 @@ impl App {
                     let op = if flash > 0.0 && (frame60 / 3) % 2 == 0 { 0.45 } else { 1.0 };
                     rt.DrawBitmap(bmp, Some(&dst), op, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src));
                 } else {
-                    br.SetColor(&if si == w.player.dex { color(1.0, 0.85, 0.2, 1.0) } else { color(0.6, 0.4, 0.7, 1.0) });
+                    br.SetColor(&if si % SHINY == w.player.dex { color(1.0, 0.85, 0.2, 1.0) } else { color(0.6, 0.4, 0.7, 1.0) });
                     let r = 10.0 * zoom;
                     rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - r, s_up.y - 2.0 * r, s.x + r, s_up.y), radiusX: r, radiusY: r }, br);
                 }
@@ -1494,7 +1503,7 @@ impl App {
                         br.SetColor(&color(if sel { 1.0 } else { r }, if sel { 0.82 } else { gg }, if sel { 0.25 } else { b }, 1.0));
                         rt.DrawRoundedRectangle(&box_, br, if sel { 4.0 } else { 1.5 }, None);
                     }
-                    if let Some(sp) = self.sprites.get(&dex) {
+                    if let Some(sp) = self.sprites.get(&if g.save.wants_shiny(dex) { dex + SHINY } else { dex }) {
                         if let Some(bmp) = &sp.bmp {
                             let a = sp.anim;
                             let f = if sel { (g.tick / a.dur.max(1)) % a.frames } else { 0 };
@@ -1544,7 +1553,7 @@ impl App {
                     left(&self.text);
                 }
                 center(&self.text_small);
-                hint(format!("{}{}", l("Flechas / cruceta: elegir · Intro / A: jugar · R / Y: gacha · X: misiones · Q / LB: tienda · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · R / Y: gacha · X: missions · Q / LB: shop · P / Start: settings"), match crate::progreso::pending(&g.save) { 0 => String::new(), n => format!(" · {n} {}", l("premios por recoger", "rewards to claim")) }));
+                hint(format!("{}{}", l("Flechas / cruceta: elegir · Intro / A: jugar · R / Y: gacha · X: misiones · Q / LB: tienda · C: shiny · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · R / Y: gacha · X: missions · Q / LB: shop · C: shiny · P / Start: settings"), match crate::progreso::pending(&g.save) { 0 => String::new(), n => format!(" · {n} {}", l("premios por recoger", "rewards to claim")) }));
                 left(&self.text_small);
             }
             Scene::Ready => {
@@ -2061,6 +2070,7 @@ struct Held {
     reroll: bool,
     discard: bool,
     mega: bool,
+    shiny: bool,
 }
 
 /// Teclado (WASD y flechas) + mando XInput (stick izquierdo y cruceta), mezclados.
@@ -2091,6 +2101,7 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
         h.reroll |= key(b'R');
         h.discard |= key(b'X');
         h.mega |= key(b'Z');
+        h.shiny |= key(b'C');
         for k in 0..4u8 {
             if key(b'1' + k) || key(VK_NUMPAD1.0 as u8 + k) {
                 h.slot = k + 1;
@@ -2145,7 +2156,7 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
     }
     let slot = if h.slot != prev.slot { h.slot } else { 0 };
     let cycle = (h.next && !prev.next) as i8 - (h.prev && !prev.prev) as i8;
-    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open, slot, cycle, left: h.left && !prev.left, right: h.right && !prev.right, back: h.back && !prev.back, pause: h.pause && !prev.pause, reroll: h.reroll && !prev.reroll, discard: h.discard && !prev.discard, mega: h.mega && !prev.mega };
+    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open, slot, cycle, left: h.left && !prev.left, right: h.right && !prev.right, back: h.back && !prev.back, pause: h.pause && !prev.pause, reroll: h.reroll && !prev.reroll, discard: h.discard && !prev.discard, mega: h.mega && !prev.mega, shiny: h.shiny && !prev.shiny };
     *prev = h;
     input
 }
@@ -2295,6 +2306,7 @@ pub fn run() -> Result<()> {
                 input.reroll = false;
                 input.discard = false;
                 input.mega = false;
+                input.shiny = false;
                 acc -= sim::DT;
             }
             if let Some(p) = app.perf.as_mut() {

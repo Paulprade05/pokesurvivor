@@ -164,6 +164,8 @@ pub struct Input {
     pub discard: bool,
     /// Megaevolucionar (Z, X del mando).
     pub mega: bool,
+    /// Elegir: normal o shiny (C).
+    pub shiny: bool,
 }
 
 /// Generador xorshift32: partidas reproducibles con la misma semilla.
@@ -743,6 +745,8 @@ pub struct World {
     pub mega: Option<mega::MegaSt>,
     /// Movimiento Z (zmov.rs): None sin Pulsera Z.
     pub z: Option<zmov::ZSt>,
+    /// Tu Pokémon en su versión shiny (sólo se ve).
+    pub shiny: bool,
     /// Cambios de cartas gastados, descartes y lo descartado (levelup.js: no vuelve a salir), y si se está descartando.
     pub rerolls: u32,
     pub discards: u32,
@@ -1050,6 +1054,7 @@ impl World {
             ab: Default::default(),
             mega: None,
             z: None,
+            shiny: false,
             rerolls: 0,
             discards: 0,
             banned: vec![],

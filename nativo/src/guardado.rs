@@ -205,6 +205,21 @@ impl Save {
         let (a, b) = self.tickets();
         self.0["tickets"] = json!({ "t1": (a as i64 + t1).max(0), "t10": (b as i64 + t10).max(0) });
     }
+    /// ¿Tienes su versión shiny? (G.DB.ownsShiny)
+    pub fn owns_shiny(&self, dex: u32) -> bool {
+        self.0["shiny"][dex.to_string()].is_object()
+    }
+    /// ¿Juegas con su shiny? (save.partner + partnerShiny, como el compañero de la web.)
+    pub fn wants_shiny(&self, dex: u32) -> bool {
+        self.owns_shiny(dex) && self.0["partner"].as_u64() == Some(dex as u64) && self.0["partnerShiny"].as_bool() == Some(true)
+    }
+    /// Cambia entre normal y shiny (si lo tienes). → si ahora va shiny.
+    pub fn toggle_shiny(&mut self, dex: u32) -> bool {
+        let on = self.owns_shiny(dex) && !self.wants_shiny(dex);
+        self.0["partner"] = json!(dex);
+        self.0["partnerShiny"] = json!(on);
+        on
+    }
     pub fn owned_list(&self) -> Vec<u32> {
         let mut l: Vec<u32> = self.0["owned"].as_object().map(|o| o.keys().filter_map(|k| k.parse().ok()).collect()).unwrap_or_default();
         l.sort();

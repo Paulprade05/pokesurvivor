@@ -239,6 +239,8 @@ impl Game {
         if !ab.is_empty() {
             w.set_ability(&ab);
         }
+        // Su versión shiny (si la tienes y la elegiste; en el desafío, no).
+        w.shiny = day.is_none() && self.save.wants_shiny(dex);
         // Megapiedra (con el Mega-Aro) o Pulsera Z: una cosa u otra.
         match crate::tienda::wears(&self.save, &w.datos, dex) {
             Some("mega") => w.set_megas(crate::tienda::mega_worn(&self.save, &w.datos, dex)),
@@ -387,6 +389,17 @@ impl Game {
             self.sel = 0;
             self.got.clear();
             self.sfx("click");
+            return;
+        }
+        if i.shiny {
+            let dex = self.cur_dex();
+            if self.save.owns_shiny(dex) {
+                self.save.toggle_shiny(dex);
+                self.store();
+                self.sfx("select");
+            } else {
+                self.sfx("error");
+            }
             return;
         }
         let old = self.pick;
