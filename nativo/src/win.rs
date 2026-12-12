@@ -2035,7 +2035,7 @@ impl App {
                 hint(l("Arriba / abajo: elegir · Intro / A: marcar · Esc / B: volver", "Up / down: choose · Enter / A: select · Esc / B: back"));
                 left(&self.text_small);
             }
-            Scene::Play | Scene::Village => {}
+            Scene::Play | Scene::Village | Scene::Account => {}
         }
     }
 }

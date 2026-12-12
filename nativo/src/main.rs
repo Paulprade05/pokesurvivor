@@ -8,6 +8,7 @@
 mod audio;
 #[cfg(windows)]
 mod audio_win;
+#[allow(dead_code)] // (la nube aún no está conectada en win.rs)
 mod cuenta;
 #[allow(dead_code)]
 mod datos;
@@ -20,8 +21,10 @@ mod mejoras;
 mod meta;
 mod modos;
 mod mons;
+#[allow(dead_code)]
 mod nube;
 #[cfg(windows)]
+#[allow(dead_code)]
 mod nube_win;
 mod progreso;
 mod tienda;
