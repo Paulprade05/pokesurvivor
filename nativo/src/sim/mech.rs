@@ -774,7 +774,7 @@ pub(super) mod prueba {
     pub fn mundo_con(id: &str, evolved: bool) -> World {
         let mut w = World::new(9, Rc::new(crate::datos::real()), 25);
         w.spawn_off = true;
-        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved, rr: vec![] }];
+        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved, rr: vec![], pp: 0 }];
         w.player.hp_max = 1e9;
         w.player.hp = 1e9;
         w

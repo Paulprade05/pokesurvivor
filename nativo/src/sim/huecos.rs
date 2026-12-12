@@ -29,7 +29,7 @@ impl Player {
     }
     /// Huecos de objeto: dos con los 4 fusionados.
     pub fn item_slots(&self) -> usize {
-        if self.full_group().is_some() { 2 } else { 1 }
+        if self.slot2 || self.full_group().is_some() { 2 } else { 1 }
     }
     /// × de la sobrefusión para el ataque i.
     pub fn over_k(&self, i: usize) -> f32 {
@@ -217,7 +217,7 @@ mod tests {
     }
 
     fn mv(id: &str) -> OwnedMove {
-        OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }
+        OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![], pp: 0 }
     }
 
     #[test]

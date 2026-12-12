@@ -56,7 +56,9 @@ mod clima;
 mod equipo;
 mod huecos;
 mod grieta;
+mod encuentros;
 pub use grieta::{Arena, Rift};
+pub use encuentros::{EncT, CURSE_MAX};
 pub use equipo::{Item, ITEMS};
 /// Segundos llevando un objeto hasta que evoluciona.
 pub fn equipo_evo_t() -> f32 {
@@ -87,6 +89,9 @@ pub struct V2 {
 impl V2 {
     pub const fn new(x: f32, y: f32) -> Self {
         Self { x, y }
+    }
+    pub fn len2(self) -> f32 {
+        self.x * self.x + self.y * self.y
     }
     pub fn len(self) -> f32 {
         (self.x * self.x + self.y * self.y).sqrt()
@@ -158,6 +163,8 @@ pub struct OwnedMove {
     pub evolved: bool,
     /// Rareza de la carta de cada nivel (`rr[i]`: la que lo subió del nivel i+1 al i+2; 0 común … 3 legendaria).
     pub rr: Vec<u8>,
+    /// Más PP (vitamina): +1 de cantidad por toma, sin el tope de Réplica.
+    pub pp: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -208,6 +215,17 @@ pub struct Player {
     pub buffs: Vec<Buff>,
     /// Cuándo fue la última embestida (para su invulnerabilidad).
     pub dash_at: Option<f32>,
+    /// Suerte (0-1: mueve todas las rarezas), vitaminas tomadas (encuentros::VIT_IDS), extra de experiencia y de monedas
+    /// de la maldición, monedas gastadas y ganadas en la Ofrenda, compras en Kecleon por tipo y 2.º hueco de objeto
+    /// que se queda (Smeargle rompió el grupo de 4).
+    pub fortune: f32,
+    pub vit: [f32; 7],
+    pub xp_k: f32,
+    pub coin_k: f32,
+    pub spent: u32,
+    pub bonus_coins: u32,
+    pub enc_buy: [u32; 6],
+    pub slot2: bool,
 }
 
 pub const MAX_MOVES: usize = 4;
@@ -215,8 +233,7 @@ pub const MAX_MOVES: usize = 4;
 pub const MAX_PASSIVES: usize = 4;
 /// Daño de un crítico (combat.js CRIT_MUL) sin las cartas de Puntería.
 const CRIT_MUL: f32 = 1.5;
-/// Rareza de las cartas (G.Rarity.W, suerte 0) y lo que agranda cada una (G.CardRarity.MULT, NONNUM).
-const RARITY_W: [f32; 4] = [55.0, 30.0, 12.0, 3.0];
+/// Lo que agranda cada rareza (G.CardRarity.MULT, NONNUM); la tabla de rareza va con la suerte (encuentros.rs).
 pub const CARD_MULT: [f32; 4] = [1.0, 1.2, 1.5, 2.0];
 pub const CARD_NONNUM: [f32; 4] = [0.0, 0.03, 0.06, 0.10];
 /// Tope de valor de una pasiva: VAL_K veces su tope de cartas (levelup.js).
@@ -329,7 +346,7 @@ impl Player {
         (1.0 + 0.10 * self.n("atk")) * (1.0 + self.it("atk")) * (1.0 + self.buff_k("atk")) * if self.has_power(0) { 2.0 } else { 1.0 }
     }
     pub fn spd_mul(&self) -> f32 {
-        (1.0 + 0.07 * self.n("spd")) * (1.0 + self.it("spd")) * (1.0 + self.buff_k("spd")) * if self.has_power(1) { 1.45 } else { 1.0 }
+        (1.0 + 0.07 * self.n("spd")) * (1.0 + self.it("spd")) * (1.0 + self.vit[5]) * (1.0 + self.buff_k("spd")) * if self.has_power(1) { 1.45 } else { 1.0 }
     }
     pub fn cd_mul(&self) -> f32 {
         0.92f32.powf(self.n("cd")) * (1.0 - self.it("cd")) * if self.has_power(3) { 0.6 } else { 1.0 }
@@ -349,7 +366,7 @@ impl Player {
         1.0 + 0.10 * self.n("pspd")
     }
     pub fn xp_mul(&self) -> f32 {
-        (1.0 + 0.12 * self.n("xp")) * (1.0 + self.it("xp"))
+        (1.0 + 0.12 * self.n("xp")) * (1.0 + self.it("xp")) * self.xp_k
     }
     pub fn area(&self) -> f32 {
         1.0 + 0.10 * self.n("area")
@@ -601,6 +618,8 @@ pub enum Card {
     Fuse(usize, usize),
     /// Vínculo: sobrefusión (+8 % de daño al grupo de 4).
     Over,
+    /// Lo que se elige en un encuentro (encuentros.rs).
+    Enc(encuentros::EncCard),
 }
 
 #[derive(Clone, Debug)]
@@ -731,11 +750,15 @@ pub struct World {
     rift_retry: f32,
     pub wx_check: f32,
     pub wx_chip: f32,
+    /// Encuentros del mapa, maldición y lo que llevas abierto (encuentros.rs).
+    pub enc: encuentros::EncState,
 }
 
 /// Lo que dice el aviso grande.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Banner {
+    /// Un aviso con su texto en español y en inglés.
+    Text(String, String),
     /// «¡Jefe: X!»
     Boss(String),
     /// «— Bioma —» (índice en `Datos::biome_names`).
@@ -814,7 +837,7 @@ impl World {
                 sa: p.as_ref().map(|p| p.sa).unwrap_or(1.0),
                 taken_ph: p.as_ref().map(|p| datos::guard(p.df)).unwrap_or(1.0),
                 taken_sp: p.as_ref().map(|p| datos::guard(p.sd)).unwrap_or(1.0),
-                moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }).collect(),
+                moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![], pp: 0 }).collect(),
                 pass: vec![],
                 pval: vec![],
                 items: vec![],
@@ -830,6 +853,14 @@ impl World {
                 aim: PI / 2.0,
                 buffs: vec![],
                 dash_at: None,
+                fortune: 0.0,
+                vit: [0.0; 7],
+                xp_k: 1.0,
+                coin_k: 1.0,
+                spent: 0,
+                bonus_coins: 0,
+                enc_buy: [0; 6],
+                slot2: false,
             },
             enemies: Vec::new(),
             shots: Vec::new(),
@@ -911,6 +942,7 @@ impl World {
             rift_retry: 0.0,
             wx_check: 60.0,
             wx_chip: 0.0,
+            enc: Default::default(),
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -963,7 +995,9 @@ impl World {
         self.sample_dps();
         self.reap();
         self.collect();
+        let open_edge = input.open && !self.open_was;
         self.tick_props(input.open);
+        self.tick_encounters(open_edge);
         self.tick_evo();
         self.tick_items();
         if !self.rift_planned {
@@ -1052,7 +1086,7 @@ impl World {
     pub fn set_moves(&mut self, ids: Vec<String>) {
         let ok: Vec<String> = ids.into_iter().filter(|id| self.datos.mv(id).is_some_and(|m| !m.lvls.is_empty())).take(MAX_MOVES).collect();
         if !ok.is_empty() {
-            self.player.moves = ok.iter().map(|id| OwnedMove { id: id.clone(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }).collect();
+            self.player.moves = ok.iter().map(|id| OwnedMove { id: id.clone(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![], pp: 0 }).collect();
         }
         self.start_moves_set = ok.clone();
         self.start_moves = ok;
@@ -1218,7 +1252,7 @@ impl World {
         }
         // --- goteo normal ---
         if (self.enemies.len() as f32) < c.cap {
-            self.spawn_acc += c.rate * if fight { FIGHT_RATE } else { 1.0 } * DT;
+            self.spawn_acc += c.rate * self.curse_rate() * if fight { FIGHT_RATE } else { 1.0 } * DT;
         }
         while self.spawn_acc >= 1.0 {
             self.spawn_acc -= 1.0;
@@ -1277,8 +1311,8 @@ impl World {
         let shot_cd = if f.shot_cd > 0.0 { f.shot_cd } else { 2.0 };
         let cd = 0.3 + self.rng.next_f32() * (shot_cd - 0.3).max(0.0);
         let skill_cd = 1.0 + self.rng.next_f32() * 3.0;
-        let hp = (f.hp * hp_k * self.dir.hp_part()).round().max(1.0);
-        let dmg_k = dmg_k * self.dir.dmg();
+        let hp = (f.hp * hp_k * self.dir.hp_part() * self.curse_hp()).round().max(1.0);
+        let dmg_k = dmg_k * self.dir.dmg() * self.curse_dmg();
         Enemy {
             id,
             pos,
@@ -1460,6 +1494,7 @@ impl World {
                 "special" => p.sa * (1.0 + p.buff_k("satk")),
                 _ => 1.0,
             }
+            * p.vit_atk(cat)
     }
 
     /// Los caídos: su gema y lo que cuenta el director.
@@ -1599,7 +1634,7 @@ impl World {
         let card = o.cards[o.sel].clone();
         self.offer = None;
         match card {
-            Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }),
+            Card::New(id) => self.player.moves.push(OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![], pp: 0 }),
             Card::Up(i, r) => {
                 let o = &mut self.player.moves[i];
                 if r > 0 || !o.rr.is_empty() {
@@ -1630,6 +1665,7 @@ impl World {
             Card::Item(slot, k, r) => self.equip_at(slot, k, r),
             Card::Keep => {}
             Card::Fuse(a, b) => self.fuse(a, b),
+            Card::Enc(c) => self.enc_choose(c),
             Card::Over => {
                 if self.player.can_over_fuse() {
                     self.player.over += 1;
@@ -1643,15 +1679,7 @@ impl World {
     /// ¿Puede evolucionar ya el ataque i? Al máximo, sin evolucionar y con su pasiva a la mitad de su tope.
     /// Rareza de una carta (G.Rarity.roll con suerte 0: 55/30/12/3).
     fn roll_rarity(&mut self) -> u8 {
-        let u = self.rng.next_f32() * 100.0;
-        let mut acc = 0.0;
-        for (i, w) in RARITY_W.iter().enumerate() {
-            acc += w;
-            if u < acc {
-                return i as u8;
-            }
-        }
-        3
+        self.roll_rar()
     }
 
     /// Valor que le queda a la pasiva `id` hasta su tope (VAL_K veces su tope de cartas; Réplica: el tope de cantidad).
@@ -1687,6 +1715,7 @@ impl World {
     pub fn card_text(&self, c: &Card, en: bool) -> (String, String) {
         let d = &self.datos;
         match c {
+            Card::Enc(e) => self.enc_card_text(e, en),
             Card::New(id) => {
                 let m = d.mv(id).unwrap();
                 (format!("{} ({})", d.tr(&m.name, en), if en { "new" } else { "nuevo" }), d.tr(&m.desc, en).to_string())
@@ -2012,7 +2041,7 @@ mod tests {
         let d = Rc::new(datos::real());
         let mut w = World::new(15, d.clone(), 4);
         // Placaje: la mejora 1 es «+47 % daño» (dmg ×1,47): legendaria → ×1,94.
-        w.player.moves = vec![OwnedMove { id: "tackle".into(), lvl: 2, cd: 0.0, charges: 0, evolved: false, rr: vec![] }];
+        w.player.moves = vec![OwnedMove { id: "tackle".into(), lvl: 2, cd: 0.0, charges: 0, evolved: false, rr: vec![], pp: 0 }];
         let a = w.baked(0).unwrap().dmg;
         w.player.moves[0].rr = vec![3];
         let b = w.baked(0).unwrap().dmg;

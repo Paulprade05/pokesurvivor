@@ -635,16 +635,10 @@ impl World {
     /// Lo que suelta un cofre: un objeto al azar (luck: el de los cofres grandes, con mejores rarezas).
     pub(super) fn roll_item(&mut self, luck: bool) -> (usize, u8) {
         let k = self.rng.below(ITEMS.len());
-        let w: [f32; 4] = if luck { [30.0, 40.0, 23.0, 7.0] } else { [55.0, 30.0, 12.0, 3.0] };
-        let u = self.rng.next_f32() * 100.0;
-        let mut acc = 0.0;
-        for (i, x) in w.iter().enumerate() {
-            acc += x;
-            if u < acc {
-                return (k, i as u8);
-            }
-        }
-        (k, 3)
+        // (Con tu suerte: G.Rarity.lift sube lo del cofre a la tabla de tu suerte; los de jefe y cofre grande, ya al tope.)
+        let w = if luck { super::encuentros::RAR_W_LUCK } else { super::encuentros::rar_table(self.player.fortune) };
+        let u = self.rng.next_f32();
+        (k, super::encuentros::rar_pick(&w, u))
     }
 
     /// Texto de la carta de un objeto: nombre con rareza y lo que suma.

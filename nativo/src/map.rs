@@ -616,6 +616,21 @@ impl Map {
         })
     }
 
+    /// isFree de la web: ni pared ni líquido en las casillas que toca la caja, ni objeto sólido en el círculo.
+    pub fn is_free(&self, x: f32, y: f32, r: f32) -> bool {
+        let (x0, y0) = Self::tile_of(x - r, y - r);
+        let (x1, y1) = Self::tile_of(x + r, y + r);
+        for ty in y0..=y1 {
+            for tx in x0..=x1 {
+                let t = self.at(tx, ty);
+                if t == WALL || t == LIQUID {
+                    return false;
+                }
+            }
+        }
+        self.solid_props(x, y, r).next().is_none()
+    }
+
     /// ¿Choca un círculo con una pared o con un objeto sólido? (lo contrario de isFree, sin el agua)
     pub fn blocked(&self, x: f32, y: f32, r: f32) -> bool {
         self.blocked_wall(x, y, r) || self.solid_props(x, y, r).next().is_some()

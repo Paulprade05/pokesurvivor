@@ -346,6 +346,12 @@ impl World {
         // Tope: como mucho EXTRA_MAX más de lo que lanza a su nivel.
         let lvl_count = m.lvls.get(om.lvl.max(1) as usize - 1).map(|l| l.count).unwrap_or(base.count);
         st.count = st.count.min(lvl_count + self.datos.extra_max);
+        // Más PP (vitamina): sin ese tope.
+        if om.pp > 0 {
+            if let Some(r) = self.datos.pass_rules.get(&m.kind).filter(|r| r.n > 0.0) {
+                st.count += r.n * om.pp as f32;
+            }
+        }
         let dmg = st.dmg * self.atk_for(&m.cat) * p.atk_mul() * p.over_k(i);
         Some(Cast {
             id: m.id.clone(),
@@ -2026,7 +2032,7 @@ mod tests {
     fn mundo_con(id: &str) -> World {
         let mut w = World::new(9, Rc::new(datos::real()), 25);
         w.spawn_off = true;
-        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }];
+        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![], pp: 0 }];
         w.player.hp_max = 1e9;
         w.player.hp = 1e9;
         w
@@ -2112,7 +2118,7 @@ mod tests {
     impl World {
         fn baked_for(&mut self, id: &str) -> Cast {
             let keep = self.player.moves.clone();
-            self.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }];
+            self.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![], pp: 0 }];
             let c = self.baked(0).unwrap();
             self.player.moves = keep;
             c

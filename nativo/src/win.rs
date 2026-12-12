@@ -217,6 +217,11 @@ impl App {
         for e in &w.enemies {
             self.ensure_sprite(e.dex);
         }
+        for e in &w.enc.list {
+            if let Some(d) = e.t.dex() {
+                self.ensure_sprite(d);
+            }
+        }
         let (cw, ch) = self.client_size();
         let (cw, ch) = (cw as f32, ch as f32);
         // Como la web: 24 px de arte por casilla de 48 (arte ×2). Escala de arte entera para que se vea nítido;
@@ -281,6 +286,37 @@ impl App {
                     let d = s.sub(c).norm();
                     let e = c.add_scaled(d, (ch / 2.0 - 40.0).min(cw / 2.0 - 40.0));
                     rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(e.x - 12.0, e.y - 12.0, e.x + 12.0, e.y + 12.0), radiusX: 12.0, radiusY: 12.0 }, br);
+                }
+            }
+            // Encuentros con zona (templo dorado, reto rojo, maldito morado): su círculo en el suelo; apagado si ya se usó.
+            for e in &w.enc.list {
+                if e.zone <= 0.0 || matches!(e.t, sim::EncT::Egg | sim::EncT::Lost | sim::EncT::Thief) {
+                    continue;
+                }
+                let s = to_screen(e.pos);
+                let (rx, ry) = (e.zone * zoom, e.zone * zoom * 0.8);
+                if s.x + rx < 0.0 || s.x - rx > cw || s.y + ry < 0.0 || s.y - ry > ch {
+                    continue;
+                }
+                let (r, g, b) = match e.t {
+                    sim::EncT::Temple => (1.0, 0.82, 0.25),
+                    sim::EncT::Challenge => (1.0, 0.42, 0.42),
+                    _ => (0.71, 0.42, 1.0),
+                };
+                let on = !e.used && !e.done;
+                let a = if on { 1.0 } else { 0.3 };
+                let ov = D2D1_ROUNDED_RECT { rect: rect(s.x - rx, s.y - ry, s.x + rx, s.y + ry), radiusX: rx, radiusY: ry };
+                br.SetColor(&color(r, g, b, 0.10 * a + 0.25 * e.charge));
+                rt.FillRoundedRectangle(&ov, br);
+                br.SetColor(&color(r, g, b, 0.8 * a));
+                rt.DrawRoundedRectangle(&ov, br, 3.0, None);
+                // La piedra del centro (sin su arte 3D todavía).
+                let (qx, qy) = (16.0 * zoom, 46.0 * zoom);
+                br.SetColor(&color(r * 0.6, g * 0.6, b * 0.6, a));
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - qx, s.y - qy, s.x + qx, s.y), radiusX: 6.0, radiusY: 6.0 }, br);
+                if on {
+                    br.SetColor(&color(r, g, b, 0.35));
+                    rt.FillRectangle(&rect(s.x - 5.0 * zoom, s.y - 900.0, s.x + 5.0 * zoom, s.y - qy), br);
                 }
             }
             // Objetos del mapa: árboles (la pared suelta del tileset), rocas, hierba, cofres, altares, manantiales y trampas.
@@ -399,6 +435,13 @@ impl App {
                 })
                 .collect();
             order.push((w.player.pos.y, w.player.dex, w.player.pos, w.player.face, w.player.moving, w.player.hurt, 1.0, 0.0));
+            // Kecleon, Smeargle y Porygon: miran hacia ti.
+            for e in w.enc.list.iter().filter(|e| !e.done && !e.used) {
+                if let Some(d) = e.t.dex() {
+                    let face = w.player.pos.sub(e.pos).norm();
+                    order.push((e.pos.y, d, e.pos, face, false, 0.0, 1.0, 0.0));
+                }
+            }
             order.sort_by(|a, b| a.0.total_cmp(&b.0));
             for (_, si, pos, face, moving, flash, k, up) in order {
                 let s = to_screen(pos);
@@ -533,6 +576,21 @@ impl App {
             if p.bonds > 0 {
                 hud += &format!("   {} {}", if self.en { "Bonds" } else { "Vínculos" }, p.bonds);
             }
+            if p.fortune > 0.0 {
+                hud += &format!("   {} {:.0} %", if self.en { "Luck" } else { "Suerte" }, p.fortune * 100.0);
+            }
+            if w.enc.curse > 0 {
+                hud += &format!("   {} {}/{}", if self.en { "Curse" } else { "Maldición" }, w.enc.curse, sim::CURSE_MAX);
+            }
+            if let Some(e) = w.enc.list.iter().find(|e| e.t == sim::EncT::Temple && e.charge > 0.0 && !e.used) {
+                hud += &format!("   {} {:.0} %", if self.en { "Temple" } else { "Templo" }, e.charge * 100.0);
+            }
+            if let Some(c) = &w.enc.chal {
+                hud += &format!("   {} {:.0} s", if self.en { "Challenge" } else { "Reto" }, (30.0 - c.t).max(0.0));
+            }
+            if let Some(t) = &w.enc.trap {
+                hud += &format!("   {} {:.0} s", if self.en { "Offering" } else { "Ofrenda" }, (10.0 - t.t).max(0.0));
+            }
             if p.power.1 > 0.0 {
                 let names = if self.en { ["Fury", "Bolt", "Magnet", "Haste"] } else { ["Furia", "Rayo", "Imán", "Prisa"] };
                 hud += &format!("   {} {:.0} s", names[p.power.0.min(3) as usize], p.power.1);
@@ -553,6 +611,25 @@ impl App {
                 br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
                 rt.DrawText(&wide(t), &self.text_small, &rect(s.x - 146.0, s.y - 70.0 * zoom, s.x + 146.0, s.y - 70.0 * zoom + 22.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
             }
+            // El encuentro a tu alcance: su botón.
+            if let Some(i) = w.enc.near {
+                let e = &w.enc.list[i];
+                let what = match (e.t, self.en) {
+                    (sim::EncT::Challenge, false) => "F / A: retar".to_string(),
+                    (sim::EncT::Challenge, true) => "F / A: challenge".to_string(),
+                    (sim::EncT::Curse, false) => "F / A: tocar el santuario".to_string(),
+                    (sim::EncT::Curse, true) => "F / A: touch the shrine".to_string(),
+                    (t, false) => format!("F / A: hablar con {}", t.name(false)),
+                    (t, true) => format!("F / A: talk to {}", t.name(true)),
+                };
+                let s = to_screen(e.pos);
+                let y = if e.zone > 0.0 { ch / 2.0 - 90.0 } else { s.y - 70.0 * zoom };
+                let x = if e.zone > 0.0 { cw / 2.0 } else { s.x };
+                br.SetColor(&color(0.0, 0.0, 0.0, 0.55));
+                rt.FillRectangle(&rect(x - 170.0, y - 4.0, x + 170.0, y + 22.0), br);
+                br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
+                rt.DrawText(&wide(&what), &self.text_small, &rect(x - 166.0, y, x + 166.0, y + 22.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            }
             // Jefe: su vida arriba en el centro y su nombre al salir.
             if let Some(b) = w.enemies.iter().find(|e| e.boss) {
                 let bw = 520.0f32.min(cw - 80.0);
@@ -567,6 +644,10 @@ impl App {
             }
             if let Some((bn, _)) = &w.banner {
                 let t = match bn {
+                    sim::Banner::Text(es, en) => {
+                        br.SetColor(&color(1.0, 0.85, 0.45, 1.0));
+                        (if self.en { en } else { es }).clone()
+                    }
                     sim::Banner::Boss(name) => {
                         br.SetColor(&color(1.0, 0.45, 0.42, 1.0));
                         if self.en { format!("Boss: {name}!") } else { format!("¡Jefe: {name}!") }
@@ -675,6 +756,7 @@ impl App {
                 let is_item = o.cards.iter().any(|c| matches!(c, sim::Card::Keep));
                 let is_bond = o.cards.iter().any(|c| matches!(c, sim::Card::Fuse(..) | sim::Card::Over));
                 let head = match (is_item, self.en) {
+                    _ if w.enc.cur.is_some() => w.enc_head(self.en).unwrap_or_default(),
                     _ if is_bond => (if self.en { "Bond! Choose what to fuse" } else { "¡Vínculo! Elige qué unir" }).to_string(),
                     (true, false) => "Nuevo objeto: ¿te lo pones?".to_string(),
                     (true, true) => "New item: equip it?".to_string(),
@@ -689,7 +771,7 @@ impl App {
                         sim::Card::New(id) => w.datos.mv(id).map(|m| m.typ.clone()),
                         sim::Card::Up(k, _) | sim::Card::Evo(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
                         sim::Card::Fuse(k, _) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
-                        sim::Card::Stat(..) | sim::Card::Heal | sim::Card::Item(..) | sim::Card::Keep | sim::Card::Over => None,
+                        sim::Card::Stat(..) | sim::Card::Heal | sim::Card::Item(..) | sim::Card::Keep | sim::Card::Over | sim::Card::Enc(_) => None,
                     }
                     .unwrap_or_default();
                     let (r, g, b) = tcol(&w.datos, &typ);
@@ -701,6 +783,7 @@ impl App {
                     // Rareza (G.Rarity.TIERS): una franja de su color en el borde izquierdo y su nombre arriba a la derecha.
                     let rar = match c {
                         sim::Card::Up(_, r) | sim::Card::Stat(_, r, _) | sim::Card::Item(_, _, r) => *r,
+                        sim::Card::Enc(e) => w.enc_card_rar(e),
                         _ => 0,
                     };
                     if rar > 0 {
@@ -912,7 +995,7 @@ pub fn run() -> Result<()> {
             app.ensure_sprite(dex);
         }
         let mut world = World::new(1, Rc::new(datos), START);
-        // Para probar: `--prueba` (no le entra daño), `--jefe`, `--grieta` y `--ataques id1,id2` (empieza con esos, hasta 4).
+        // Para probar: `--prueba` (no le entra daño), `--jefe`, `--grieta`, `--encuentro tipo` y `--ataques id1,id2` (empieza con esos, hasta 4).
         let args: Vec<String> = std::env::args().collect();
         world.god = args.iter().any(|a| a == "--prueba");
         // `--jefe`: el primer jefe sale a los 3 s.
@@ -920,6 +1003,10 @@ pub fn run() -> Result<()> {
         // `--grieta`: se abre una grieta al empezar (como la del minuto 5).
         if args.iter().any(|a| a == "--grieta") {
             world.open_rift(300.0);
+        }
+        // `--encuentro tienda`: empiezas al lado de ese encuentro (templo, reto, maldito, tienda, smeargle, porygon) con 3000 monedas.
+        if let Some(i) = args.iter().position(|a| a == "--encuentro") {
+            world.goto_encounter(args.get(i + 1).map(String::as_str).unwrap_or("tienda"));
         }
         if let Some(i) = args.iter().position(|a| a == "--ataques") {
             if let Some(list) = args.get(i + 1) {
