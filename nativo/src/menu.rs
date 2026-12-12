@@ -154,8 +154,13 @@ impl Game {
     /// Los que se pueden elegir: los iniciales y, detrás, los tuyos del gacha (con sprite), por número.
     pub fn roster(&self) -> Vec<u32> {
         let d = &self.datos;
-        let mut l = d.starters.clone();
-        l.extend(self.save.owned_list().into_iter().filter(|x| !d.starters.contains(x) && d.sprites.contains_key(x) && d.poke(*x).is_some()));
+        // (Como la web, cada familia por su forma final: Charizard, no Charmander; en las ramas, todas.)
+        let mut l: Vec<u32> = vec![];
+        for x in d.starters.iter().flat_map(|&s| d.finals_of(s)).chain(self.save.owned_list().into_iter().flat_map(|o| d.finals_of(o))) {
+            if !l.contains(&x) && d.sprites.contains_key(&x) && d.poke(x).is_some() {
+                l.push(x);
+            }
+        }
         l
     }
     /// El marcado en elegir.
@@ -637,7 +642,7 @@ mod tests {
         g.step(press(|i| i.confirm = true));
         assert_eq!(g.scene, Scene::Upgrades);
         g.step(press(|i| i.confirm = true));
-        let dex = d.starters[0];
+        let dex = g.cur_dex();
         assert_eq!(g.save.up_lvl(dex, "hp"), 1);
         g.step(press(|i| i.back = true));
         assert_eq!(g.scene, Scene::Ready);
@@ -658,7 +663,7 @@ mod tests {
     fn veto_y_movimientos_iniciales() {
         let d = Rc::new(datos::real());
         let mut g = Game::new(d.clone(), 7, Flags::default(), None, None);
-        let dex = d.starters[0];
+        let dex = g.cur_dex();
         g.save.0["coins"] = serde_json::json!(100000);
         // Desde Mejoras: la fila de Movimiento inicial compra y abre la lista.
         g.scene = Scene::Upgrades;
@@ -667,7 +672,7 @@ mod tests {
         assert_eq!(g.save.up_lvl(dex, "start"), 1);
         assert_eq!((g.scene, g.mp), (Scene::MovePick, "start"));
         let rows = g.mp_rows();
-        let base = d.start_move_for(dex).unwrap();
+        let base = d.base_start(dex).unwrap();
         let other = rows.iter().flatten().find(|id| **id != base).cloned().expect("otro ataque");
         g.sel = rows.iter().position(|r| r.as_ref() == Some(&other)).unwrap();
         g.step(press(|i| i.confirm = true));
@@ -781,7 +786,7 @@ mod tests {
         assert_eq!(g.set.diff, 2);
         g.step(press(|i| i.confirm = true));
         assert_eq!(g.scene, Scene::Play);
-        assert_eq!(g.world.chosen, d.starters[1 + COLS]);
+        assert_eq!(g.world.chosen, g.roster()[1 + COLS]);
         assert_eq!(g.world.diff.id, "hard");
         assert_eq!(g.world.datos.bosses.len(), 13);
         for _ in 0..60 {
@@ -835,6 +840,6 @@ mod tests {
         g.step(press(|i| i.confirm = true));
         assert_eq!(g.scene, Scene::Play);
         assert!(!g.world.over && g.world.time < 0.1);
-        assert_eq!(g.world.chosen, 4);
+        assert_eq!(g.world.chosen, 6);
     }
 }

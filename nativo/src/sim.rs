@@ -936,7 +936,7 @@ impl World {
         let plan = datos.evo_path(chosen);
         let dex = plan[0];
         let p = datos.poke(dex).cloned();
-        let start = datos.start_move_for(chosen).or_else(|| datos.start_move_for(dex));
+        let start = datos.base_start(chosen);
         let start_moves_set: Vec<String> = start.iter().cloned().collect();
         let (hp, spd) = p.as_ref().map(|p| (p.hp, p.spd)).unwrap_or((100.0, 95.0));
         Self {

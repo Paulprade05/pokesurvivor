@@ -1186,7 +1186,7 @@ impl App {
                 if let Some(&dex) = roster.get(g.pick) {
                     let p = d.poke(dex);
                     let types: Vec<String> = p.map(|p| p.types.iter().map(|t| sim::type_label(t, en)).collect()).unwrap_or_default();
-                    let mv = d.start_move.get(&dex).and_then(|id| d.mv(id)).map(|m| d.tr(&m.name, en).to_string()).unwrap_or_default();
+                    let mv = g.save.start_move_of(d, dex).and_then(|id| d.mv(&id)).map(|m| d.tr(&m.name, en).to_string()).unwrap_or_default();
                     let y = y0 + rows as f32 * cell + 16.0;
                     center(&self.text);
                     let nat = g.save.nature_of(dex);
@@ -1499,7 +1499,7 @@ impl App {
                             let m = d.mv(id);
                             let nm = m.map(|m| d.tr(&m.name, en).to_string()).unwrap_or_else(|| id.clone());
                             let ty = m.map(|m| sim::type_label(&m.typ, en)).unwrap_or_default();
-                            let base = if g.mp == "start" && d.start_move_for(dex).as_ref() == Some(id) { l(" (de serie)", " (default)") } else { String::new() };
+                            let base = if g.mp == "start" && d.base_start(dex).as_ref() == Some(id) { l(" (de serie)", " (default)") } else { String::new() };
                             format!("{}{nm} · {ty}{base}", if on { if g.mp == "ban" { "✕ " } else { "✓ " } } else { "" })
                         }
                         Some(None) => format!("{}{}", if on { "✓ " } else { "" }, l("Al azar", "Random")),

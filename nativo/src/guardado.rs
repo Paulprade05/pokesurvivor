@@ -309,7 +309,7 @@ impl Save {
     pub fn start_choices(d: &crate::datos::Datos, dex: u32) -> Vec<String> {
         let types = d.poke(dex).map(|p| p.types.clone()).unwrap_or_default();
         let mut ids: Vec<String> = d.pool_for(&types).into_iter().filter(|id| d.mv(id).is_some_and(|m| !m.lvls.is_empty() && !crate::sim::non_attacking(&m.kind))).collect();
-        if let Some(b) = d.start_move_for(dex) {
+        if let Some(b) = d.base_start(dex) {
             if !ids.contains(&b) {
                 ids.push(b);
             }
@@ -321,7 +321,7 @@ impl Save {
         let pick = self.0["pstart"][dex.to_string()].as_str().map(String::from);
         match pick {
             Some(p) if self.up_lvl(dex, "start") > 0 && Self::start_choices(d, dex).contains(&p) => Some(p),
-            _ => d.start_move_for(dex),
+            _ => d.base_start(dex),
         }
     }
     /// El segundo (G.startMove2Of), o None: al azar.
@@ -345,7 +345,7 @@ impl Save {
     /// Elige el inicial (el de serie borra la elección); deja de estar vetado y de ser el segundo.
     pub fn set_start(&mut self, d: &crate::datos::Datos, dex: u32, id: &str) {
         let k = dex.to_string();
-        if d.start_move_for(dex).as_deref() == Some(id) {
+        if d.base_start(dex).as_deref() == Some(id) {
             self.obj("pstart").as_object_mut().map(|o| o.remove(&k));
         } else {
             self.obj("pstart")[&k] = json!(id);

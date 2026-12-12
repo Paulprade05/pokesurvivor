@@ -69,6 +69,34 @@ impl Datos {
         out
     }
 
+    /// Formas finales a las que llega (G.Fam.finalsOf; en las ramas, todas).
+    pub fn finals_of(&self, dex: u32) -> Vec<u32> {
+        let path = self.evo_path(dex);
+        let mut todo = vec![dex];
+        let mut out = vec![];
+        let mut seen = vec![];
+        while let Some(d) = todo.pop() {
+            if seen.contains(&d) || seen.len() > 30 {
+                continue;
+            }
+            seen.push(d);
+            let k = self.evo_kids(d);
+            if k.is_empty() && self.finals.contains(&d) {
+                out.push(d);
+            }
+            todo.extend(k);
+        }
+        if out.is_empty() {
+            out.push(*path.last().unwrap_or(&dex));
+        }
+        out.sort();
+        out
+    }
+    /// Ataque de serie (G.baseStartOf de su primera fase): el del inicial o el primero de su tipo.
+    pub fn base_start(&self, dex: u32) -> Option<String> {
+        self.start_move_for(self.evo_path(dex)[0])
+    }
+
     /// Toda su línea (para tener sus hojas listas).
     pub fn evo_family(&self, dex: u32) -> Vec<u32> {
         let mut out: Vec<u32> = vec![];
