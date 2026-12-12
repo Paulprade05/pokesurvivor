@@ -2,7 +2,7 @@
 //!
 //! Al empezar, todos en sitios fijos que salen de la semilla del mundo (layout: rejilla de 6 × 6 trozos barajados, a 900
 //! como poco entre ellos y a 1400 del inicio). Templos 5, Kecleon 5, santuarios malditos 10, retos 3 y un Smeargle, un
-//! Porygon y un Chansey (el huevo aún no está: se coloca, para que los demás caigan en su sitio, pero no sale).
+//! Porygon y un Chansey (te da un huevo: companero.rs).
 //! - Templo: quedarte 12 s en su círculo (salir lo vuelve a 0) con oleadas cada 3 s; lleno, 1 de 3 vitaminas y +5 % de suerte.
 //! - Reto: 30 s en su círculo con élites cada 6 s; superado, +15 % de suerte y 1, 2 o 3 objetos épicos/legendarios a elegir.
 //! - Santuario maldito: un nivel más de maldición (enemigos más duros; más experiencia, monedas y suerte). Al tope, la Ofrenda.
@@ -96,6 +96,7 @@ impl EncT {
             EncT::Shop => Some(352),
             EncT::Smeargle => Some(235),
             EncT::Machine => Some(137),
+            EncT::Egg => Some(113),
             _ => None,
         }
     }
@@ -150,11 +151,13 @@ pub struct Enc {
     /// Reto: su número (1.º, 2.º, 3.º).
     pub nth: u32,
     pub offers: Option<Vec<ShopOff>>,
+    /// Chansey: el huevo que te da (se sortea al hablar con ella).
+    pub egg: Option<(u32, u8)>,
 }
 
 impl Enc {
     pub fn live(&self) -> bool {
-        !self.used && !self.done && !matches!(self.t, EncT::Egg | EncT::Lost | EncT::Thief)
+        !self.used && !self.done && !matches!(self.t, EncT::Lost | EncT::Thief)
     }
 }
 
@@ -192,6 +195,8 @@ pub enum EncCard {
     Trap,
     /// Premio del reto: objeto y rareza.
     Reward(usize, u8),
+    /// El huevo de Chansey (Pokémon y rareza).
+    Egg(u32, u8),
     Leave,
 }
 
@@ -205,6 +210,7 @@ pub enum EncScr {
     Curse,
     Trap,
     Reward,
+    Egg,
 }
 
 /// Todo lo de los encuentros de una partida.
@@ -563,6 +569,7 @@ impl World {
             "maldito" | "curse" => EncT::Curse,
             "smeargle" => EncT::Smeargle,
             "porygon" | "machine" => EncT::Machine,
+            "chansey" | "huevo" | "egg" => EncT::Egg,
             _ => EncT::Shop,
         };
         let pp = self.player.pos;
@@ -583,7 +590,7 @@ impl World {
         self.enc.laid = true;
         let seed = self.seed as i32;
         for (t, x, y) in layout_of(&self.map, seed) {
-            self.enc.list.push(Enc { t, pos: V2::new(x, y), zone: t.zone(), used: false, done: false, charge: 0.0, wt: 0.0, nth: 0, offers: None });
+            self.enc.list.push(Enc { t, pos: V2::new(x, y), zone: t.zone(), used: false, done: false, charge: 0.0, wt: 0.0, nth: 0, offers: None, egg: None });
         }
     }
 
@@ -668,6 +675,17 @@ impl World {
                 }
             }
             EncT::Challenge => self.chal_start(i),
+            EncT::Egg => {
+                let egg = match self.enc.list[i].egg {
+                    Some(e) => e,
+                    None => {
+                        let e = self.roll_egg();
+                        self.enc.list[i].egg = Some(e);
+                        e
+                    }
+                };
+                self.enc_open(i, EncScr::Egg, vec![EncCard::Egg(egg.0, egg.1)]);
+            }
             _ => {}
         }
     }
@@ -717,6 +735,7 @@ impl World {
             }
             EncCard::Trap => self.trap_start(e),
             EncCard::Reward(k, r) => self.enc.gifts.push((k, r)),
+            EncCard::Egg(d, r) => self.give_egg(d, r),
         }
         self.enc_close();
     }
@@ -1075,6 +1094,8 @@ impl World {
             (EncScr::Forget, true) => "Smeargle: which move do you forget?".into(),
             (EncScr::Reward, false) => "¡Reto superado! Elige tu premio".into(),
             (EncScr::Reward, true) => "Challenge cleared! Pick your reward".into(),
+            (EncScr::Egg, false) => "Chansey te ofrece un huevo".into(),
+            (EncScr::Egg, true) => "Chansey offers you an egg".into(),
             (_, _) => t.to_string(),
         })
     }
@@ -1113,12 +1134,23 @@ impl World {
                 (leave("Ofrenda", "Offering"), if en { format!("10 s locked in its circle with waves: +{c} coins") } else { format!("10 s encerrado en su círculo con oleadas: +{c} monedas") })
             }
             EncCard::Reward(k, r) => self.item_text(*k, *r, en),
+            EncCard::Egg(d, _) => {
+                let n = self.datos.poke(*d).map(|m| self.datos.tr(&m.name, en).to_string()).unwrap_or_default();
+                let mv = self.comp_move(*d);
+                let mn = self.datos.mv(&mv).map(|m| self.datos.tr(&m.name, en).to_string()).unwrap_or(mv);
+                if en {
+                    (format!("Egg: {n}"), format!("Hatches by walking (about 3 min) and fights with {mn} all run"))
+                } else {
+                    (format!("Huevo: {n}"), format!("Eclosiona andando (unos 3 min) y te acompaña toda la partida con {mn}"))
+                }
+            }
             EncCard::Leave => {
                 let scr = self.enc.cur.map(|c| c.1);
                 match scr {
                     Some(EncScr::Forget) => (leave("No olvidar nada", "Forget nothing"), String::new()),
                     Some(EncScr::Curse) | Some(EncScr::Trap) => (leave("No, gracias", "No, thanks"), leave("El santuario se apaga", "The shrine goes dark")),
                     Some(EncScr::Reward) => (leave("Nada", "Nothing"), String::new()),
+                    Some(EncScr::Egg) if self.comp.is_some() => (leave("Quedarme con el mío", "Keep mine"), String::new()),
                     _ => (leave("Irse", "Leave"), String::new()),
                 }
             }
@@ -1140,7 +1172,7 @@ impl World {
     /// Rareza para la franja de una carta de encuentro.
     pub fn enc_card_rar(&self, c: &EncCard) -> u8 {
         match c {
-            EncCard::Vit(_, r) | EncCard::Reward(_, r) => *r,
+            EncCard::Vit(_, r) | EncCard::Reward(_, r) | EncCard::Egg(_, r) => *r,
             EncCard::Buy(j) => self.enc.cur.and_then(|(e, _)| self.enc.list[e].offers.as_ref()?.get(*j).map(|o| o.r)).unwrap_or(0),
             _ => 0,
         }

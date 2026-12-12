@@ -23,6 +23,8 @@ pub struct Poke {
     pub sd: f32,
     /// Legendario o singular (sale en las grietas).
     pub leg: bool,
+    /// Suma de estadísticas base (el huevo de Chansey reparte las líneas por la de su última fase).
+    pub bst: f32,
 }
 
 impl Poke {
@@ -348,6 +350,7 @@ impl Datos {
                 df: f(p, "df"),
                 sd: f(p, "sd"),
                 leg: p.get("leg").and_then(Value::as_bool).unwrap_or(false),
+                bst: p.get("bst").and_then(Value::as_f64).unwrap_or(0.0) as f32,
             })
             .collect();
         let lvls = |id: &str| -> Vec<MoveStats> {

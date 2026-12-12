@@ -222,6 +222,9 @@ impl App {
                 self.ensure_sprite(d);
             }
         }
+        if let Some(c) = w.comp.as_ref().filter(|c| !c.egg) {
+            self.ensure_sprite(c.dex);
+        }
         let (cw, ch) = self.client_size();
         let (cw, ch) = (cw as f32, ch as f32);
         // Como la web: 24 px de arte por casilla de 48 (arte ×2). Escala de arte entera para que se vea nítido;
@@ -435,7 +438,11 @@ impl App {
                 })
                 .collect();
             order.push((w.player.pos.y, w.player.dex, w.player.pos, w.player.face, w.player.moving, w.player.hurt, 1.0, 0.0));
-            // Kecleon, Smeargle y Porygon: miran hacia ti.
+            // Tu compañero (caído, no se ve hasta que vuelve).
+            if let Some(c) = w.comp.as_ref().filter(|c| !c.egg && !c.dead) {
+                order.push((c.pos.y, c.dex, c.pos, c.face, c.moving, c.flash, 1.0, 0.0));
+            }
+            // Kecleon, Smeargle, Porygon y Chansey: miran hacia ti.
             for e in w.enc.list.iter().filter(|e| !e.done && !e.used) {
                 if let Some(d) = e.t.dex() {
                     let face = w.player.pos.sub(e.pos).norm();
@@ -472,6 +479,46 @@ impl App {
                 }
             }
 
+            // El huevo (a tu lado, con lo que le falta) y lo que hace el compañero: zarpazo, rayo y disparos.
+            if let Some(c) = &w.comp {
+                if c.egg {
+                    let s = to_screen(w.player.pos);
+                    let (x, y) = (s.x + 22.0 * zoom, s.y - 10.0 * zoom);
+                    br.SetColor(&color(1.0, 0.97, 0.88, 1.0));
+                    rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(x - 7.0 * zoom, y - 9.0 * zoom, x + 7.0 * zoom, y + 9.0 * zoom), radiusX: 7.0 * zoom, radiusY: 9.0 * zoom }, br);
+                    let f = (c.walked / sim::companero_hatch()).min(1.0);
+                    br.SetColor(&color(0.0, 0.0, 0.0, 0.55));
+                    rt.FillRectangle(&rect(x - 12.0 * zoom, y + 12.0 * zoom, x + 12.0 * zoom, y + 15.0 * zoom), br);
+                    br.SetColor(&color(1.0, 0.91, 0.66, 1.0));
+                    rt.FillRectangle(&rect(x - 12.0 * zoom, y + 12.0 * zoom, x - 12.0 * zoom + 24.0 * zoom * f, y + 15.0 * zoom), br);
+                } else {
+                    let (r, g, b) = tcol(&w.datos, &c.typ);
+                    if c.swing.1 > 0.0 {
+                        let a = c.swing.1 / 0.25;
+                        let p0 = to_screen(V2::new(c.pos.x, c.pos.y - 12.0));
+                        br.SetColor(&color(r, g, b, 0.8 * a));
+                        if c.swing.0 {
+                            for k in 0..7 {
+                                let t = c.aim - 1.2 + k as f32 * 0.4;
+                                let q = V2::new(p0.x + t.cos() * 72.0 * zoom, p0.y + t.sin() * 72.0 * zoom);
+                                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(q.x - 4.0 * zoom, q.y - 4.0 * zoom, q.x + 4.0 * zoom, q.y + 4.0 * zoom), radiusX: 4.0 * zoom, radiusY: 4.0 * zoom }, br);
+                            }
+                        } else {
+                            // (El rayo, como una fila de puntos: sin línea de Direct2D, que pide el punto de windows-numerics.)
+                            for k in 0..20 {
+                                let d = k as f32 * 15.0 * zoom;
+                                let q = V2::new(p0.x + c.aim.cos() * d, p0.y + c.aim.sin() * d);
+                                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(q.x - 5.0 * zoom, q.y - 5.0 * zoom, q.x + 5.0 * zoom, q.y + 5.0 * zoom), radiusX: 5.0 * zoom, radiusY: 5.0 * zoom }, br);
+                            }
+                        }
+                    }
+                    br.SetColor(&color(r, g, b, 1.0));
+                    for sh in &c.shots {
+                        let q = to_screen(V2::new(sh.pos.x, sh.pos.y - 12.0));
+                        rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(q.x - 6.0 * zoom, q.y - 6.0 * zoom, q.x + 6.0 * zoom, q.y + 6.0 * zoom), radiusX: 6.0 * zoom, radiusY: 6.0 * zoom }, br);
+                    }
+                }
+            }
             // Estados en el cuerpo (hielo, parálisis, raíces, confusión...).
             for (l, t, a) in w.status_looks() {
                 self.draw_look(rt, br, &w.datos, &l, &t, a, &to_screen, zoom);
@@ -578,6 +625,16 @@ impl App {
             }
             if p.fortune > 0.0 {
                 hud += &format!("   {} {:.0} %", if self.en { "Luck" } else { "Suerte" }, p.fortune * 100.0);
+            }
+            if let Some(c) = &w.comp {
+                let n = w.comp_name(self.en);
+                if c.egg {
+                    hud += &format!("   {} {:.0} %", if self.en { "Egg" } else { "Huevo" }, (c.walked / sim::companero_hatch() * 100.0).min(100.0));
+                } else if c.dead {
+                    hud += &format!("   {n} {:.0} s", c.down.max(0.0));
+                } else {
+                    hud += &format!("   {n} {:.0}/{:.0}", c.hp, c.hp_max);
+                }
             }
             if w.enc.curse > 0 {
                 hud += &format!("   {} {}/{}", if self.en { "Curse" } else { "Maldición" }, w.enc.curse, sim::CURSE_MAX);

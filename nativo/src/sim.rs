@@ -57,8 +57,13 @@ mod equipo;
 mod huecos;
 mod grieta;
 mod encuentros;
+mod companero;
 pub use grieta::{Arena, Rift};
 pub use encuentros::{EncT, CURSE_MAX};
+/// Lo que hay que andar para que eclosione el huevo.
+pub fn companero_hatch() -> f32 {
+    companero::HATCH_D
+}
 pub use equipo::{Item, ITEMS};
 /// Segundos llevando un objeto hasta que evoluciona.
 pub fn equipo_evo_t() -> f32 {
@@ -752,6 +757,10 @@ pub struct World {
     pub wx_chip: f32,
     /// Encuentros del mapa, maldición y lo que llevas abierto (encuentros.rs).
     pub enc: encuentros::EncState,
+    /// Daño hecho en toda la partida (con el del compañero), el del compañero y tu huevo o compañero (companero.rs).
+    pub dmg_dealt: f32,
+    pub comp_dealt: f32,
+    pub comp: Option<companero::Comp>,
 }
 
 /// Lo que dice el aviso grande.
@@ -943,6 +952,9 @@ impl World {
             wx_check: 60.0,
             wx_chip: 0.0,
             enc: Default::default(),
+            dmg_dealt: 0.0,
+            comp_dealt: 0.0,
+            comp: None,
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
@@ -998,6 +1010,7 @@ impl World {
         let open_edge = input.open && !self.open_was;
         self.tick_props(input.open);
         self.tick_encounters(open_edge);
+        self.tick_comp();
         self.tick_evo();
         self.tick_items();
         if !self.rift_planned {
@@ -1094,6 +1107,7 @@ impl World {
 
     /// Apunta daño hecho a un enemigo (para el medidor).
     pub fn note_dmg(&mut self, id: u32, d: f32) {
+        self.dmg_dealt += d;
         match self.dps_hits.iter_mut().find(|x| x.0 == id) {
             Some(x) => x.1 += d,
             None => self.dps_hits.push((id, d)),
