@@ -82,6 +82,53 @@ fn sig_of(dex: u32) -> Option<Sig> {
         887 => s("orbs", "Dracoflechas", SigO { n: 2, fast: true, back: true, turn: 1.9, k: 0.7, ..o() }),
         373 => s("strikes", "Cometa Draco", SigO { n: 5, pat: "around", r: 58.0, split: true, ..o() }),
         635 => s("beam", "Pulso Dragón", SigO { kind: "triple", ..o() }),
+        // ----- legendarios de las grietas (los que usan piezas que ya están; el resto, la de su tipo) -----
+        144 => s("wave", "Ventisca", SigO { n: 3, slow: 1.2, ..o() }),
+        146 => s("skyfall", "Ataque Aéreo", SigO { n: 3, ..o() }),
+        150 => s("barrier", "Barrera", SigO { armor: 0.85, dur: 3.6, burst: 3, ..o() }),
+        243 => s("wave", "Chispazo", SigO { n: 3, gaps: 2, spd: 215.0, back: true, ..o() }),
+        244 => s("strikes", "Estallido", SigO { n: 9, pat: "ring", r: 50.0, ..o() }),
+        250 => s("strikes", "Fuego Sagrado", SigO { n: 13, pat: "spiral", ..o() }),
+        377 => s("quake", "Roca Afilada", SigO { dir: "out", ..o() }),
+        378 => s("quake", "Rayo Hielo", SigO { dir: "in", ..o() }),
+        379 => s("quake", "Defensa Férrea", SigO { armor: 0.6, dir: "both", ..o() }),
+        385 => s("strikes", "Deseo Oculto", SigO { pat: "star", delay: 2.0, r: 44.0, ..o() }),
+        481 => s("orbs", "Paranormal", SigO { n: 5, ..o() }),
+        484 => s("lines", "Corte Vacío", SigO { pat: "star", n: 4, ..o() }),
+        486 => s("quake", "Agarrón", SigO { big: true, ..o() }),
+        487 => s("shadow", "Golpe Umbrío", o()),
+        493 => s("strikes", "Sentencia", SigO { n: 10, pat: "around", big: true, ..o() }),
+        494 => s("lines", "V de Fuego", SigO { pat: "v", ..o() }),
+        638 => s("lines", "Espada Santa", SigO { pat: "grid", ..o() }),
+        640 => s("lines", "Hoja Aguda", SigO { pat: "zigzag", n: 5, ..o() }),
+        642 => s("strikes", "Electormenta", SigO { pat: "rows", ..o() }),
+        643 => s("strikes", "Llama Azul", SigO { n: 12, pat: "spiral", ..o() }),
+        645 => s("strikes", "Fuerza Telúrica", SigO { pat: "lanes", ..o() }),
+        646 => s("wave", "Mundo Gélido", SigO { n: 2, ..o() }),
+        648 => s("wave", "Canto Arcaico", SigO { n: 3, slow: 1.0, ..o() }),
+        649 => s("lines", "Tecno Shock", SigO { pat: "cross", ..o() }),
+        717 => s("skyfall", "Ala Mortífera", SigO { n: 3, ..o() }),
+        718 => s("strikes", "Mil Flechas", SigO { pat: "grid", ..o() }),
+        719 => s("strikes", "Tormenta de Diamantes", SigO { n: 6, pat: "around", ..o() }),
+        721 => s("strikes", "Chorro de Vapor", SigO { n: 8, pat: "around", ..o() }),
+        772 => s("lines", "Garra Brutal", SigO { pat: "claw", ..o() }),
+        790 => s("barrier", "Masa Cósmica", SigO { armor: 0.9, dur: 4.5, ..o() }),
+        800 => s("beam", "Láser Prisma", SigO { kind: "prism", ..o() }),
+        801 => s("beam", "Cañón Floral", SigO { kind: "triple", ..o() }),
+        802 => s("shadow", "Robasombra", SigO { n: 3, ..o() }),
+        809 => s("strikes", "Ferropuño Doble", SigO { n: 4, pat: "around", big: true, ..o() }),
+        888 => s("lines", "Tajo Supremo", SigO { pat: "star", n: 5, ..o() }),
+        889 => s("barrier", "Embate Supremo", SigO { armor: 0.7, dur: 2.4, ..o() }),
+        890 => s("beam", "Rayo Infinito", SigO { kind: "single", ..o() }),
+        891 => s("strikes", "Demolición", SigO { n: 5, ..o() }),
+        892 => s("strikes", "Golpe Oscuro", SigO { n: 3, pat: "around", ..o() }),
+        895 => s("beam", "Dracoenergía", SigO { kind: "cone", ..o() }),
+        896 => s("strikes", "Lanza Glacial", SigO { n: 10, pat: "around", ..o() }),
+        1004 => s("strikes", "Sofoco", SigO { n: 12, pat: "spiral", ..o() }),
+        1015 => s("pools", "Cadena Virulenta", SigO { n: 5, ..o() }),
+        1017 => s("strikes", "Garrote Liana", SigO { n: 6, ..o() }),
+        1024 => s("barrier", "Teraclúster", SigO { armor: 0.8, dur: 3.0, burst: 4, ..o() }),
+        1025 => s("pools", "Bomba Lodo", SigO { n: 7, ..o() }),
         _ => None,
     }
 }
@@ -1103,6 +1150,39 @@ mod tests {
                 }
             }
             assert!(algo, "la firma de {t} no hace nada");
+        }
+    }
+
+    #[test]
+    fn firmas_de_los_legendarios_hacen_algo() {
+        let d = Rc::new(crate::datos::real());
+        let legs: Vec<(u32, Vec<String>)> = d.dex.iter().filter(|p| p.leg && sig_of(p.dex).is_some()).map(|p| (p.dex, p.types.clone())).collect();
+        assert!(legs.len() >= 40);
+        for (dex, types) in legs {
+            let mut w = mundo();
+            let f = w.datos.bosses[0].foe.clone();
+            let mut e = w.make_enemy(&f, w.player.pos.add_scaled(V2::new(1.0, 0.0), 200.0), 1.0, 1.0, 1.0, 1.0);
+            e.boss = true;
+            e.legend = true;
+            e.types = types.clone();
+            e.dex = dex;
+            e.hp_max = 1e7;
+            e.hp = 1e7;
+            e.bs = Some(BossState { phases: vec![0.5], wear_k: 1.0, ..Default::default() });
+            e.shot_dmg = 10.0;
+            w.enemies.push(e);
+            let mut ai = World::boss_init(&w.enemies[0], &mut w.rng);
+            ai.sg = w.sig_init(dex, &types);
+            w.sig_start(0, &mut ai, 0);
+            w.enemies[0].ai = Some(ai);
+            let mut algo = false;
+            for _ in 0..60 * 7 {
+                w.step(Input::default());
+                if !w.hazards.is_empty() || !w.sfields.is_empty() || !w.foe_shots.is_empty() {
+                    algo = true;
+                }
+            }
+            assert!(algo, "la firma de {dex} no hace nada");
         }
     }
 
