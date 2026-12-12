@@ -34,6 +34,8 @@ pub enum Scene {
     Choose,
     /// La aldea (village.rs): andar con tu Pokémon y entrar en las chozas.
     Village,
+    /// Cuenta de la nube (cuenta.rs): entrar con correo y contraseña, sincronizar, salir.
+    Account,
 }
 
 /// Opciones de Ajustes (volúmenes de 0 a 10, como los deslizadores de la web en pasos de 10 %).
@@ -103,7 +105,7 @@ pub struct Summary {
 /// Rejilla de la pantalla de elegir.
 pub const COLS: usize = 8;
 pub const PAUSE_N: usize = 4;
-pub const SET_N: usize = 5;
+pub const SET_N: usize = 6;
 pub const SUM_N: usize = 2;
 pub const READY_N: usize = 4;
 pub const GACHA_N: usize = 4;
@@ -149,6 +151,12 @@ pub struct Game {
     ready_from: Scene,
     /// Aviso de la aldea (es, en) y lo que le queda.
     pub vnote: Option<(String, String, f32)>,
+    /// La nube (sin clave o en las pruebas, None), lo que se escribe en Cuenta, este aparato y cuándo toca subir.
+    pub cloud: Option<crate::nube::Cloud>,
+    pub acc_email: String,
+    pub acc_pass: String,
+    pub dev: String,
+    pub cloud_due: u64,
 }
 
 impl Game {
@@ -159,7 +167,7 @@ impl Game {
         let pick0 = datos.starters.iter().position(|&d| d == dex);
         let world = World::new(seed, datos.clone(), dex);
         let datos2 = datos.clone();
-        let mut g = Game { scene: Scene::Pick, world, datos, pick: 0, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, note: None, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, gacha: crate::gacha::Gacha::new(&datos2), banner: 0, tab: 0, got: vec![], grng: crate::sim::Rng::new(seed ^ 0x9e37_79b9), seed, vil: None, hub: Scene::Pick, ready_from: Scene::Pick, vnote: None };
+        let mut g = Game { scene: Scene::Pick, world, datos, pick: 0, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, note: None, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, gacha: crate::gacha::Gacha::new(&datos2), banner: 0, tab: 0, got: vec![], grng: crate::sim::Rng::new(seed ^ 0x9e37_79b9), seed, vil: None, hub: Scene::Pick, ready_from: Scene::Pick, vnote: None, cloud: None, acc_email: String::new(), acc_pass: String::new(), dev: String::new(), cloud_due: 0 };
         if g.flags.village {
             g.vil = crate::village::Village::new(&datos2, seed);
             if g.vil.is_some() {
@@ -199,7 +207,7 @@ impl Game {
         self.roster().get(self.pick).copied().unwrap_or(25)
     }
 
-    fn sfx(&mut self, n: &'static str) {
+    pub(crate) fn sfx(&mut self, n: &'static str) {
         self.cmds.push(Cmd::Sfx(Sfx::new(n)));
     }
 
@@ -303,6 +311,7 @@ impl Game {
         if let Some(d) = &self.dir {
             let _ = self.save.store(&d.join("partida.json"));
         }
+        self.cloud_soon();
         let w = &self.world;
         self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record: out.record, total: self.save.coins(), judge: run.judge, mode: self.mode, bonus: out.bonus, best: out.best, tickets: out.tickets, missions: mis.iter().map(|m| m.id.clone()).collect(), ach: ach.iter().map(|a| a.to_string()).collect() };
         self.scene = Scene::Summary;
@@ -315,7 +324,7 @@ impl Game {
         match self.scene {
             Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha | Scene::Goals | Scene::Shop | Scene::Choose | Scene::Village => return Some("village".into()),
             Scene::Summary => return None,
-            Scene::Settings if matches!(self.set_from, Scene::Pick | Scene::Village) => return Some("village".into()),
+            Scene::Settings | Scene::Account if matches!(self.set_from, Scene::Pick | Scene::Village) => return Some("village".into()),
             _ => {}
         }
         // La Sentencia: nada en la animación hasta que aterriza; luego la suya.
@@ -361,6 +370,10 @@ impl Game {
             Scene::Shop => self.shop_step(i),
             Scene::Choose => self.choose_step(i),
             Scene::Village => self.village_step(i),
+            Scene::Account => self.acc_step(i),
+        }
+        if self.tick % 30 == 0 {
+            self.cloud_tick();
         }
     }
 
@@ -911,6 +924,12 @@ impl Game {
             2 if d != 0 || i.confirm => self.set.muted = !self.set.muted,
             3 if d != 0 || i.confirm => self.set.en = !self.set.en,
             4 if i.confirm => {
+                self.scene = Scene::Account;
+                self.sel = 0;
+                self.sfx("confirm");
+                return;
+            }
+            5 if i.confirm => {
                 self.leave_set();
                 return;
             }

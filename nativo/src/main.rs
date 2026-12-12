@@ -8,6 +8,7 @@
 mod audio;
 #[cfg(windows)]
 mod audio_win;
+mod cuenta;
 #[allow(dead_code)]
 mod datos;
 mod director;
@@ -19,6 +20,9 @@ mod mejoras;
 mod meta;
 mod modos;
 mod mons;
+mod nube;
+#[cfg(windows)]
+mod nube_win;
 mod progreso;
 mod tienda;
 mod village;
