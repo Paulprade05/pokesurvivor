@@ -1,0 +1,390 @@
+//! Menús de la partida (fase 4): elegir Pokémon, pausa, ajustes y resumen al caer.
+//! Sin Windows: la ventana (win.rs) sólo los dibuja y les pasa el mando; aquí se deciden y se prueban.
+
+use crate::audio::{Cmd, Sfx};
+use crate::datos::Datos;
+use crate::sim::{Input, World};
+use std::rc::Rc;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scene {
+    /// Elegir Pokémon (rejilla de STARTERS).
+    Pick,
+    Play,
+    Pause,
+    Settings,
+    /// Resumen de la partida al caer o abandonar.
+    Summary,
+}
+
+/// Opciones de Ajustes (volúmenes de 0 a 10, como los deslizadores de la web en pasos de 10 %).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Settings {
+    pub music: u8,
+    pub sfx: u8,
+    pub muted: bool,
+    pub en: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        // Los de audio.js (música 0,55 y efectos 0,7), redondeados.
+        Settings { music: 6, sfx: 7, muted: false, en: false }
+    }
+}
+
+/// Lo que se aplica a cada partida nueva (banderas de prueba de la línea de órdenes).
+#[derive(Clone, Debug, Default)]
+pub struct Flags {
+    pub god: bool,
+    pub boss_now: bool,
+    pub rift: bool,
+    pub enc: Option<String>,
+    pub moves: Vec<String>,
+}
+
+/// Resumen de la partida (game.js summary + lo del medidor).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Summary {
+    pub dex: u32,
+    pub secs: u32,
+    pub kills: u32,
+    pub level: u32,
+    pub bosses: u32,
+    pub coins: u32,
+    pub dmg: f32,
+    /// Abandonada desde la pausa (no «has caído»).
+    pub quit: bool,
+}
+
+/// Rejilla de la pantalla de elegir.
+pub const COLS: usize = 8;
+pub const PAUSE_N: usize = 4;
+pub const SET_N: usize = 5;
+pub const SUM_N: usize = 2;
+
+pub struct Game {
+    pub scene: Scene,
+    pub world: World,
+    pub datos: Rc<Datos>,
+    /// Elegido en la rejilla (índice de `datos.starters`).
+    pub pick: usize,
+    /// Fila marcada en pausa, ajustes o resumen.
+    pub sel: usize,
+    pub set: Settings,
+    /// Dónde vuelve Ajustes (pausa o elegir).
+    pub set_from: Scene,
+    pub flags: Flags,
+    pub sum: Summary,
+    /// Órdenes para el sonido (win.rs las vacía).
+    pub cmds: Vec<Cmd>,
+    /// Pasos dados (para animar los menús).
+    pub tick: u32,
+    seed: u32,
+}
+
+impl Game {
+    /// `start`: Pokémon con que empezar ya a jugar (sin pasar por elegir).
+    pub fn new(datos: Rc<Datos>, seed: u32, flags: Flags, start: Option<u32>) -> Self {
+        let first = datos.starters.first().copied().unwrap_or(25);
+        let dex = start.unwrap_or(first);
+        let pick = datos.starters.iter().position(|&d| d == dex).unwrap_or(0);
+        let world = World::new(seed, datos.clone(), dex);
+        let mut g = Game { scene: Scene::Pick, world, datos, pick, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, seed };
+        if let Some(d) = start {
+            g.start(d);
+        }
+        g
+    }
+
+    fn sfx(&mut self, n: &'static str) {
+        self.cmds.push(Cmd::Sfx(Sfx::new(n)));
+    }
+
+    /// Partida nueva con ese Pokémon y las banderas.
+    pub fn start(&mut self, dex: u32) {
+        self.seed = self.seed.wrapping_add(1);
+        let mut w = World::new(self.seed, self.datos.clone(), dex);
+        w.god = self.flags.god;
+        w.boss_now = self.flags.boss_now;
+        if self.flags.rift {
+            w.open_rift(300.0);
+        }
+        if let Some(e) = &self.flags.enc {
+            w.goto_encounter(e);
+        }
+        if !self.flags.moves.is_empty() {
+            w.set_moves(self.flags.moves.clone());
+        }
+        self.world = w;
+        self.scene = Scene::Play;
+        self.sel = 0;
+    }
+
+    fn vol(&mut self) {
+        let s = self.set;
+        self.cmds.push(Cmd::Vol { music: s.music as f32 / 10.0, sfx: s.sfx as f32 / 10.0, muted: s.muted });
+    }
+
+    /// Volúmenes de ahora (al arrancar el sonido).
+    pub fn vol_cmd(&self) -> Cmd {
+        Cmd::Vol { music: self.set.music as f32 / 10.0, sfx: self.set.sfx as f32 / 10.0, muted: self.set.muted }
+    }
+
+    fn end(&mut self, quit: bool) {
+        let w = &self.world;
+        self.sum = Summary { dex: w.player.dex, secs: w.time as u32, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: w.run_coins, dmg: w.dmg_dealt, quit };
+        self.scene = Scene::Summary;
+        self.sel = 0;
+    }
+
+    /// La canción de ahora (game.js): aldea en los menús de fuera; grieta, jefe o la del bioma en partida; al caer, ninguna.
+    pub fn music(&self) -> Option<String> {
+        let w = &self.world;
+        match self.scene {
+            Scene::Pick => return Some("village".into()),
+            Scene::Summary => return None,
+            Scene::Settings if self.set_from == Scene::Pick => return Some("village".into()),
+            _ => {}
+        }
+        if w.in_arena() {
+            return Some("rift".into());
+        }
+        if w.boss_alive() {
+            return Some("boss".into());
+        }
+        let bm = &w.datos.biome_music;
+        (!bm.is_empty()).then(|| bm[w.map.biome % bm.len()].clone())
+    }
+
+    /// Un paso (1/60 s) con lo pulsado.
+    pub fn step(&mut self, i: Input) {
+        self.tick = self.tick.wrapping_add(1);
+        match self.scene {
+            Scene::Pick => self.pick_step(i),
+            Scene::Play => {
+                // Pausa con P, Esc o Start (no con las cartas abiertas: allí Esc no hace nada).
+                if (i.pause || i.back) && self.world.offer.is_none() && !self.world.over {
+                    self.scene = Scene::Pause;
+                    self.sel = 0;
+                    self.sfx("pause");
+                    return;
+                }
+                self.world.step(Input { pause: false, back: false, ..i });
+                if self.world.over {
+                    self.end(false);
+                }
+            }
+            Scene::Pause => self.pause_step(i),
+            Scene::Settings => self.set_step(i),
+            Scene::Summary => self.sum_step(i),
+        }
+    }
+
+    fn pick_step(&mut self, i: Input) {
+        let n = self.datos.starters.len().max(1);
+        let old = self.pick;
+        if i.left {
+            self.pick = (self.pick + n - 1) % n;
+        }
+        if i.right {
+            self.pick = (self.pick + 1) % n;
+        }
+        if i.up && self.pick >= COLS {
+            self.pick -= COLS;
+        }
+        if i.down && self.pick + COLS < n {
+            self.pick += COLS;
+        }
+        if self.pick != old {
+            self.sfx("hover");
+        }
+        if i.pause {
+            // Start / P en elegir: Ajustes.
+            self.set_from = Scene::Pick;
+            self.scene = Scene::Settings;
+            self.sel = 0;
+            self.sfx("click");
+            return;
+        }
+        if i.confirm {
+            let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
+            self.sfx("confirm");
+            self.start(dex);
+        }
+    }
+
+    fn rows(&mut self, i: Input, n: usize) {
+        let old = self.sel;
+        if i.up {
+            self.sel = (self.sel + n - 1) % n;
+        }
+        if i.down {
+            self.sel = (self.sel + 1) % n;
+        }
+        if self.sel != old {
+            self.sfx("hover");
+        }
+    }
+
+    /// Continuar, Ajustes, Reiniciar run, Abandonar run.
+    fn pause_step(&mut self, i: Input) {
+        if i.pause || i.back {
+            self.scene = Scene::Play;
+            self.sfx("back");
+            return;
+        }
+        self.rows(i, PAUSE_N);
+        if !i.confirm {
+            return;
+        }
+        match self.sel {
+            0 => {
+                self.scene = Scene::Play;
+                self.sfx("click");
+            }
+            1 => {
+                self.set_from = Scene::Pause;
+                self.scene = Scene::Settings;
+                self.sel = 0;
+                self.sfx("click");
+            }
+            2 => {
+                let dex = self.datos.starters.get(self.pick).copied().unwrap_or(self.world.chosen);
+                self.sfx("confirm");
+                self.start(dex);
+            }
+            _ => {
+                self.sfx("back");
+                self.end(true);
+            }
+        }
+    }
+
+    /// Música, Efectos, Silencio, Idioma, Volver.
+    fn set_step(&mut self, i: Input) {
+        if i.back || i.pause {
+            self.leave_set();
+            return;
+        }
+        self.rows(i, SET_N);
+        let d = i.right as i32 - i.left as i32;
+        let before = self.set;
+        match self.sel {
+            0 => self.set.music = (self.set.music as i32 + d).clamp(0, 10) as u8,
+            1 => self.set.sfx = (self.set.sfx as i32 + d).clamp(0, 10) as u8,
+            2 if d != 0 || i.confirm => self.set.muted = !self.set.muted,
+            3 if d != 0 || i.confirm => self.set.en = !self.set.en,
+            4 if i.confirm => {
+                self.leave_set();
+                return;
+            }
+            _ => {}
+        }
+        if self.set != before {
+            self.vol();
+            self.sfx("select");
+        }
+    }
+
+    fn leave_set(&mut self) {
+        self.scene = self.set_from;
+        self.sel = if self.set_from == Scene::Pause { 1 } else { 0 };
+        self.sfx("back");
+    }
+
+    /// Otra vez (mismo Pokémon) o elegir otro.
+    fn sum_step(&mut self, i: Input) {
+        self.rows(i, SUM_N);
+        if i.back {
+            self.scene = Scene::Pick;
+            self.sfx("back");
+            return;
+        }
+        if !i.confirm {
+            return;
+        }
+        if self.sel == 0 {
+            let dex = self.datos.starters.get(self.pick).copied().unwrap_or(self.world.chosen);
+            self.sfx("confirm");
+            self.start(dex);
+        } else {
+            self.scene = Scene::Pick;
+            self.sfx("click");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::datos;
+
+    fn press(f: impl Fn(&mut Input)) -> Input {
+        let mut i = Input::default();
+        f(&mut i);
+        i
+    }
+
+    #[test]
+    fn elegir_jugar_pausar_y_volver() {
+        let d = Rc::new(datos::real());
+        assert!(d.starters.len() >= 20, "STARTERS: {}", d.starters.len());
+        let mut g = Game::new(d.clone(), 7, Flags::default(), None);
+        assert_eq!(g.scene, Scene::Pick);
+        assert_eq!(g.music().as_deref(), Some("village"));
+        g.step(press(|i| i.right = true));
+        g.step(press(|i| i.down = true));
+        assert_eq!(g.pick, 1 + COLS);
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Play);
+        assert_eq!(g.world.chosen, d.starters[1 + COLS]);
+        for _ in 0..60 {
+            g.step(Input::default());
+        }
+        let t = g.world.time;
+        g.step(press(|i| i.pause = true));
+        assert_eq!(g.scene, Scene::Pause);
+        for _ in 0..60 {
+            g.step(Input::default());
+        }
+        assert_eq!(g.world.time, t, "en pausa no corre el reloj");
+        // Ajustes: bajar la música manda el volumen.
+        g.step(press(|i| i.down = true));
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Settings);
+        g.cmds.clear();
+        g.step(press(|i| i.left = true));
+        assert_eq!(g.set.music, 5);
+        assert!(g.cmds.iter().any(|c| matches!(c, Cmd::Vol { .. })));
+        g.step(press(|i| i.back = true));
+        assert_eq!(g.scene, Scene::Pause);
+        // Abandonar: resumen y luego elegir.
+        for _ in 0..2 {
+            g.step(press(|i| i.down = true));
+        }
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Summary);
+        assert!(g.sum.quit);
+        assert_eq!(g.music(), None);
+        g.step(press(|i| i.down = true));
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Pick);
+    }
+
+    #[test]
+    fn al_caer_sale_el_resumen_y_otra_vez() {
+        let d = Rc::new(datos::real());
+        let mut g = Game::new(d, 9, Flags::default(), Some(4));
+        assert_eq!(g.scene, Scene::Play);
+        g.world.player.hp = 0.0;
+        g.step(Input::default());
+        assert_eq!(g.scene, Scene::Summary);
+        assert!(!g.sum.quit);
+        assert_eq!(g.sum.dex, g.world.player.dex);
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Play);
+        assert!(!g.world.over && g.world.time < 0.1);
+        assert_eq!(g.world.chosen, 4);
+    }
+}

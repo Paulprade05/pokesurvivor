@@ -138,6 +138,11 @@ pub struct Input {
     /// Hueco de ataque pulsado (1-4; 0 ninguno) y anterior / siguiente (-1 / +1).
     pub slot: u8,
     pub cycle: i8,
+    /// Para los menús: izquierda / derecha, atrás (Esc, B) y pausa (P, Start).
+    pub left: bool,
+    pub right: bool,
+    pub back: bool,
+    pub pause: bool,
 }
 
 /// Generador xorshift32: partidas reproducibles con la misma semilla.

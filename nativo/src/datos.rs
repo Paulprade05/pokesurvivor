@@ -268,6 +268,8 @@ pub struct Datos {
     /// Canciones (audio.js MUSIC) y la de cada bioma (BIOME_MUSIC).
     pub music: Value,
     pub biome_music: Vec<String>,
+    /// Pokémon para elegir al empezar (STARTERS, en su orden).
+    pub starters: Vec<u32>,
     /// Reglas de los pasivos por familia y tope de cantidad extra (`G.Moves.EXTRA_MAX`).
     pub pass_rules: HashMap<String, PassRule>,
     pub extra_max: f32,
@@ -505,7 +507,7 @@ impl Datos {
                 clear: a.get("clear").and_then(Value::as_f64).unwrap_or(0.0),
             })
             .collect();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect() };
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect() };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }

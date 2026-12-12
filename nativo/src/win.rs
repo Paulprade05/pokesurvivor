@@ -3,10 +3,11 @@
 
 use crate::datos::Datos;
 use crate::map;
+use crate::menu::{self, Game};
 use crate::meta::{self, Anim};
 use std::collections::HashMap;
 use std::rc::Rc;
-use crate::sim::{self, Input, V2, World};
+use crate::sim::{self, Input, V2};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -203,7 +204,8 @@ impl App {
         }
     }
 
-    fn draw(&mut self, w: &World, fps: f32) -> Result<()> {
+    fn draw(&mut self, game: &Game, fps: f32) -> Result<()> {
+        let w = &game.world;
         if self.gpu.is_none() {
             self.make_gpu()?;
         }
@@ -929,13 +931,7 @@ impl App {
                 }
             }
 
-            if w.over {
-                br.SetColor(&color(0.0, 0.0, 0.0, 0.6));
-                rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
-                br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
-                let t = if self.en { format!("Game over · {} KOs in {:02}:{:02}\nEnter / A for another", w.kills, secs / 60, secs % 60) } else { format!("Fin de la partida · {} KO en {:02}:{:02}\nIntro / A para otra", w.kills, secs / 60, secs % 60) };
-                rt.DrawText(&wide(&t), &self.text_big, &rect(0.0, ch / 2.0 - 60.0, cw, ch / 2.0 + 60.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
-            }
+            self.draw_menu(rt, br, game, cw, ch);
 
             if let Err(e) = rt.EndDraw(None, None) {
                 if e.code() == D2DERR_RECREATE_TARGET {
@@ -946,6 +942,183 @@ impl App {
             }
         }
         Ok(())
+    }
+}
+
+impl App {
+    /// Texto en una caja, con color.
+    #[allow(clippy::too_many_arguments)]
+    fn txt(&self, rt: &ID2D1HwndRenderTarget, br: &ID2D1SolidColorBrush, s: &str, f: &IDWriteTextFormat, r: D2D_RECT_F, c: (f32, f32, f32, f32)) {
+        unsafe {
+            br.SetColor(&color(c.0, c.1, c.2, c.3));
+            rt.DrawText(&wide(s), f, &r, br, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
+        }
+    }
+
+    /// Filas de un menú (pausa, ajustes, resumen) centradas a partir de `y0`; la marcada, con borde.
+    #[allow(clippy::too_many_arguments)]
+    fn menu_rows(&self, rt: &ID2D1HwndRenderTarget, br: &ID2D1SolidColorBrush, rows: &[String], sel: usize, cw: f32, y0: f32, danger: Option<usize>) {
+        let (rw, rh) = (420.0f32.min(cw - 40.0), 48.0);
+        let x0 = (cw - rw) / 2.0;
+        for (k, r) in rows.iter().enumerate() {
+            let y = y0 + k as f32 * (rh + 10.0);
+            let box_ = D2D1_ROUNDED_RECT { rect: rect(x0, y, x0 + rw, y + rh), radiusX: 10.0, radiusY: 10.0 };
+            unsafe {
+                br.SetColor(&color(0.10, 0.12, 0.18, 0.95));
+                rt.FillRoundedRectangle(&box_, br);
+                let c = if danger == Some(k) { (1.0, 0.45, 0.4) } else if k == sel { (1.0, 0.82, 0.25) } else { (0.45, 0.5, 0.6) };
+                br.SetColor(&color(c.0, c.1, c.2, 1.0));
+                rt.DrawRoundedRectangle(&box_, br, if k == sel { 4.0 } else { 1.5 }, None);
+            }
+            self.txt(rt, br, r, &self.text, rect(x0 + 20.0, y + 13.0, x0 + rw - 16.0, y + rh - 4.0), (1.0, 1.0, 1.0, 1.0));
+        }
+    }
+
+    fn poke_name(&self, d: &Datos, dex: u32) -> String {
+        let n = d.poke(dex).map(|p| p.name.clone()).unwrap_or_default();
+        d.tr(&n, self.en).to_string()
+    }
+
+    /// Pantallas de menú encima de la partida (fase 4).
+    fn draw_menu(&self, rt: &ID2D1HwndRenderTarget, br: &ID2D1SolidColorBrush, g: &Game, cw: f32, ch: f32) {
+        use crate::menu::Scene;
+        let en = self.en;
+        let d = &*g.datos;
+        let l = |es: &str, e: &str| -> String { if en { e.to_string() } else { es.to_string() } };
+        if g.scene == Scene::Play {
+            return;
+        }
+        unsafe {
+            br.SetColor(&color(0.02, 0.03, 0.06, if g.scene == Scene::Pick || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
+            rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
+        }
+        let white = (1.0, 1.0, 1.0, 1.0);
+        let soft = (0.8, 0.84, 0.92, 1.0);
+        let hint = |s: String| self.txt(rt, br, &s, &self.text_small, rect(0.0, ch - 40.0, cw, ch - 12.0), (0.7, 0.74, 0.82, 1.0));
+        let center = |f: &IDWriteTextFormat| unsafe {
+            let _ = f.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        };
+        let left = |f: &IDWriteTextFormat| unsafe {
+            let _ = f.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        };
+        match g.scene {
+            Scene::Pick => {
+                self.txt(rt, br, &l("Elige tu Pokémon", "Choose your Pokémon"), &self.text_big, rect(0.0, 24.0, cw, 70.0), white);
+                let n = d.starters.len();
+                let rows = n.div_ceil(menu::COLS);
+                let cell = ((cw - 80.0) / menu::COLS as f32).min((ch - 260.0) / rows as f32).min(130.0);
+                let x0 = (cw - cell * menu::COLS as f32) / 2.0;
+                let y0 = 90.0;
+                center(&self.text_small);
+                for (k, &dex) in d.starters.iter().enumerate() {
+                    let (cx, cy) = (x0 + (k % menu::COLS) as f32 * cell, y0 + (k / menu::COLS) as f32 * cell);
+                    let sel = k == g.pick;
+                    let box_ = D2D1_ROUNDED_RECT { rect: rect(cx + 4.0, cy + 4.0, cx + cell - 4.0, cy + cell - 4.0), radiusX: 10.0, radiusY: 10.0 };
+                    let typ = d.poke(dex).and_then(|p| p.types.first().cloned()).unwrap_or_default();
+                    let (r, gg, b) = tcol(d, &typ);
+                    unsafe {
+                        br.SetColor(&color(r * 0.25, gg * 0.25, b * 0.25, 0.95));
+                        rt.FillRoundedRectangle(&box_, br);
+                        br.SetColor(&color(if sel { 1.0 } else { r }, if sel { 0.82 } else { gg }, if sel { 0.25 } else { b }, 1.0));
+                        rt.DrawRoundedRectangle(&box_, br, if sel { 4.0 } else { 1.5 }, None);
+                    }
+                    if let Some(sp) = self.sprites.get(&dex) {
+                        if let Some(bmp) = &sp.bmp {
+                            let a = sp.anim;
+                            let f = if sel { (g.tick / a.dur.max(1)) % a.frames } else { 0 };
+                            let src = rect((f * a.w) as f32, 0.0, ((f + 1) * a.w) as f32, a.h as f32);
+                            let z = ((cell - 34.0) / a.h.max(a.w) as f32).floor().max(1.0);
+                            let (sw, sh) = (a.w as f32 * z, a.h as f32 * z);
+                            let (sx, sy) = (cx + (cell - sw) / 2.0, cy + 6.0 + (cell - 30.0 - sh) / 2.0);
+                            unsafe { rt.DrawBitmap(bmp, Some(&rect(sx, sy, sx + sw, sy + sh)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src)) };
+                        }
+                    }
+                    self.txt(rt, br, &self.poke_name(d, dex), &self.text_small, rect(cx, cy + cell - 28.0, cx + cell, cy + cell - 6.0), white);
+                }
+                left(&self.text_small);
+                // Ficha del marcado: tipos y su primer ataque.
+                if let Some(&dex) = d.starters.get(g.pick) {
+                    let p = d.poke(dex);
+                    let types: Vec<String> = p.map(|p| p.types.iter().map(|t| sim::type_label(t, en)).collect()).unwrap_or_default();
+                    let mv = d.start_move.get(&dex).and_then(|id| d.mv(id)).map(|m| d.tr(&m.name, en).to_string()).unwrap_or_default();
+                    let y = y0 + rows as f32 * cell + 16.0;
+                    center(&self.text);
+                    let info = format!("{} · {} · {} {}", self.poke_name(d, dex), types.join(" / "), l("empieza con", "starts with"), mv);
+                    self.txt(rt, br, &info, &self.text, rect(0.0, y, cw, y + 28.0), soft);
+                    left(&self.text);
+                }
+                center(&self.text_small);
+                hint(l("Flechas / cruceta: elegir · Intro / A: jugar · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · P / Start: settings"));
+                left(&self.text_small);
+            }
+            Scene::Pause => {
+                let w = &g.world;
+                let s = w.time as u32;
+                self.txt(rt, br, &l("Pausa", "Paused"), &self.text_big, rect(0.0, ch * 0.18, cw, ch * 0.18 + 46.0), white);
+                center(&self.text);
+                let info = format!("{} · {:02}:{:02} · {} {} · {} KO", self.poke_name(d, w.player.dex), s / 60, s % 60, l("Nv.", "Lv."), w.player.level, w.kills);
+                self.txt(rt, br, &info, &self.text, rect(0.0, ch * 0.18 + 52.0, cw, ch * 0.18 + 80.0), soft);
+                left(&self.text);
+                let rows = [l("Continuar", "Resume"), l("Ajustes", "Settings"), l("Reiniciar run", "Restart run"), l("Abandonar run", "Quit run")];
+                self.menu_rows(rt, br, &rows, g.sel, cw, ch * 0.18 + 100.0, Some(3));
+                center(&self.text_small);
+                hint(l("Intro / A: elegir · Esc / B / Start: seguir jugando", "Enter / A: select · Esc / B / Start: back to the game"));
+                left(&self.text_small);
+            }
+            Scene::Settings => {
+                self.txt(rt, br, &l("Ajustes", "Settings"), &self.text_big, rect(0.0, ch * 0.18, cw, ch * 0.18 + 46.0), white);
+                let bar = |v: u8| format!("{}{} {} %", "■".repeat(v as usize), "□".repeat(10 - v as usize), v as u32 * 10);
+                let s = g.set;
+                let onoff = |b: bool| if b { l("sí", "on") } else { l("no", "off") };
+                let rows = [
+                    format!("{}   {}", l("Música", "Music"), bar(s.music)),
+                    format!("{}   {}", l("Efectos", "Effects"), bar(s.sfx)),
+                    format!("{}   {}", l("Silencio", "Mute"), onoff(s.muted)),
+                    format!("{}   {}", l("Idioma", "Language"), if s.en { "English" } else { "Español" }),
+                    l("Volver", "Back"),
+                ];
+                self.menu_rows(rt, br, &rows, g.sel, cw, ch * 0.18 + 70.0, None);
+                center(&self.text_small);
+                hint(l("Izquierda / derecha: cambiar · Esc / B: volver", "Left / right: change · Esc / B: back"));
+                left(&self.text_small);
+            }
+            Scene::Summary => {
+                let m = &g.sum;
+                let title = match (m.quit, en) {
+                    (true, false) => "Run abandonada",
+                    (true, true) => "Run abandoned",
+                    (false, false) => "Has caído…",
+                    (false, true) => "You fainted…",
+                };
+                self.txt(rt, br, &l("Resumen de la partida", "Run summary"), &self.text, rect(0.0, ch * 0.12, cw, ch * 0.12 + 26.0), (1.0, 0.82, 0.25, 1.0));
+                self.txt(rt, br, title, &self.text_big, rect(0.0, ch * 0.12 + 28.0, cw, ch * 0.12 + 74.0), white);
+                if let Some(sp) = self.sprites.get(&m.dex) {
+                    if let Some(bmp) = &sp.bmp {
+                        let a = sp.anim;
+                        let src = rect(0.0, 0.0, a.w as f32, a.h as f32);
+                        let z = 3.0;
+                        let (sw, sh) = (a.w as f32 * z, a.h as f32 * z);
+                        let (sx, sy) = ((cw - sw) / 2.0, ch * 0.12 + 80.0);
+                        unsafe { rt.DrawBitmap(bmp, Some(&rect(sx, sy, sx + sw, sy + sh)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src)) };
+                    }
+                }
+                let y = ch * 0.12 + 190.0;
+                center(&self.text);
+                let lines = [
+                    format!("{} · {} {}", self.poke_name(d, m.dex), l("Nv.", "Lv."), m.level),
+                    format!("{} {:02}:{:02}", l("Tiempo", "Time"), m.secs / 60, m.secs % 60),
+                    format!("{} {} · {} {}", m.kills, l("derrotados", "defeated"), m.bosses, l("jefes", "bosses")),
+                    format!("{} {} · {} {:.0}", m.coins, l("monedas", "coins"), l("daño hecho", "damage dealt"), m.dmg),
+                ];
+                for (k, t) in lines.iter().enumerate() {
+                    self.txt(rt, br, t, &self.text, rect(0.0, y + k as f32 * 28.0, cw, y + k as f32 * 28.0 + 26.0), soft);
+                }
+                left(&self.text);
+                let rows = [l("Otra vez", "Play again"), l("Elegir otro Pokémon", "Choose another Pokémon")];
+                self.menu_rows(rt, br, &rows, g.sel, cw, y + 130.0, None);
+            }
+            Scene::Play => {}
+        }
     }
 }
 
@@ -972,6 +1145,10 @@ fn key(vk: u8) -> bool {
 struct Held {
     up: bool,
     down: bool,
+    left: bool,
+    right: bool,
+    back: bool,
+    pause: bool,
     confirm: bool,
     open: bool,
     slot: u8,
@@ -986,9 +1163,11 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
     if unsafe { GetForegroundWindow() } == hwnd {
         if key(b'A') || key(VK_LEFT.0 as u8) {
             mv.x -= 1.0;
+            h.left = true;
         }
         if key(b'D') || key(VK_RIGHT.0 as u8) {
             mv.x += 1.0;
+            h.right = true;
         }
         if key(b'W') || key(VK_UP.0 as u8) {
             mv.y -= 1.0;
@@ -1000,6 +1179,8 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
         }
         h.confirm |= key(VK_RETURN.0 as u8) || key(VK_SPACE.0 as u8);
         h.open |= key(b'F');
+        h.back |= key(VK_ESCAPE.0 as u8) || key(VK_BACK.0 as u8);
+        h.pause |= key(b'P');
         for k in 0..4u8 {
             if key(b'1' + k) || key(VK_NUMPAD1.0 as u8 + k) {
                 h.slot = k + 1;
@@ -1022,12 +1203,16 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
         mv.y -= dz(gp.sThumbLY);
         h.up |= gp.sThumbLY > 20000;
         h.down |= gp.sThumbLY < -20000;
+        h.left |= gp.sThumbLX < -20000;
+        h.right |= gp.sThumbLX > 20000;
         let b = gp.wButtons.0;
         if b & XINPUT_GAMEPAD_DPAD_LEFT.0 != 0 {
             mv.x -= 1.0;
+            h.left = true;
         }
         if b & XINPUT_GAMEPAD_DPAD_RIGHT.0 != 0 {
             mv.x += 1.0;
+            h.right = true;
         }
         if b & XINPUT_GAMEPAD_DPAD_UP.0 != 0 {
             mv.y -= 1.0;
@@ -1037,7 +1222,9 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
             mv.y += 1.0;
             h.down = true;
         }
-        h.confirm |= b & (XINPUT_GAMEPAD_START.0 | XINPUT_GAMEPAD_A.0) != 0;
+        h.confirm |= b & XINPUT_GAMEPAD_A.0 != 0;
+        h.pause |= b & XINPUT_GAMEPAD_START.0 != 0;
+        h.back |= b & XINPUT_GAMEPAD_B.0 != 0;
         h.open |= b & (XINPUT_GAMEPAD_A.0 | XINPUT_GAMEPAD_X.0) != 0;
         // LB / RB (o LT / RT): ataque anterior / siguiente.
         h.prev |= b & XINPUT_GAMEPAD_LEFT_SHOULDER.0 != 0 || gp.bLeftTrigger > 120;
@@ -1045,7 +1232,7 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
     }
     let slot = if h.slot != prev.slot { h.slot } else { 0 };
     let cycle = (h.next && !prev.next) as i8 - (h.prev && !prev.prev) as i8;
-    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open, slot, cycle };
+    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open, slot, cycle, left: h.left && !prev.left, right: h.right && !prev.right, back: h.back && !prev.back, pause: h.pause && !prev.pause };
     *prev = h;
     input
 }
@@ -1054,8 +1241,6 @@ pub fn run() -> Result<()> {
     let root = meta::find_root().ok_or_else(|| Error::new(E_FAIL, "No encuentro la carpeta del juego (assets/pokemon y js/data). Abre el .exe desde el repositorio."))?;
     let meta_src = std::fs::read_to_string(root.join("js/data/sprites-meta.js")).map_err(|e| Error::new(E_FAIL, e.to_string()))?;
     let datos = Datos::load(&root.join("nativo/datos/juego.json")).map_err(|e| Error::new(E_FAIL, e))?;
-    // Pikachu de momento; elegir Pokémon llega con los menús (fase 4).
-    const START: u32 = 25;
 
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
@@ -1116,33 +1301,40 @@ pub fn run() -> Result<()> {
         // Todas las hojas de la horda y los jefes, ya al empezar (cargarlas al salir cada uno daba tirones).
         app.make_gpu()?;
         // Tu línea entera (empiezas en la primera fase y evolucionas en partida).
-        for dex in datos.evo_family(START) {
-            app.ensure_sprite(dex);
+        // Las líneas enteras de los que se pueden elegir (empiezas en la primera fase y evolucionas en partida).
+        for &s in &datos.starters {
+            for dex in datos.evo_family(s) {
+                app.ensure_sprite(dex);
+            }
         }
         for dex in datos.cast.iter().flat_map(|t| t.list.iter().flat_map(|f| [f.dex, f.minion]).filter(|&d| d > 0)).chain(datos.bosses.iter().map(|b| b.foe.dex)) {
             app.ensure_sprite(dex);
         }
-        let mut world = World::new(1, Rc::new(datos), START);
-        // Para probar: `--prueba` (no le entra daño), `--jefe`, `--grieta`, `--encuentro tipo` y `--ataques id1,id2` (empieza con esos, hasta 4).
+        // Para probar: `--prueba` (no le entra daño), `--jefe`, `--grieta`, `--encuentro tipo`, `--ataques id1,id2` (hasta 4)
+        // y `--pokemon N`. Con cualquiera de ellos se empieza a jugar ya (sin elegir), con Pikachu si no se dice otro.
         let args: Vec<String> = std::env::args().collect();
-        world.god = args.iter().any(|a| a == "--prueba");
-        // `--jefe`: el primer jefe sale a los 3 s.
-        world.boss_now = args.iter().any(|a| a == "--jefe");
-        // `--grieta`: se abre una grieta al empezar (como la del minuto 5).
-        if args.iter().any(|a| a == "--grieta") {
-            world.open_rift(300.0);
-        }
-        // `--encuentro tienda`: empiezas al lado de ese encuentro (templo, reto, maldito, tienda, smeargle, porygon) con 3000 monedas.
-        if let Some(i) = args.iter().position(|a| a == "--encuentro") {
-            world.goto_encounter(args.get(i + 1).map(String::as_str).unwrap_or("tienda"));
-        }
-        if let Some(i) = args.iter().position(|a| a == "--ataques") {
-            if let Some(list) = args.get(i + 1) {
-                world.set_moves(list.split(',').map(|x| x.trim().to_string()).collect());
+        let after = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned());
+        let flags = menu::Flags {
+            god: args.iter().any(|a| a == "--prueba"),
+            boss_now: args.iter().any(|a| a == "--jefe"),
+            rift: args.iter().any(|a| a == "--grieta"),
+            enc: args.iter().any(|a| a == "--encuentro").then(|| after("--encuentro").unwrap_or_else(|| "tienda".into())),
+            moves: after("--ataques").map(|l| l.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(),
+        };
+        let direct = flags.god || flags.boss_now || flags.rift || flags.enc.is_some() || !flags.moves.is_empty();
+        let start = after("--pokemon").and_then(|x| x.parse().ok()).or(direct.then_some(25));
+        if let Some(d) = start {
+            for dex in datos.evo_family(d) {
+                app.ensure_sprite(dex);
             }
         }
+        let mut game = Game::new(Rc::new(datos), 1, flags, start);
+        game.set.en = app.en;
         // Sonido (fase 3): si no hay salida de audio, se juega sin él.
-        let audio = crate::audio_win::Audio::start(world.datos.music.clone());
+        let audio = crate::audio_win::Audio::start(game.datos.music.clone());
+        if let Some(au) = &audio {
+            au.send(game.vol_cmd());
+        }
         let mut track: Option<String> = None;
         let mut held = Held::default();
         let mut acc = 0.0f32;
@@ -1164,25 +1356,36 @@ pub fn run() -> Result<()> {
             // Lo recién pulsado vale para un solo paso (si no, una carta se elegiría dos veces).
             let mut input = read_input(hwnd, &mut held);
             while acc >= sim::DT {
-                world.step(input);
+                game.step(input);
                 input.up = false;
                 input.down = false;
                 input.confirm = false;
+                input.left = false;
+                input.right = false;
+                input.back = false;
+                input.pause = false;
+                input.slot = 0;
+                input.cycle = 0;
                 acc -= sim::DT;
             }
+            app.en = game.set.en;
             if let Some(au) = &audio {
-                for x in world.sounds.drain(..) {
+                for c in game.cmds.drain(..) {
+                    au.send(c);
+                }
+                for x in game.world.sounds.drain(..) {
                     au.send(crate::audio::Cmd::Sfx(x));
                 }
-                let want = music_for(&world);
+                let want = game.music();
                 if want != track {
                     track = want.clone();
                     au.send(crate::audio::Cmd::Music(want));
                 }
             } else {
-                world.sounds.clear();
+                game.cmds.clear();
+                game.world.sounds.clear();
             }
-            app.draw(&world, fps)?; // EndDraw espera al vsync
+            app.draw(&game, fps)?; // EndDraw espera al vsync
             fps_n += 1;
             let el = fps_t.elapsed().as_secs_f32();
             if el >= 0.5 {
@@ -1192,21 +1395,6 @@ pub fn run() -> Result<()> {
             }
         }
     }
-}
-
-/// La canción de ahora (game.js): grieta, jefe o la del bioma; al perder, ninguna.
-fn music_for(w: &World) -> Option<String> {
-    if w.over {
-        return None;
-    }
-    if w.in_arena() {
-        return Some("rift".into());
-    }
-    if w.boss_alive() {
-        return Some("boss".into());
-    }
-    let bm = &w.datos.biome_music;
-    (!bm.is_empty()).then(|| bm[w.map.biome % bm.len()].clone())
 }
 
 /// Nombre, aviso y color de cada clima (weather.js KINDS).

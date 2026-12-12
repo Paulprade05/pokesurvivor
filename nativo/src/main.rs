@@ -11,6 +11,7 @@ mod audio_win;
 mod datos;
 mod director;
 mod map;
+mod menu;
 mod meta;
 mod sim;
 #[cfg(windows)]
