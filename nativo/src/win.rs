@@ -458,7 +458,7 @@ impl App {
                 .filter(|e| !e.ai.as_ref().is_some_and(|a| a.sg.hidden))
                 .map(|e| {
                     let lift = e.ai.as_ref().map(|a| a.lift()).unwrap_or(0.0) + e.st_lift();
-                    (e.pos.y, e.dex, e.pos, e.face, true, e.flash, if e.boss { 1.6 } else if e.elite { 1.2 } else { 1.0 }, lift)
+                    (e.pos.y, e.dex, e.pos, e.face, true, e.flash, if e.boss { 1.6 } else if e.champ { 1.5 } else if e.elite { 1.2 } else { 1.0 }, lift)
                 })
                 .collect();
             order.push((w.player.pos.y, w.player.dex, w.player.pos, w.player.face, w.player.moving, w.player.hurt, 1.0, 0.0));
@@ -616,12 +616,19 @@ impl App {
             }
 
             // Vida de los enemigos tocados.
-            for e in w.enemies.iter().filter(|e| e.hp < e.hp_max) {
+            // Los campeones: barra siempre a la vista, más larga y naranja (y un aura debajo).
+            for e in w.enemies.iter().filter(|e| e.champ) {
                 let s = to_screen(e.pos);
-                let wbar = 20.0 * zoom;
+                let rr = e.r * 1.6 * zoom;
+                br.SetColor(&color(1.0, 0.48, 0.18, 0.28));
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - rr, s.y - rr * 0.5, s.x + rr, s.y + rr * 0.5), radiusX: rr, radiusY: rr * 0.5 }, br);
+            }
+            for e in w.enemies.iter().filter(|e| e.hp < e.hp_max || e.champ) {
+                let s = to_screen(e.pos);
+                let wbar = if e.champ { 50.0 } else { 20.0 } * zoom;
                 br.SetColor(&color(0.0, 0.0, 0.0, 0.6));
                 rt.FillRectangle(&rect(s.x - wbar / 2.0, s.y + 3.0 * zoom, s.x + wbar / 2.0, s.y + 5.0 * zoom), br);
-                br.SetColor(&color(0.9, 0.25, 0.25, 1.0));
+                br.SetColor(&if e.champ { color(1.0, 0.6, 0.24, 1.0) } else { color(0.9, 0.25, 0.25, 1.0) });
                 rt.FillRectangle(&rect(s.x - wbar / 2.0, s.y + 3.0 * zoom, s.x - wbar / 2.0 + wbar * (e.hp / e.hp_max).max(0.0), s.y + 5.0 * zoom), br);
             }
 

@@ -946,11 +946,10 @@ impl World {
                 e.hp_max = (e.hp_max * hp_k).round();
                 e.dmg *= 1.25;
                 e.xp = (e.xp * 1.6).round();
-                // (El campeón de la web aún no está: el último sale con el doble de vida.)
-                if champ && i == n - 1 {
-                    e.hp_max *= 2.0;
-                }
                 e.hp = e.hp_max;
+                if champ && i == n - 1 {
+                    make_champ(&mut e);
+                }
             }
             self.fx(FxKind::Ring { r0: 4.0, r: 36.0 }, pos, 0.4, if plain { "electric" } else { "fire" });
             self.enemies.push(e);

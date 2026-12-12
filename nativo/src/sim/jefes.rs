@@ -836,7 +836,7 @@ impl World {
     }
 
     /// Esbirros del elenco de ahora alrededor de `pos` (Spawner.minions: vida ×0,6, experiencia ×0,5).
-    fn minions(&mut self, pos: V2, n: usize) -> Vec<u32> {
+    pub(super) fn minions(&mut self, pos: V2, n: usize) -> Vec<u32> {
         let mut out = vec![];
         let c = self.datos.curve_at(self.time);
         if self.enemies.len() as f32 >= c.cap + 30.0 {

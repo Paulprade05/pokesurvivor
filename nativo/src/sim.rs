@@ -413,6 +413,8 @@ pub struct Enemy {
     /// Legendario de la grieta (grieta.rs): el tipo le cuenta la mitad (legK) y su firma pega ×2,4.
     pub legend: bool,
     pub elite: bool,
+    /// Campeón: más grande, ×3,5 de vida, ×1,35 de daño y ×4 de experiencia (desde el minuto 8).
+    pub champ: bool,
     /// Radio del cuerpo.
     pub r: f32,
     /// Lo que le entra de cada golpe (director: la parte de su vida que va como «defensa»).
@@ -805,6 +807,22 @@ pub const BIOME_EVERY: f32 = 240.0;
 
 pub const PLAYER_R: f32 = 12.0;
 pub const ENEMY_R: f32 = 12.0;
+const CHAMP_FROM: f32 = 480.0;
+
+/// Campeón (makeChamp): más grande, ×3,5 de vida, ×1,35 de daño, ×4 de experiencia y algo más lento.
+pub fn make_champ(e: &mut Enemy) {
+    if e.champ || e.boss {
+        return;
+    }
+    e.champ = true;
+    e.r *= 1.5;
+    e.hp_max = (e.hp_max * 3.5).round();
+    e.hp = e.hp_max;
+    e.dmg *= 1.35;
+    e.xp = (e.xp * 4.0).round();
+    e.speed *= 0.92;
+}
+
 /// Salen justo fuera de la vista (unas 15 casillas de alto a la vista).
 const SPAWN_R: f32 = 560.0;
 const BOSS_R: f32 = 22.0;
@@ -1181,6 +1199,7 @@ impl World {
     fn tick_bosses(&mut self) {
         let mut say = None;
         let mut pushes = vec![];
+        let mut calls: Vec<V2> = vec![];
         for e in &mut self.enemies {
             let Some(b) = e.bs.as_mut() else { continue };
             if b.phase_t > 0.0 {
@@ -1228,6 +1247,10 @@ impl World {
                         ai.enrage();
                     }
                     say = Some(Banner::Fury(name));
+                    // Los legendarios llaman a 3-4 esbirros.
+                    if e.legend {
+                        calls.push(e.pos);
+                    }
                 } else {
                     say = Some(Banner::Phase(name));
                 }
@@ -1239,6 +1262,10 @@ impl World {
         }
         for p in pushes {
             self.sig_phase(p);
+        }
+        for p in calls {
+            let n = 3 + self.rng.below(2);
+            self.minions(p, n);
         }
         if let Some(b) = say {
             self.banner = Some((b, 2.2));
@@ -1346,6 +1373,19 @@ impl World {
                 e.dmg *= 1.25;
                 e.xp = (e.xp * 1.6).round();
             }
+            // Campeón: del 1 % en el minuto 8 (efectivo) al 6,5 %; como mucho 2 vivos (3 desde el 12, 4 desde el 18).
+            let support = matches!(f.behavior.as_str(), "healer" | "shielder" | "summoner" | "bomber" | "runner");
+            let chance = if c.eff < CHAMP_FROM { 0.0 } else { (0.01 + (c.eff - CHAMP_FROM) / 24000.0).min(0.065) };
+            let max = if c.eff < 720.0 {
+                2
+            } else if c.eff < 1080.0 {
+                3
+            } else {
+                4
+            };
+            if !support && self.rng.next_f32() < chance && self.enemies.iter().filter(|e| e.champ).count() < max {
+                make_champ(&mut e);
+            }
             if self.ev_golden() {
                 eventos::make_golden(&mut e);
             }
@@ -1399,6 +1439,7 @@ impl World {
             boss: false,
             legend: false,
             elite: false,
+            champ: false,
             r: ENEMY_R,
             def_k: self.dir.def_k(),
             hit_t0: None,
@@ -1568,7 +1609,7 @@ impl World {
         let mut drops = vec![];
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
             self.gems.push(Gem { pos: e.pos, xp: e.xp, pulled: false, kind: Pick::Xp });
-            drops.push((e.pos, e.boss, e.legend, e.fa.golden, (e.fa.behavior == "thief").then_some(e.dex == 1000)));
+            drops.push((e.pos, e.boss, e.legend, e.fa.golden, (e.fa.behavior == "thief").then_some(e.dex == 1000), e.champ));
             if e.boss && !e.legend {
                 self.bosses_down += 1;
             }
@@ -1578,8 +1619,15 @@ impl World {
         }
         self.enemies.retain(|e| e.hp > 0.0);
         self.kills += (before - self.enemies.len()) as u32;
-        for (at, boss, legend, golden, thief) in drops {
+        for (at, boss, legend, golden, thief, champ) in drops {
             self.kill_drops(at, boss, legend);
+            // Campeón: tres montones de monedas.
+            if champ {
+                for _ in 0..3 {
+                    let p = V2::new(at.x + self.rand(-20.0, 20.0), at.y + self.rand(-14.0, 14.0));
+                    self.gems.push(Gem { pos: p, xp: 0.0, pulled: false, kind: Pick::Coin(3) });
+                }
+            }
             self.ev_drops(at, golden, thief);
         }
     }
@@ -1876,6 +1924,7 @@ mod tests {
             boss: false,
             legend: false,
             elite: false,
+            champ: false,
             r: ENEMY_R,
             def_k: 1.0,
             hit_t0: None,
