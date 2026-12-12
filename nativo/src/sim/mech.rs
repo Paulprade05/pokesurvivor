@@ -75,7 +75,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)).or_else(|| self.cast_siniestro(c, target)).or_else(|| self.cast_normal(c, target)).or_else(|| self.cast_fuego(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)).or_else(|| self.cast_siniestro(c, target)).or_else(|| self.cast_normal(c, target)).or_else(|| self.cast_fuego(c, target)).or_else(|| self.cast_agua(c, target)),
         }
     }
 
@@ -152,6 +152,7 @@ impl World {
             "coin" => self.coin_upd(p),
             "swift" => self.normal_shot_upd(p),
             "wisp" | "pyro" => self.fuego_shot_upd(p),
+            "bub" | "bwave" | "cannon" | "wsh" => self.agua_shot_upd(p),
             "dpk" => {
                 if mx.a == 0.0 {
                     mx.a = self.uq_val("dp_g");
@@ -172,6 +173,8 @@ impl World {
             "stone" if mx.d == 0.0 => self.stone_at(&s.c, s.pos, s.r, s.dmg),
             "gem" => self.gem_end(&s.c, s.pos, &mx),
             "head" => self.head_end(&s.c, s.pos, &mx),
+            "bwave" => self.float_bubble(s),
+            "cannon" if mx.d == 0.0 => self.cannon_burst(&s.c, s.pos, s.dmg),
             _ => {}
         }
     }
@@ -184,6 +187,7 @@ impl World {
             "aura-sphere" => p.mx.as_ref().map(World::trav_k).unwrap_or(1.0),
             "rollout" => p.mx.as_ref().map(|m| m.a.max(1.0)).unwrap_or(1.0),
             "dragon-breath" => World::breath_k(p),
+            "water-shuriken" => self.wsh_k(p, ei),
             _ => 1.0,
         }
     }
@@ -216,7 +220,7 @@ impl World {
                 self.mist_at(&c, at);
             }
             _ => {
-                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei) && !self.dragon_shot_hit(p, ei) && !self.hada_shot_hit(p, ei) && !self.siniestro_shot_hit(p, ei) && !self.normal_shot_hit(p, ei) && !self.fuego_shot_hit(p, ei);
+                let _ = !self.veneno_shot_hit(p, ei) && !self.tierra_shot_hit(&c, ei) && !self.volador_shot_hit(p, ei) && !self.bicho_shot_hit(p, ei) && !self.lucha_shot_hit(p, ei) && !self.roca_shot_hit(p, ei) && !self.fantasma_shot_hit(p, ei) && !self.dragon_shot_hit(p, ei) && !self.hada_shot_hit(p, ei) && !self.siniestro_shot_hit(p, ei) && !self.normal_shot_hit(p, ei) && !self.fuego_shot_hit(p, ei) && !self.agua_shot_hit(p, ei);
             }
         }
     }
@@ -225,12 +229,16 @@ impl World {
     pub(super) fn mech_k(&self, c: &Cast, ei: usize, _base: f32) -> f32 {
         match c.id.as_str() {
             "twister" if World::flies(&self.enemies[ei]) => 1.5,
+            "whirlpool" if c.evolved && self.enemies[ei].hp < self.enemies[ei].hp_max * 0.5 => 2.0,
             _ => self.hada_k(c, ei) * self.acero_k(c) * self.siniestro_k(c, ei) * self.normal_k(c, ei),
         }
     }
 
     /// Crítico de más (M.crit): ≥ 1 seguro; si no, probabilidad que se suma.
     pub(super) fn mech_crit(&self, c: &Cast, ei: usize) -> f32 {
+        if c.id == "water-shuriken" && c.evolved {
+            return 1.0;
+        }
         c.num("crit2", 0.0) + self.siniestro_crit(c, ei)
     }
 
@@ -251,6 +259,15 @@ impl World {
         let out = match mx.tag {
             "later" => false,
             "zone" => self.zone_upd(f, &mut mx),
+            "bpop" => self.bpop_upd(f, &mut mx),
+            "surf" => self.surf_upd(f, &mut mx),
+            "jet" => self.jet_upd(f, &mut mx),
+            "aring" => self.aring_upd(f, &mut mx),
+            "fbub" => self.fbub_upd(f, &mut mx),
+            "atail" => self.atail_upd(f, &mut mx),
+            "wpool" => self.wpool_upd(f, &mut mx),
+            "wburst" => self.wburst_upd(f, &mut mx),
+            "wfall" => self.wfall_upd(f, &mut mx),
             "flame" => self.flame_upd(f, &mut mx),
             "cage" => self.cage_upd(f, &mut mx),
             "hwave" => self.hwave_upd(f, &mut mx),
@@ -583,6 +600,7 @@ impl World {
                     self.siniestro_looks(f, mx, out);
                     self.normal_looks(f, mx, fade, out);
                     self.fuego_looks(f, mx, fade, out);
+                    self.agua_looks(f, mx, fade, out);
                     World::zone_looks(f, mx, fade, out);
                 }
             }

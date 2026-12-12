@@ -46,6 +46,7 @@ mod mech_siniestro;
 mod mech_normal;
 mod mech_zona;
 mod mech_fuego;
+mod mech_agua;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -573,6 +574,8 @@ pub struct World {
     pub voice_cnt: std::collections::HashMap<u32, u32>,
     /// Llamas de Fuego Fatuo pegadas.
     pub stuck: Vec<mech_fuego::Stuck>,
+    /// Ráfagas de Shuriken de Agua: (grupo, blanco, todos al mismo, golpes, cuántos).
+    pub bursts: Vec<(u32, u32, bool, u32, u32)>,
 }
 
 /// Lo que dice el aviso grande.
@@ -712,6 +715,7 @@ impl World {
             tossed: vec![],
             voice_cnt: Default::default(),
             stuck: vec![],
+            bursts: vec![],
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),

@@ -1307,6 +1307,8 @@ impl World {
                             let dir = if s.knock_up > 0.0 { V2::new(0.0, -1.0) } else if e.pos.x >= cpos.x { V2::new(1.0, 0.0) } else { V2::new(-1.0, 0.0) };
                             self.hit(ei, f.dmg, &c, dir, s.knock);
                         }
+                        let first = *k == 1 && j == 0;
+                        self.column_strike(&c, cpos, *w, *h, first);
                     }
                 }
                 false
