@@ -72,14 +72,14 @@ impl World {
     }
 
     /// Invulnerable un momento al embestir (invul: menos si embistes seguido).
-    fn invul3(&mut self, t: f32) {
+    pub(super) fn invul3(&mut self, t: f32) {
         let gap = self.player.dash_at.map(|a| self.time - a).unwrap_or(1.0);
         self.player.dash_at = Some(self.time);
         self.player.iframe = self.player.iframe.max(t.min(gap * 0.6));
     }
 
     /// Lo que puedes avanzar desde tu sitio hacia `a` hasta `max` sin chocar (pathLen).
-    fn path_len3(&self, a: f32, max: f32) -> f32 {
+    pub(super) fn path_len3(&self, a: f32, max: f32) -> f32 {
         let (from, dir) = (self.player.pos, V2::from_angle(a));
         let mut len = 0.0;
         let mut d = 8.0;

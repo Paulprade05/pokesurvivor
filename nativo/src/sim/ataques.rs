@@ -186,7 +186,8 @@ pub enum FieldKind {
     Ally { vel: V2, tgt: Option<u32>, look: f32, wa: f32, log: Vec<(u32, f32)> },
     Wings { birds: Vec<Bird>, bombs: Vec<Bomb> },
     Flask { from: V2, to: V2, fall: f32 },
-    Puddle { tick: f32, r0: f32 },
+    /// x: Voto Fuego ya reaccionó (1 Planta, 2 Agua).
+    Puddle { tick: f32, r0: f32, x: u8 },
     Shower { left: i32, k: i32, every: f32, next: f32 },
     /// Campo propio de un ataque único (mech.rs).
     Mx(super::mech::MxF),
@@ -401,7 +402,7 @@ impl World {
     /// Un golpe del ataque `c` al enemigo `ei` (combat.js hit): tipo, defensa, crítico, estados y empujón.
     pub fn hit(&mut self, ei: usize, dmg: f32, c: &Cast, dir: V2, knock: f32) -> f32 {
         let datos = self.datos.clone();
-        let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit() + self.coins.len() as f32 * 0.02;
+        let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit() + self.coins.len() as f32 * 0.02 + self.rainbow_crit();
         let cm = self.player.crit_mul();
         let now = self.time;
         let e = &mut self.enemies[ei];
@@ -468,6 +469,11 @@ impl World {
         }
         if !c.sub && !self.in_shot {
             self.mech_after(c, ei, raw, crit);
+        }
+        // Planta o Agua sobre un mar de Voto Fuego.
+        if c.typ == "grass" || c.typ == "water" {
+            let at = self.enemies[ei].pos;
+            self.pledge_at(at, &c.typ);
         }
         raw
     }
@@ -537,7 +543,7 @@ impl World {
         for i in 0..self.player.moves.len() {
             let Some(c) = self.baked(i) else { continue };
             self.mech_tick(&c);
-            if c.kind == "orbit" {
+            if c.kind == "orbit" && c.id != "fire-spin" {
                 let c = self.mech_orbit(c);
                 self.orbit(&c);
                 if c.id == "gust" {
@@ -565,7 +571,7 @@ impl World {
                 continue;
             }
             let reach = Self::reach(&c);
-            let targeted = TARGETED.contains(&c.kind.as_str()) || (c.kind == "column" && c.anchor == "target");
+            let targeted = TARGETED.contains(&c.kind.as_str()) || c.id == "fire-spin" || (c.kind == "column" && c.anchor == "target");
             let ambient = AMBIENT.contains(&c.kind.as_str()) || (c.kind == "column" && c.anchor != "target");
             let saved = self.player.aim;
             let mut target = None;
@@ -1535,11 +1541,11 @@ impl World {
                     return false;
                 }
                 let life = if s.dur > 0.0 { s.dur } else { 3.0 };
-                self.fields.push(Field { kind: FieldKind::Puddle { tick: 0.0, r0: f.r }, pos: *to, t: 0.0, life, r: f.r, dmg: f.dmg, c: c.clone(), gone: false });
+                self.fields.push(Field { kind: FieldKind::Puddle { tick: 0.0, r0: f.r, x: 0 }, pos: *to, t: 0.0, life, r: f.r, dmg: f.dmg, c: c.clone(), gone: false });
                 self.trim_old(|k| matches!(k, FieldKind::Puddle { .. }), &c.id, 12);
                 true
             }
-            FieldKind::Puddle { tick, r0 } => {
+            FieldKind::Puddle { tick, r0, .. } => {
                 // Evolucionado: va hacia ti despacio y crece.
                 if s.follow > 0.0 {
                     let d = pp.sub(f.pos);
@@ -2040,7 +2046,7 @@ mod tests {
     fn la_orbita_gira_y_vuelve_a_golpear() {
         let mut w = mundo_con("fire-spin");
         let d = datos::real();
-        let orbit = d.moves.iter().find(|m| m.kind == "orbit").unwrap().id.clone();
+        let orbit = d.moves.iter().find(|m| m.kind == "orbit" && m.id != "fire-spin").unwrap().id.clone();
         w.player.moves[0].id = orbit;
         let id = pon_enemigo(&mut w, V2::new(0.0, 0.0));
         let _ = id;
