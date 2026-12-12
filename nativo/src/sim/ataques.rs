@@ -22,13 +22,38 @@ pub struct Cast {
     pub st: MoveStats,
     /// Daño de un golpe: dmg × ataque del Pokémon (atkFor, con danzas) × Potencia.
     pub dmg: f32,
+    /// Evolucionado (m.evolved): su mecánica única cambia.
+    pub evolved: bool,
+    /// Golpe de segunda (sub3 de la web): no vuelve a llamar a los ganchos de su mecánica.
+    pub sub: bool,
+    /// Los números de su mecánica única (wave, conf, lift...).
+    pub x: Rc<crate::datos::Xn>,
+}
+
+impl Cast {
+    /// Un número de su mecánica (o `d`).
+    pub fn num(&self, k: &str, d: f32) -> f32 {
+        self.x.get(k).and_then(|v| v.first().copied()).unwrap_or(d)
+    }
+    /// El elemento `i` de una lista de su mecánica (o `d`).
+    pub fn arr(&self, k: &str, i: usize, d: f32) -> f32 {
+        self.x.get(k).and_then(|v| v.get(i).copied()).unwrap_or(d)
+    }
+    /// El mismo ataque sin sus ganchos (sub3).
+    pub fn sub3(&self) -> Rc<Cast> {
+        Rc::new(Cast { sub: true, ..self.clone() })
+    }
+    /// El mismo ataque con otro tipo (asType).
+    pub fn as_type(&self, t: &str) -> Rc<Cast> {
+        Rc::new(Cast { typ: t.to_string(), ..self.clone() })
+    }
 }
 
 /// Distancia entre ondas de un terremoto (QSTEP).
 const QSTEP: f32 = 34.0;
 /// Caja de «una pantalla» del barrido (WIPE_W × WIPE_H) y de la lluvia (RAIN_W × RAIN_H).
-const WIPE_W: f32 = 400.0;
-const WIPE_H: f32 = 260.0;
+pub(super) const WIPE_W: f32 = 400.0;
+pub(super) const WIPE_H: f32 = 260.0;
 const RAIN_W: f32 = 300.0;
 const RAIN_H: f32 = 260.0;
 /// Los que buscan un enemigo a tiro para lanzarse (TARGETED).
@@ -55,6 +80,8 @@ pub struct Orb {
 /// Un disparo del jugador (G.Projectiles de la web, con todas sus variantes).
 #[derive(Clone, Debug)]
 pub struct Shot {
+    /// Objetos del mapa que ya ha golpeado (índices).
+    pub phits: Vec<u32>,
     pub pos: V2,
     pub prev: V2,
     pub vel: V2,
@@ -86,6 +113,11 @@ pub struct Shot {
     pub bounce: i32,
     pub orb: Option<Orb>,
     pub knock: f32,
+    /// Marcas (mech.rs F_*: ya pasó por un Campo Psíquico...).
+    pub flags: u8,
+    /// Lo que lleva por su mecánica única (pp) y si ya se le ha puesto.
+    pub mx: Option<super::mech::MxShot>,
+    pub mx_init: bool,
 }
 
 impl Shot {
@@ -113,9 +145,13 @@ impl Shot {
             spd: 0.0,
             rehit: 0.5,
             log: vec![],
+            phits: vec![],
             bounce: c.st.bounce as i32,
             orb: None,
             knock: c.st.knock,
+            flags: 0,
+            mx: None,
+            mx_init: false,
         }
     }
 }
@@ -153,8 +189,11 @@ pub enum FieldKind {
     Ally { vel: V2, tgt: Option<u32>, look: f32, wa: f32, log: Vec<(u32, f32)> },
     Wings { birds: Vec<Bird>, bombs: Vec<Bomb> },
     Flask { from: V2, to: V2, fall: f32 },
-    Puddle { tick: f32, r0: f32 },
+    /// x: Voto Fuego ya reaccionó (1 Planta, 2 Agua).
+    Puddle { tick: f32, r0: f32, x: u8 },
     Shower { left: i32, k: i32, every: f32, next: f32 },
+    /// Campo propio de un ataque único (mech.rs).
+    Mx(super::mech::MxF),
 }
 
 #[derive(Clone, Debug)]
@@ -214,7 +253,7 @@ fn damp(a: f32, b: f32, rate: f32, dt: f32) -> f32 {
 }
 
 /// ¿Está el ángulo de (p → q) a menos de `half` de `aim`?
-fn in_arc(p: V2, q: V2, aim: f32, half: f32) -> bool {
+pub(super) fn in_arc(p: V2, q: V2, aim: f32, half: f32) -> bool {
     let a = q.sub(p).angle();
     ((a - aim + PI * 3.0).rem_euclid(TAU) - PI).abs() <= half
 }
@@ -233,7 +272,7 @@ impl Player {
     pub fn buff_k(&self, stat: &str) -> f32 {
         self.buffs.iter().filter(|b| b.stat == stat && b.n > 0).map(|b| b.n as f32 * b.amount).sum()
     }
-    fn add_buff(&mut self, stat: &str, amount: f32, dur: f32, stacks: u32, src: &str) {
+    pub(super) fn add_buff(&mut self, stat: &str, amount: f32, dur: f32, stacks: u32, src: &str) {
         if !["atk", "patk", "satk", "spd", "def", "regen"].contains(&stat) {
             return;
         }
@@ -258,11 +297,32 @@ impl World {
     pub fn baked(&self, i: usize) -> Option<Cast> {
         let om = self.player.moves.get(i)?;
         let m = self.datos.mv(&om.id)?;
-        let base = match (&m.evo, om.evolved) {
-            (Some(e), true) => e.st,
-            _ => *m.lvls.get(om.lvl.max(1) as usize - 1)?,
+        let (base, x) = match (&m.evo, om.evolved) {
+            (Some(e), true) => (e.st, e.x.clone()),
+            _ => (*m.lvls.get(om.lvl.max(1) as usize - 1)?, m.xl.get(om.lvl.max(1) as usize - 1).cloned().unwrap_or_default()),
         };
         let mut st = base;
+        // Rareza de las cartas de cada nivel (G.Moves.instance con rr): lo que de más sube cada carta.
+        let lv = om.lvl.max(1) as usize;
+        for (i, &r) in om.rr.iter().enumerate().take(lv - 1) {
+            let Some(um) = m.up_m.get(i) else { continue };
+            if r == 0 {
+                continue;
+            }
+            let big = crate::sim::up_mods(&self.datos, um, r);
+            for (k, v) in &big {
+                let base_v = um.iter().find(|(a, _)| a == k).map(|(_, x)| *x);
+                let Some(f) = st.key_mut(k) else { continue };
+                if self.datos.mv_mult.iter().any(|x| x == k) {
+                    let b = base_v.unwrap_or(1.0);
+                    if b != 0.0 {
+                        *f *= v / b;
+                    }
+                } else if self.datos.mv_add.iter().any(|x| x == k) {
+                    *f += v - base_v.unwrap_or(0.0);
+                }
+            }
+        }
         let p = &self.player;
         let (a, d, s, n) = (p.area(), p.dur_k(), p.pspd_k(), p.n("amt"));
         if let Some(r) = self.datos.pass_rules.get(&m.kind) {
@@ -286,7 +346,13 @@ impl World {
         // Tope: como mucho EXTRA_MAX más de lo que lanza a su nivel.
         let lvl_count = m.lvls.get(om.lvl.max(1) as usize - 1).map(|l| l.count).unwrap_or(base.count);
         st.count = st.count.min(lvl_count + self.datos.extra_max);
-        let dmg = st.dmg * self.atk_for(&m.cat) * p.atk_mul();
+        // Más PP (vitamina): sin ese tope.
+        if om.pp > 0 {
+            if let Some(r) = self.datos.pass_rules.get(&m.kind).filter(|r| r.n > 0.0) {
+                st.count += r.n * om.pp as f32;
+            }
+        }
+        let dmg = st.dmg * self.atk_for(&m.cat) * p.atk_mul() * p.over_k(i);
         Some(Cast {
             id: m.id.clone(),
             kind: m.kind.clone(),
@@ -297,11 +363,17 @@ impl World {
             stat: m.stat.clone(),
             st,
             dmg,
+            evolved: om.evolved && m.evo.is_some(),
+            sub: false,
+            x,
         })
     }
 
     /// Hasta dónde llega un ataque para lanzarse (combat.js reach).
     fn reach(c: &Cast) -> f32 {
+        if let Some(r) = Self::mech_reach(c) {
+            return r;
+        }
         let s = &c.st;
         match c.kind.as_str() {
             "melee" => s.radius + 30.0,
@@ -360,20 +432,111 @@ impl World {
     /// Un golpe del ataque `c` al enemigo `ei` (combat.js hit): tipo, defensa, crítico, estados y empujón.
     pub fn hit(&mut self, ei: usize, dmg: f32, c: &Cast, dir: V2, knock: f32) -> f32 {
         let datos = self.datos.clone();
-        let crit = self.rng.next_f32() < self.player.crit();
-        let cm = self.player.crit_mul();
+        let wxk = self.wx_mult(&c.typ);
+        let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit() + self.coins.len() as f32 * 0.02 + self.rainbow_crit() + self.items_crit(&c.typ);
+        let cm = self.player.crit_mul() + self.ab.fx.as_ref().map_or(0.0, |f| if f.crit_mul > 0.0 { f.crit_mul - crate::sim::CRIT_MUL } else { 0.0 });
         let now = self.time;
         let e = &mut self.enemies[ei];
         if e.hp <= 0.0 {
             return 0.0;
         }
-        let raw = dmg * datos.type_mult(&c.typ, &e.types) * e.taken(&c.cat) * if crit { cm } else { 1.0 };
-        hit_enemy(e, raw, now, &c.st);
+        let tk = datos.type_mult(&c.typ, &e.types);
+        let tk = if e.legend { tk.powf(0.5) } else { tk };
+        let base = dmg * tk * wxk * e.taken(&c.cat);
+        // Estados (hitPre): empapado, congelado (×1,5 y se rompe), dormido (un golpe fuerte lo despierta ×1,25).
+        let mut k = 1.0;
+        let mut wet = false;
+        let mut ended: Vec<super::estados::K> = vec![];
+        if let Some(s) = e.sts.as_mut() {
+            use super::estados::K;
+            if s.has(K::Wet) {
+                wet = true;
+                if c.typ == "electric" {
+                    k *= 1.4;
+                } else if c.typ == "fire" {
+                    k *= 0.6;
+                    s.s[K::Wet as usize] = None;
+                }
+            }
+            if s.get(K::Freeze).is_some_and(|f| f.age > 0.25) {
+                k *= 1.5;
+                ended.push(K::Freeze);
+            }
+            if s.has(K::Sleep) && base * k > 0.15 * e.hp_max {
+                k *= 1.25;
+                ended.push(K::Sleep);
+            }
+        }
+        for kk in ended {
+            self.enemies[ei].st.stun_t = 0.0;
+            self.st_end(ei, kk);
+        }
+        let mut crit = crit;
+        // Marca X: el siguiente golpe, crítico seguro.
+        if self.enemies[ei].st_has(super::estados::K::MarkX) {
+            crit = true;
+            self.st_end(ei, super::estados::K::MarkX);
+        }
+        self.last_hit = Some(self.enemies[ei].id);
+        // Cambio de Marcha y el crítico seguro de Maquinación.
+        k *= self.gear_k() * self.efield_k(c, ei) * self.items_out(&c.typ, ei) * self.ab_out(c, ei);
+        crit = crit || self.plan_crit(c);
+        if !c.sub {
+            k *= self.mech_k(c, ei, base * k);
+            let x = self.mech_crit(c, ei);
+            crit = crit || x >= 1.0 || (x > 0.0 && self.rng.next_f32() < x);
+        }
+        // Potencia Bruta: sin estados ni empujones; Dicha: el doble (combat.js statusK).
+        let sk = self.ab.fx.as_ref().map_or(1.0, |f| if f.sheer { 0.0 } else if f.serene { 2.0 } else { 1.0 });
+        let knock = if sk > 0.0 { knock } else { 0.0 };
+        let st2;
+        let st = if sk == 1.0 {
+            &c.st
+        } else {
+            let mut x = c.st.clone();
+            x.burn *= sk;
+            x.poison *= sk;
+            x.slow = (x.slow * sk).min(0.8);
+            st2 = x;
+            &st2
+        };
+        let e = &mut self.enemies[ei];
+        let raw = base * k * if crit { cm } else { 1.0 };
+        hit_enemy(e, raw, now, st);
+        self.last_dmg = raw;
+        let e = &mut self.enemies[ei];
         let id = e.id;
         if knock > 0.0 && !e.boss && dir.len() > 0.0 {
             e.kv = e.kv.add_scaled(dir.norm(), knock);
         }
         self.note_dmg(id, raw);
+        if !self.player.items.is_empty() {
+            self.items_bell(raw);
+            if !c.sub {
+                self.items_hit(ei);
+            }
+        }
+        if !c.sub && ei < self.enemies.len() {
+            self.ab_hit(ei, c);
+        }
+        // Hielo sobre empapado: congela.
+        if c.typ == "ice" && wet && sk > 0.0 && self.enemies[ei].st_has(super::estados::K::Wet) && self.enemies[ei].hp > 0.0 {
+            self.st_add(ei, super::estados::K::Freeze, 0.9, 0.0, Default::default());
+        }
+        if !c.sub && !self.in_shot {
+            self.mech_after(c, ei, raw, crit);
+        }
+        match self.type_at.get_mut(c.typ.as_str()) {
+            Some(t) => *t = now,
+            None => {
+                self.type_at.insert(c.typ.clone(), now);
+            }
+        }
+        // Planta o Agua sobre un mar de Voto Fuego.
+        if c.typ == "grass" || c.typ == "water" {
+            let at = self.enemies[ei].pos;
+            self.pledge_at(at, &c.typ);
+        }
         raw
     }
 
@@ -383,9 +546,10 @@ impl World {
             let d = self.enemies[ei].pos.sub(pos);
             self.hit(ei, dmg, c, d, c.st.knock);
         }
+        self.props_area(pos, r, dmg);
     }
 
-    fn fx(&mut self, kind: FxKind, pos: V2, life: f32, typ: &str) {
+    pub(super) fn fx(&mut self, kind: FxKind, pos: V2, life: f32, typ: &str) {
         if self.fx.len() < 400 {
             self.fx.push(Fx { kind, pos, t: 0.0, life, typ: typ.to_string() });
         }
@@ -432,16 +596,41 @@ impl World {
 
     /// Cada paso: recargas y lanzamientos de los ataques del jugador (combat.js tick / tickMove).
     pub fn use_moves(&mut self) {
+        self.tick_pl3();
         // Hacia dónde apunta: al más cercano; sin nadie, hacia donde mira.
         let pp = self.player.pos;
         self.player.aim = match self.nearest(pp, 520.0) {
             Some(i) => self.enemies[i].pos.sub(pp).angle(),
             None => self.player.face.angle(),
         };
+        self.sync_slots();
+        if self.player.swap_lock > 0.0 {
+            self.player.swap_lock -= DT;
+        }
+        let act: Vec<usize> = self.player.active_group().to_vec();
         for i in 0..self.player.moves.len() {
             let Some(c) = self.baked(i) else { continue };
-            if c.kind == "orbit" {
+            // Sólo el hueco activo: los demás recargan (y Frío Polar actúa esté donde esté: M.idle).
+            if !act.contains(&i) {
+                if self.player.moves[i].cd > 0.0 {
+                    self.player.moves[i].cd -= DT;
+                }
+                if c.id == "freeze-dry" {
+                    self.mech_tick(&c);
+                }
+                continue;
+            }
+            self.mech_tick(&c);
+            if c.kind == "orbit" && c.id != "fire-spin" {
+                let c = self.mech_orbit(c);
                 self.orbit(&c);
+                if c.id == "gust" {
+                    self.gust_reflect(&c);
+                }
+                if c.id == "ancient-power" {
+                    self.ancient_orbs(&c);
+                }
+                self.petal_dance(&c);
                 continue;
             }
             if c.kind == "ward" && self.player.moves[i].charges >= Self::ward_max(&c) {
@@ -452,12 +641,16 @@ impl World {
             if self.player.moves[i].cd > 0.0 {
                 continue;
             }
+            if !self.mech_ready(&c) {
+                self.player.moves[i].cd = 0.05;
+                continue;
+            }
             if c.kind == "wipe" && !self.wipe_worth() {
                 self.player.moves[i].cd = 0.5;
                 continue;
             }
             let reach = Self::reach(&c);
-            let targeted = TARGETED.contains(&c.kind.as_str()) || (c.kind == "column" && c.anchor == "target");
+            let targeted = TARGETED.contains(&c.kind.as_str()) || c.id == "fire-spin" || (c.kind == "column" && c.anchor == "target");
             let ambient = AMBIENT.contains(&c.kind.as_str()) || (c.kind == "column" && c.anchor != "target");
             let saved = self.player.aim;
             let mut target = None;
@@ -481,6 +674,10 @@ impl World {
             }
             let cd = self.cooldown(&c);
             self.player.moves[i].cd = cd;
+            self.orb_cost(&c.kind);
+            if let Some(k) = crate::audio::shot_kind(&c.kind) {
+                self.sounds.push(crate::audio::Sfx::shot(k, &c.typ));
+            }
             self.run(i, Rc::new(c), target, cd);
             self.player.aim = saved;
         }
@@ -492,9 +689,13 @@ impl World {
         self.fx.retain(|f| f.t < f.life);
     }
 
-    fn cooldown(&self, c: &Cast) -> f32 {
+    pub(super) fn cooldown(&self, c: &Cast) -> f32 {
         let min = if c.st.cd_min > 0.0 { c.st.cd_min } else { 0.05 };
-        (c.st.cd * self.player.cd_mul()).max(min)
+        let st = match self.ab.fx.as_ref() {
+            Some(f) if f.status_cd > 0.0 && (c.kind == "buff" || c.kind == "ward") => f.status_cd,
+            _ => 1.0,
+        };
+        (c.st.cd * self.player.cd_mul() * st).max(min)
     }
 
     /// Ráfaga: hacia donde andas, o al enemigo más cercano en ese lado.
@@ -519,6 +720,10 @@ impl World {
 
     /// Lanza el ataque según su familia (combat.js run).
     fn run(&mut self, i: usize, c: Rc<Cast>, target: Option<usize>, cd: f32) {
+        // Ataque único: su mecánica en vez de (o además de) su familia.
+        if self.mech_cast(&c, target) == Some(true) {
+            return;
+        }
         let pp = self.player.pos;
         let aim = self.player.aim;
         let s = c.st;
@@ -561,6 +766,7 @@ impl World {
                         self.hit(ei, c.dmg, &c, ep.sub(pp), s.knock);
                     }
                 }
+                self.props_area(pp, s.radius, c.dmg);
                 self.fx(FxKind::Arc { r: s.radius, dir: aim, arc: s.arc.min(TAU) }, pp, 0.18, &typ);
             }
             "beam" => self.beam(&c, aim),
@@ -574,6 +780,7 @@ impl World {
                 if healed > 0.0 {
                     self.player.hp = (self.player.hp + healed.min(6.0)).min(self.player.hp_max);
                 }
+                self.props_area(pp, s.radius, c.dmg);
                 self.fx(FxKind::Ring { r0: s.radius * 0.5, r: s.radius }, pp, 0.28, &typ);
             }
             "buff" => {
@@ -696,25 +903,7 @@ impl World {
                 }
             }
             "lob" => {
-                let tgt = target.map(|t| self.enemies[t].pos).unwrap_or(pp.add_scaled(V2::from_angle(aim), 220.0));
-                let g = if s.grav > 0.0 { s.grav } else { 700.0 };
-                let up = pp.y - tgt.y;
-                let mut v0 = s.speed;
-                if v0 * v0 < 2.0 * g * (up + 24.0) {
-                    v0 = (2.0 * g * (up + 24.0)).sqrt();
-                }
-                let tt = (v0 + (v0 * v0 - 2.0 * g * up).max(0.0).sqrt()) / g;
-                let lim = 420.0 * self.player.pspd_k();
-                let vx0 = ((tgt.x - pp.x) / tt).clamp(-lim, lim);
-                let n = (s.count as i32).max(1);
-                for k in 0..n {
-                    let side = if k % 2 == 1 { -1.0 } else { 1.0 };
-                    let vx = vx0 + if k > 0 { side * s.spread * ((k + 1) / 2) as f32 } else { 0.0 };
-                    let mut sh = Shot::new(&c, pp, V2::new(vx, -v0), s.life);
-                    sh.grav = g;
-                    sh.air = true;
-                    self.shots.push(sh);
-                }
+                self.lob(&c, target, (s.count as i32).max(1));
             }
             "knife" => {
                 let n = (s.count as i32).max(1);
@@ -852,6 +1041,31 @@ impl World {
         }
     }
 
+    /// Parábola hacia el blanco (familia lob): `n` disparos.
+    pub(super) fn lob(&mut self, c: &Rc<Cast>, target: Option<usize>, n: i32) {
+        let pp = self.player.pos;
+        let aim = self.player.aim;
+        let s = c.st;
+        let tgt = target.map(|t| self.enemies[t].pos).unwrap_or(pp.add_scaled(V2::from_angle(aim), 220.0));
+        let g = if s.grav > 0.0 { s.grav } else { 700.0 };
+        let up = pp.y - tgt.y;
+        let mut v0 = s.speed;
+        if v0 * v0 < 2.0 * g * (up + 24.0) {
+            v0 = (2.0 * g * (up + 24.0)).sqrt();
+        }
+        let tt = (v0 + (v0 * v0 - 2.0 * g * up).max(0.0).sqrt()) / g;
+        let lim = 420.0 * self.player.pspd_k();
+        let vx0 = ((tgt.x - pp.x) / tt).clamp(-lim, lim);
+        for k in 0..n {
+            let side = if k % 2 == 1 { -1.0 } else { 1.0 };
+            let vx = vx0 + if k > 0 { side * s.spread * ((k + 1) / 2) as f32 } else { 0.0 };
+            let mut sh = Shot::new(c, pp, V2::new(vx, -v0), s.life);
+            sh.grav = g;
+            sh.air = true;
+            self.shots.push(sh);
+        }
+    }
+
     /// Rayo: se corta en la primera pared y golpea a todo lo que toca su grosor.
     fn beam(&mut self, c: &Rc<Cast>, aim: f32) {
         let s = c.st;
@@ -880,6 +1094,7 @@ impl World {
                 self.hit(ei, c.dmg, c, dir, 0.0);
             }
         }
+        self.props_seg(pp, end, w, c.dmg);
         self.fx(FxKind::Line { b: end, w }, pp, 0.2, &c.typ);
     }
 
@@ -921,7 +1136,7 @@ impl World {
     }
 
     /// Embestida: cruzas hacia el enemigo golpeando lo del camino; invulnerable un momento.
-    fn dash(&mut self, c: &Rc<Cast>, aim: f32) {
+    pub(super) fn dash(&mut self, c: &Rc<Cast>, aim: f32) {
         let s = c.st;
         let from = self.player.pos;
         let dir = V2::from_angle(aim);
@@ -994,6 +1209,8 @@ impl World {
 
     /// Lo que se queda en el mapa: cada paso (updateFields y tickNewField).
     fn tick_fields(&mut self) {
+        // Las piedras y tumbas de este paso (las vuelven a poner sus campos).
+        self.walls3.clear();
         let mut fields = std::mem::take(&mut self.fields);
         let dead = self.player.hp <= 0.0;
         for f in fields.iter_mut() {
@@ -1021,7 +1238,14 @@ impl World {
         let c = f.c.clone();
         let s = c.st;
         let typ = c.typ.as_str();
+        if matches!(f.kind, FieldKind::Mx(_)) {
+            return self.mech_field(f);
+        }
+        if matches!(f.kind, FieldKind::Puddle { .. }) {
+            self.mech_field_extra(f);
+        }
         match &mut f.kind {
+            FieldKind::Mx(_) => false,
             FieldKind::Mine { arm } => {
                 let armed = f.t >= *arm;
                 let trig = armed && self.enemies.iter().any(|e| e.hp > 0.0 && e.pos.sub(f.pos).len() <= 14.0 + e.r);
@@ -1127,6 +1351,15 @@ impl World {
                 if f.t < *delay {
                     return false;
                 }
+                if c.id == "thunder-wave" && !c.sub {
+                    self.twave_zone(&c, f.pos, f.r, f.dmg);
+                    return true;
+                }
+                if c.id == "freeze-dry" && !c.sub {
+                    self.fx(FxKind::Ring { r0: 4.0, r: f.r }, f.pos, 0.35, typ);
+                    self.fdry_zone(&c, f.pos, f.r, f.dmg);
+                    return true;
+                }
                 let stun = if s.stun > 0.0 { s.stun } else { 1.0 };
                 for ei in self.in_circle(f.pos, f.r) {
                     let d = self.enemies[ei].pos.sub(f.pos);
@@ -1136,6 +1369,7 @@ impl World {
                         e.st.stun_t = e.st.stun_t.max(stun * if e.boss { 0.35 } else { 1.0 });
                     }
                 }
+                self.props_area(f.pos, f.r, f.dmg);
                 self.fx(FxKind::Ring { r0: 4.0, r: f.r }, f.pos, 0.35, typ);
                 true
             }
@@ -1173,6 +1407,8 @@ impl World {
                             let dir = if s.knock_up > 0.0 { V2::new(0.0, -1.0) } else if e.pos.x >= cpos.x { V2::new(1.0, 0.0) } else { V2::new(-1.0, 0.0) };
                             self.hit(ei, f.dmg, &c, dir, s.knock);
                         }
+                        let first = *k == 1 && j == 0;
+                        self.column_strike(&c, cpos, *w, *h, first);
                     }
                 }
                 false
@@ -1272,9 +1508,9 @@ impl World {
                             e.dmg_in += lose;
                         }
                         self.hit(ei, f.dmg, &c, d, 0.0);
-                        let e = &mut self.enemies[ei];
-                        if e.hp > 0.0 {
-                            e.st.stun_t = e.st.stun_t.max(stun);
+                        // Dormido de verdad (un golpe fuerte lo despierta).
+                        if self.enemies[ei].hp > 0.0 {
+                            self.st_add(ei, super::estados::K::Sleep, stun, 0.0, Default::default());
                         }
                     } else if !big && self.enemies[ei].hp <= pct * self.enemies[ei].hp_max {
                         let e = &mut self.enemies[ei];
@@ -1302,7 +1538,9 @@ impl World {
                     *tgt = None;
                 } else {
                     *look -= DT;
-                    if *look <= 0.0 {
+                    if let Some(t) = self.mech_ally_target(&c) {
+                        *tgt = Some(t);
+                    } else if *look <= 0.0 {
                         *look = 0.15;
                         // El más cercano al aliado a menos de 170, sin alejarse más de 260 de ti.
                         let mut best = None;
@@ -1405,11 +1643,11 @@ impl World {
                     return false;
                 }
                 let life = if s.dur > 0.0 { s.dur } else { 3.0 };
-                self.fields.push(Field { kind: FieldKind::Puddle { tick: 0.0, r0: f.r }, pos: *to, t: 0.0, life, r: f.r, dmg: f.dmg, c: c.clone(), gone: false });
+                self.fields.push(Field { kind: FieldKind::Puddle { tick: 0.0, r0: f.r, x: 0 }, pos: *to, t: 0.0, life, r: f.r, dmg: f.dmg, c: c.clone(), gone: false });
                 self.trim_old(|k| matches!(k, FieldKind::Puddle { .. }), &c.id, 12);
                 true
             }
-            FieldKind::Puddle { tick, r0 } => {
+            FieldKind::Puddle { tick, r0, .. } => {
                 // Evolucionado: va hacia ti despacio y crece.
                 if s.follow > 0.0 {
                     let d = pp.sub(f.pos);
@@ -1473,6 +1711,7 @@ impl World {
             self.player.moves[i].cd = self.cooldown(&c);
         }
         self.player.moves[i].charges -= 1;
+        self.mech_block(&Rc::new(c.clone()));
         self.player.iframe = self.player.iframe.max(0.5);
         if c.st.heal > 0.0 {
             self.player.hp = (self.player.hp + self.player.hp_max * c.st.heal).min(self.player.hp_max);
@@ -1547,7 +1786,11 @@ impl World {
                 }
                 p.prev = p.pos;
                 if p.ricochet {
-                    if self.ricochet(p) && p.c.st.blast > 0.0 {
+                    let b = self.ricochet(p);
+                    if b && p.c.id == "aura-wheel" {
+                        self.aura_flip(p);
+                    }
+                    if b && p.c.st.blast > 0.0 {
                         let c = p.c.clone();
                         self.blast(p.pos, c.st.blast, p.dmg * 0.6, &c);
                     }
@@ -1563,9 +1806,28 @@ impl World {
                     continue;
                 }
             }
+            if !p.mx_init {
+                p.mx_init = true;
+                p.mx = World::mech_pp(&p.c);
+            }
+            if p.mx.is_some() && self.mech_shot_upd(p) {
+                p.life = -1.0;
+                continue;
+            }
+            // Objetos del mapa (árboles y cofres paran; rocas y hierba se rompen). De paso (vuelve, cae...), nada.
+            if World::mech_shot_only(p) != Some(u32::MAX) && self.shot_props(p) {
+                p.life = -1.0;
+                continue;
+            }
             self.shot_hits(p);
         }
         shots.append(&mut self.shots);
+        self.twister_clash(&mut shots);
+        // Los disparos con mecánica que acaban (plumas de Aerochorro, aspas, piedras...).
+        let ended: Vec<Shot> = shots.iter().filter(|s| s.life < 0.0 && s.mx.is_some()).cloned().collect();
+        for s in ended {
+            self.mech_shot_end(&s);
+        }
         shots.retain(|s| s.life >= 0.0);
         self.shots = shots;
     }
@@ -1625,12 +1887,16 @@ impl World {
         let mid = V2::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
         let half = b.sub(a).len() / 2.0;
         let c = p.c.clone();
+        let only = Self::mech_shot_only(p);
         for ei in self.in_circle(mid, half + p.r) {
             let e = &self.enemies[ei];
             if seg_dist2(a, b, e.pos) > (p.r + e.r).powi(2) {
                 continue;
             }
             let id = e.id;
+            if only.is_some_and(|o| o != id) {
+                continue;
+            }
             if p.orb.is_some() || p.ricochet {
                 if let Some(x) = p.log.iter_mut().find(|x| x.0 == id) {
                     if now - x.1 < p.rehit {
@@ -1651,7 +1917,14 @@ impl World {
                 p.hit.push(id);
             }
             let dir = if p.vel.len() > 0.0 { p.vel } else { e.pos.sub(self.player.pos) };
-            self.hit(ei, p.dmg, &c, dir, p.knock);
+            let k = self.mech_shot_k(p, ei);
+            self.force_crit = self.mech_shot_crit(p, ei);
+            self.in_shot = true;
+            self.hit(ei, p.dmg * k, &c, dir, p.knock);
+            self.in_shot = false;
+            if p.mx.is_some() || World::mech_pp(&c).is_none() {
+                self.mech_shot_hit(p, ei);
+            }
             if c.st.drain > 0.0 {
                 self.player.hp = (self.player.hp + c.st.drain).min(self.player.hp_max);
             }
@@ -1760,6 +2033,7 @@ impl World {
                 }
             }
         }
+        self.mech_looks(&mut out);
         for f in &self.fx {
             let a = (1.0 - f.t / f.life).clamp(0.0, 1.0);
             let k = (f.t / f.life).clamp(0.0, 1.0);
@@ -1782,7 +2056,7 @@ mod tests {
     fn mundo_con(id: &str) -> World {
         let mut w = World::new(9, Rc::new(datos::real()), 25);
         w.spawn_off = true;
-        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false }];
+        w.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![], pp: 0 }];
         w.player.hp_max = 1e9;
         w.player.hp = 1e9;
         w
@@ -1833,8 +2107,9 @@ mod tests {
             pon_enemigo(&mut w, V2::new(28.0, 12.0));
             // (La ráfaga va hacia donde miras: abajo al empezar.)
             pon_enemigo(&mut w, V2::new(5.0, 60.0));
-            for _ in 0..(60 * 6) {
-                w.step(Input::default());
+            for f in 0..(60 * 6) {
+                // (Un poco a un lado y a otro: Terratemblor sólo pisa si andas.)
+                w.step(Input { mv: V2::new(if (f / 20) % 2 == 0 { 0.2 } else { -0.2 }, 0.0), ..Default::default() });
             }
             let p = &w.player;
             let hizo = dano(&w) > 0.0 || !p.buffs.is_empty() || p.moves[0].charges > 0;
@@ -1867,7 +2142,7 @@ mod tests {
     impl World {
         fn baked_for(&mut self, id: &str) -> Cast {
             let keep = self.player.moves.clone();
-            self.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false }];
+            self.player.moves = vec![OwnedMove { id: id.into(), lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![], pp: 0 }];
             let c = self.baked(0).unwrap();
             self.player.moves = keep;
             c
@@ -1882,7 +2157,7 @@ mod tests {
     fn la_orbita_gira_y_vuelve_a_golpear() {
         let mut w = mundo_con("fire-spin");
         let d = datos::real();
-        let orbit = d.moves.iter().find(|m| m.kind == "orbit").unwrap().id.clone();
+        let orbit = d.moves.iter().find(|m| m.kind == "orbit" && m.id != "fire-spin").unwrap().id.clone();
         w.player.moves[0].id = orbit;
         let id = pon_enemigo(&mut w, V2::new(0.0, 0.0));
         let _ = id;

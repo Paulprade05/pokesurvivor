@@ -3,6 +3,7 @@
 //! Aquí sólo se leen y se dan con tipos de Rust; no se copia ningún número a mano.
 
 use serde_json::Value;
+use std::rc::Rc;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -20,6 +21,14 @@ pub struct Poke {
     /// Defensa física y especial base.
     pub df: f32,
     pub sd: f32,
+    /// Legendario o singular (sale en las grietas).
+    pub leg: bool,
+    /// Suma de estadísticas base (el huevo de Chansey reparte las líneas por la de su última fase).
+    pub bst: f32,
+    /// Rareza en la Pokédex (1 común… 5): el Pokémon perdido sale de las 3 primeras.
+    pub rarity: u32,
+    /// Generación (banner del gacha).
+    pub region: u32,
 }
 
 impl Poke {
@@ -64,6 +73,8 @@ pub struct CastTier {
 pub struct Boss {
     pub at: f32,
     pub foe: Foe,
+    /// De un dúo (salen dos a la vez; cada uno pega ×0,8).
+    pub duo: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -81,6 +92,8 @@ pub struct Move {
     pub max_lvl: u32,
     /// Texto de cada mejora (la del nivel n → n+1 es `ups[n-1]`).
     pub ups: Vec<String>,
+    /// Lo que cambia cada mejora (`ups[n-1].m`), para agrandarlo con la rareza de su carta.
+    pub up_m: Vec<Vec<(String, f32)>>,
     /// Los números del ataque en cada nivel, ya calculados por la web (`G.Moves.instance`).
     pub lvls: Vec<MoveStats>,
     /// Columna: sobre ti («self») o en el enemigo («target»).
@@ -91,6 +104,30 @@ pub struct Move {
     pub stat: String,
     /// Su evolución (moves.js EVO + evolve), si la tiene.
     pub evo: Option<Evo>,
+    /// Los números propios de su mecánica única (wave, conf, lift, crit2...) en cada nivel: los de moves.js
+    /// (UQ_DEF) con los de ese nivel encima. Los sueltos van como lista de uno.
+    pub xl: Vec<Rc<Xn>>,
+}
+
+/// Números extra de un ataque por nombre (los de su mecánica única).
+pub type Xn = std::collections::HashMap<String, Vec<f32>>;
+
+/// Los números (y listas de números) de un objeto JSON, encima de `base`.
+fn xn_of(base: &Xn, v: Option<&Value>) -> Xn {
+    let mut out = base.clone();
+    if let Some(o) = v.and_then(Value::as_object) {
+        for (k, x) in o {
+            if let Some(n) = x.as_f64() {
+                out.insert(k.clone(), vec![n as f32]);
+            } else if let Some(a) = x.as_array() {
+                let ns: Vec<f32> = a.iter().filter_map(Value::as_f64).map(|n| n as f32).collect();
+                if ns.len() == a.len() && !ns.is_empty() {
+                    out.insert(k.clone(), ns);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Evolución de un ataque: nombre, la pasiva que pide (a la mitad de su tope), texto de la carta
@@ -101,6 +138,7 @@ pub struct Evo {
     pub needs: String,
     pub text: String,
     pub st: MoveStats,
+    pub x: Rc<Xn>,
 }
 
 /// Qué números de una familia cambian con los pasivos (`G.Moves.PASSIVE_RULES`): a ×Amplitud, ah ×(1+(A−1)/2),
@@ -193,6 +231,19 @@ pub struct CurvePt {
     pub boss_dmg: f32,
 }
 
+/// Regla de evolución en partida (`G.EVO[dex]`): de `f`, por `k` (lv, move, trade, coins, steps, bosses, damage,
+/// kills, item, friend), a nivel `lv` del juego (o `q`: bebé), con `n` (cuántos) y `mv`/`mt` (movimiento o tipo).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EvoRule {
+    pub f: u32,
+    pub k: String,
+    pub lv: f32,
+    pub q: bool,
+    pub n: f32,
+    pub mv: String,
+    pub mt: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Datos {
     pub dex: Vec<Poke>,
@@ -210,13 +261,57 @@ pub struct Datos {
     pub tilesets: Vec<String>,
     /// Nombre de cada bioma (`G.Tiles.BIOMES`, sin «Grieta · »).
     pub biome_names: Vec<String>,
+    /// Líquido de cada bioma (water, swamp, lava, poison, spark, ice).
+    pub biome_liq: Vec<String>,
     /// Color de cada tipo (r, g, b de 0 a 1), de `G.U.TYPE_COLOR`.
     pub type_color: HashMap<String, (f32, f32, f32)>,
     /// Español → inglés.
     pub en: HashMap<String, String>,
+    /// Cómo se llega a cada Pokémon en partida (`G.EVO`: de quién, por qué y a qué nivel).
+    pub evo: HashMap<u32, EvoRule>,
+    /// Canciones (audio.js MUSIC) y la de cada bioma (BIOME_MUSIC).
+    pub music: Value,
+    pub biome_music: Vec<String>,
+    /// Pokémon para elegir al empezar (STARTERS, en su orden).
+    pub starters: Vec<u32>,
+    /// Pokémon con sprite y si flota (SPRITES).
+    pub sprites: HashMap<u32, bool>,
+    /// La curva de Sin fin pasado el minuto 30 (CURVE_END).
+    pub curve_end: Vec<CurvePt>,
     /// Reglas de los pasivos por familia y tope de cantidad extra (`G.Moves.EXTRA_MAX`).
     pub pass_rules: HashMap<String, PassRule>,
     pub extra_max: f32,
+    /// Lo que multiplica y lo que suma en las mejoras (`G.Moves.MULT` / `ADD`).
+    pub mv_mult: Vec<String>,
+    pub mv_add: Vec<String>,
+    /// Arenas de la grieta: bioma de la primera y, por tipo, (tipo, charcos, columnas, clima, claro).
+    pub arena_first: usize,
+    pub arenas: Vec<ArenaTh>,
+    /// Habilidades de cada Pokémon: [1, 2 o "", oculta o ""] (G.DEX_ABIL).
+    pub dex_abil: HashMap<u32, [String; 3]>,
+    /// Nombre (es, en) y texto (d, d2) de cada habilidad (G.ABIL, AbilityFX.FX).
+    pub abil: HashMap<String, (String, String)>,
+    pub abil_d: HashMap<String, (String, String)>,
+    /// Formas finales (G.Fam.FINALS) y los que tienen sprite shiny (SPRITE_META sh).
+    pub finals: std::collections::HashSet<u32>,
+    pub shiny: std::collections::HashSet<u32>,
+    /// Índices para no buscar en listas de mil (poke y mv se llaman miles de veces por fotograma).
+    pub idx: HashMap<u32, usize>,
+    pub mv_idx: HashMap<String, usize>,
+    /// Hijos de cada Pokémon (G.Fam KIDS, sólo los que están en el juego).
+    pub kids: HashMap<u32, Vec<u32>>,
+    /// MT: quién puede aprender cada una (G.TM_MOVES) y su precio (G.TM_PRICE).
+    pub tm_moves: Vec<(String, Vec<u32>)>,
+    pub tm_price: HashMap<String, u32>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArenaTh {
+    pub typ: String,
+    pub pools: f64,
+    pub pillars: f64,
+    pub weather: String,
+    pub clear: f64,
 }
 
 fn f(v: &Value, k: &str) -> f32 {
@@ -285,6 +380,10 @@ impl Datos {
                 sa: f(p, "sa"),
                 df: f(p, "df"),
                 sd: f(p, "sd"),
+                leg: p.get("leg").and_then(Value::as_bool).unwrap_or(false),
+                bst: p.get("bst").and_then(Value::as_f64).unwrap_or(0.0) as f32,
+                rarity: p.get("rarity").and_then(Value::as_u64).unwrap_or(1) as u32,
+                region: p.get("gen").and_then(Value::as_u64).unwrap_or(1) as u32,
             })
             .collect();
         let lvls = |id: &str| -> Vec<MoveStats> {
@@ -300,35 +399,52 @@ impl Datos {
         };
         let moves = arr(&v, &["Moves", "ALL"])
             .iter()
-            .map(|m| Move {
-                id: s(m, "id"),
-                name: s(m, "name"),
-                typ: s(m, "type"),
-                kind: s(m, "kind"),
-                desc: s(m, "desc"),
-                cat: s(m, "cat"),
-                ups: arr(m, &["ups"]).iter().map(|u| s(u, "t")).collect(),
-                lvls: lvls(&s(m, "id")),
-                cd: f(m, "cd"),
-                dmg: f(m, "dmg"),
-                radius: f(m, "radius"),
-                max_lvl: (f(m, "maxLvl") as u32).max(1),
-                anchor: s(m, "anchor"),
-                mode: s(m, "mode"),
-                stat: s(m, "stat"),
-                evo: v.get("EVO_LVL").and_then(|e| e.get(s(m, "id").as_str())).map(|e| Evo {
-                    name: s(e, "name"),
-                    needs: s(e, "needs"),
-                    text: s(e, "text"),
-                    st: e.get("s").map(MoveStats::from_json).unwrap_or_default(),
-                }),
+            .map(|m| {
+                let id = s(m, "id");
+                let def = xn_of(&Xn::new(), Some(m));
+                let rows = v.get("MOVE_LVL").and_then(|x| x.get(id.as_str())).and_then(Value::as_array);
+                let xl = rows.map(|a| a.iter().map(|r| Rc::new(xn_of(&def, Some(r)))).collect()).unwrap_or_default();
+                Move {
+                    name: s(m, "name"),
+                    typ: s(m, "type"),
+                    kind: s(m, "kind"),
+                    desc: s(m, "desc"),
+                    cat: s(m, "cat"),
+                    ups: arr(m, &["ups"]).iter().map(|u| s(u, "t")).collect(),
+                    up_m: arr(m, &["ups"])
+                        .iter()
+                        .map(|u| {
+                            u.get("m")
+                                .and_then(Value::as_object)
+                                .map(|o| o.iter().filter_map(|(k, x)| x.as_f64().map(|x| (k.clone(), x as f32))).collect())
+                                .unwrap_or_default()
+                        })
+                        .collect(),
+                    lvls: lvls(&id),
+                    cd: f(m, "cd"),
+                    dmg: f(m, "dmg"),
+                    radius: f(m, "radius"),
+                    max_lvl: (f(m, "maxLvl") as u32).max(1),
+                    anchor: s(m, "anchor"),
+                    mode: s(m, "mode"),
+                    stat: s(m, "stat"),
+                    evo: v.get("EVO_LVL").and_then(|e| e.get(id.as_str())).map(|e| Evo {
+                        name: s(e, "name"),
+                        needs: s(e, "needs"),
+                        text: s(e, "text"),
+                        st: e.get("s").map(MoveStats::from_json).unwrap_or_default(),
+                        x: Rc::new(xn_of(&def, e.get("s"))),
+                    }),
+                    xl,
+                    id,
+                }
             })
             .collect();
         let cast = arr(&v, &["Enemies", "cast"])
             .iter()
             .map(|t| CastTier { from: f(t, "from"), list: arr(t, &["list"]).iter().map(foe).collect() })
             .collect();
-        let bosses = arr(&v, &["Enemies", "BOSSES"]).iter().map(|b| Boss { at: f(b, "at"), foe: foe(b) }).collect();
+        let bosses = arr(&v, &["Enemies", "BOSSES"]).iter().map(|b| Boss { at: f(b, "at"), foe: foe(b), duo: b.get("duo").and_then(Value::as_bool).unwrap_or(false) }).collect();
         let chart = v
             .get("Types")
             .and_then(|t| t.get("CHART"))
@@ -363,17 +479,22 @@ impl Datos {
             .and_then(Value::as_object)
             .map(|o| o.iter().filter_map(|(k, x)| Some((k.clone(), hex(x.as_str()?)?))).collect())
             .unwrap_or_default();
-        let curve = arr(&v, &["CURVE", "rows"])
-            .iter()
-            .filter_map(|r| {
-                let a: Vec<f32> = r.as_array()?.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
-                (a.len() >= 10).then(|| CurvePt { t: a[0], eff: a[1], hp: a[2], dmg: a[3], spd: a[4], xp: a[5], rate: a[6], cap: a[7], boss_hp: a[8], boss_dmg: a[9] })
-            })
-            .collect();
+        let rows = |k: &str| -> Vec<CurvePt> {
+            arr(&v, &[k, "rows"])
+                .iter()
+                .filter_map(|r| {
+                    let a: Vec<f32> = r.as_array()?.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
+                    (a.len() >= 10).then(|| CurvePt { t: a[0], eff: a[1], hp: a[2], dmg: a[3], spd: a[4], xp: a[5], rate: a[6], cap: a[7], boss_hp: a[8], boss_dmg: a[9] })
+                })
+                .collect()
+        };
+        let curve = rows("CURVE");
+        let curve_end = rows("CURVE_END");
         let mut ts: Vec<(usize, String)> = arr(&v, &["TILESETS"]).iter().map(|t| (f(t, "bi") as usize, s(t, "key"))).collect();
         ts.sort();
         let tilesets = ts.into_iter().map(|(_, k)| k).collect();
         let biome_names = arr(&v, &["BIOME_NAME"]).iter().filter_map(Value::as_str).map(|n| n.trim_start_matches("Grieta · ").to_string()).collect();
+        let biome_liq = arr(&v, &["BIOME_LIQ"]).iter().filter_map(Value::as_str).map(String::from).collect();
         let strs = |r: &Value, k: &str| -> Vec<String> { arr(r, &[k]).iter().filter_map(Value::as_str).map(String::from).collect() };
         let pass_rules = v
             .get("Moves")
@@ -388,7 +509,73 @@ impl Datos {
             })
             .unwrap_or_default();
         let extra_max = v.get("Moves").map(|m| f(m, "EXTRA_MAX")).filter(|x| *x > 0.0).unwrap_or(4.0);
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, type_color, en, pass_rules, extra_max };
+        let evo = v
+            .get("EVO")
+            .and_then(Value::as_object)
+            .map(|o| {
+                o.iter()
+                    .filter_map(|(k, r)| {
+                        Some((
+                            k.parse::<u32>().ok()?,
+                            EvoRule { f: f(r, "f") as u32, k: s(r, "k"), lv: f(r, "lv"), q: f(r, "q") > 0.0, n: f(r, "n"), mv: s(r, "mv"), mt: s(r, "mt") },
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let strs = |k: &str| arr(&v, &["Moves", k]).iter().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<_>>();
+        let (mv_mult, mv_add) = (strs("MULT"), strs("ADD"));
+        let arena_first = v.get("ARENA").map(|a| f(a, "first") as usize).unwrap_or(3);
+        let arenas = arr(&v, &["ARENA", "list"])
+            .iter()
+            .map(|a| ArenaTh {
+                typ: s(a, "type"),
+                pools: a.get("pools").and_then(Value::as_f64).unwrap_or(0.0),
+                pillars: a.get("pillars").and_then(Value::as_f64).unwrap_or(0.0),
+                weather: s(a, "weather"),
+                clear: a.get("clear").and_then(Value::as_f64).unwrap_or(0.0),
+            })
+            .collect();
+        let sv = |x: Option<&Value>| x.and_then(Value::as_str).unwrap_or("").to_string();
+        let mut dex_abil = HashMap::new();
+        if let Some(o) = v.get("DEX_ABIL").and_then(Value::as_object) {
+            for (k, l) in o {
+                if let Ok(n) = k.parse::<u32>() {
+                    dex_abil.insert(n, [sv(l.get(0)), sv(l.get(1)), sv(l.get(2))]);
+                }
+            }
+        }
+        let mut abil = HashMap::new();
+        if let Some(o) = v.get("ABIL").and_then(Value::as_object) {
+            for (k, l) in o {
+                abil.insert(k.clone(), (sv(l.get(0)), sv(l.get(1))));
+            }
+        }
+        let mut abil_d = HashMap::new();
+        if let Some(o) = v.get("AbilityFX").and_then(|a| a.get("FX")).and_then(Value::as_object) {
+            for (k, l) in o {
+                abil_d.insert(k.clone(), (sv(l.get("d")), sv(l.get("d2"))));
+            }
+        }
+        let mut tm_moves: Vec<(String, Vec<u32>)> = v.get("TM_MOVES").and_then(Value::as_object).map(|o| o.iter().map(|(k, l)| (k.clone(), l.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect()).unwrap_or_default())).collect()).unwrap_or_default();
+        tm_moves.sort_by(|a, b| a.0.cmp(&b.0));
+        let tm_price = v.get("TM_PRICE").and_then(Value::as_object).map(|o| o.iter().filter_map(|(k, x)| Some((k.clone(), x.as_u64()? as u32))).collect()).unwrap_or_default();
+        let finals = arr(&v, &["Fam", "FINALS"]).iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect();
+        let shiny = arr(&v, &["SPRITES"]).iter().filter(|x| x.get(2).and_then(Value::as_u64) == Some(1)).filter_map(|x| x.get(0)?.as_u64().map(|n| n as u32)).collect();
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d, finals, shiny, idx: HashMap::new(), mv_idx: HashMap::new(), kids: HashMap::new(), tm_moves, tm_price };
+        let mut d = d;
+        d.idx = d.dex.iter().enumerate().map(|(i, p)| (p.dex, i)).collect();
+        d.mv_idx = d.moves.iter().enumerate().map(|(i, m)| (m.id.clone(), i)).collect();
+        let mut kids: HashMap<u32, Vec<u32>> = HashMap::new();
+        for (&k, r) in &d.evo {
+            if d.idx.contains_key(&k) && d.idx.contains_key(&r.f) && r.f != k {
+                kids.entry(r.f).or_default().push(k);
+            }
+        }
+        for l in kids.values_mut() {
+            l.sort();
+        }
+        d.kids = kids;
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }
@@ -396,11 +583,17 @@ impl Datos {
     }
 
     pub fn poke(&self, dex: u32) -> Option<&Poke> {
-        self.dex.iter().find(|p| p.dex == dex)
+        match self.idx.get(&dex).and_then(|&i| self.dex.get(i)) {
+            Some(p) if p.dex == dex => Some(p),
+            _ => self.dex.iter().find(|p| p.dex == dex),
+        }
     }
 
     pub fn mv(&self, id: &str) -> Option<&Move> {
-        self.moves.iter().find(|m| m.id == id)
+        match self.mv_idx.get(id).and_then(|&i| self.moves.get(i)) {
+            Some(m) if m.id == id => Some(m),
+            _ => self.moves.iter().find(|m| m.id == id),
+        }
     }
 
     /// Ataques que le pueden salir a un Pokémon: los normales y los de sus tipos (`G.Moves.poolFor`, sin los enseñados).

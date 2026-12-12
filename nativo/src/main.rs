@@ -4,11 +4,23 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 // Ataques, jefes, tipos y textos se leen ya; los usa la fase 2 (combate).
+#[cfg_attr(not(windows), allow(dead_code))]
+mod audio;
+#[cfg(windows)]
+mod audio_win;
 #[allow(dead_code)]
 mod datos;
 mod director;
+mod gacha;
+mod guardado;
 mod map;
+mod menu;
+mod mejoras;
 mod meta;
+mod modos;
+mod mons;
+mod progreso;
+mod tienda;
 mod sim;
 #[cfg(windows)]
 mod win;

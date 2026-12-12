@@ -33,6 +33,9 @@ pub struct FoeAi {
     pub flee_t: f32,
     pub flee_cd: f32,
     pub minions: Vec<u32>,
+    /// Hora dorada (doble de experiencia) y lo que le queda al de las monedas antes de escaparse (eventos.rs).
+    pub golden: bool,
+    pub life: f32,
 }
 
 /// Una cura a un mismo enemigo como mucho cada HEAL_LOCK s; a un jefe, lo que le quitas en BOSS_HEAL_S s.
@@ -68,15 +71,44 @@ impl World {
         let pv = self.player_vel();
         let n = self.enemies.len();
         for i in 0..n {
-            let e = &mut self.enemies[i];
-            if e.boss || e.hp <= 0.0 {
+            if self.enemies[i].boss || self.enemies[i].hp <= 0.0 {
                 continue;
             }
+            if self.thief_ai(i) {
+                continue;
+            }
+            if self.stampede_ai(i) {
+                continue;
+            }
+            // El charco del bioma: frena, hace nadar o quema; y los que no pisan el agua.
+            let lk = self.foe_liquid(i) * self.wx_speed(&self.enemies[i].types);
+            let dry = self.foe_dry(i);
+            let e = &mut self.enemies[i];
             if e.fa.shield_t > 0.0 {
                 e.fa.shield_t -= DT;
                 if e.fa.shield_t <= 0.0 {
                     e.fa.shield = 0.0;
                 }
+            }
+            // Estados que se llevan la IA (estados.rs): en el aire o lanzado, nada; confuso, con miedo,
+            // marioneta, encandilado o perdido, va a su sitio y no hace lo suyo; enraizado no anda.
+            let sv = self.st_steer(i);
+            if sv.carried {
+                continue;
+            }
+            let e = &mut self.enemies[i];
+            if let Some(g) = sv.goal {
+                if e.st.stun_t <= 0.0 && !sv.root {
+                    let d = g.sub(e.pos);
+                    if d.len() > 2.0 {
+                        let st = d.norm().scale(e.speed * (1.0 - e.st.slow) * lk * DT);
+                        let (x, y) = self.map.slide_ex(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8, dry);
+                        e.pos = V2::new(x, y);
+                        e.face = d.norm();
+                    }
+                }
+                self.st_after(i);
+                continue;
             }
             if e.st.stun_t > 0.0 {
                 // Aturdido: se le corta la embestida y la mecha.
@@ -90,7 +122,7 @@ impl World {
             let d = pp.sub(e.pos);
             let dist = d.len();
             let dir = d.norm();
-            let spd = e.speed * (1.0 - e.st.slow);
+            let spd = e.speed * (1.0 - e.st.slow) * lk;
             let mut v = dir.scale(spd);
             let beh = e.fa.behavior.clone();
             // --- mecha del kamikaze ---
@@ -168,14 +200,18 @@ impl World {
                 v = self.keep_away(i, q, dist, dir, spd, v, pv);
             }
             let e = &mut self.enemies[i];
+            if sv.root {
+                v = V2::default();
+            }
             if v.len() > 2.0 {
                 e.face = if e.fa.phase == 2 { e.fa.dash } else { v.norm() };
                 let st = v.scale(DT);
-                let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
+                let (x, y) = self.map.slide_ex(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8, dry);
                 e.pos = V2::new(x, y);
             } else {
                 e.face = dir;
             }
+            self.st_after(i);
         }
     }
 
@@ -259,6 +295,7 @@ impl World {
                 r: 7.0,
                 typ: typ.clone(),
                 physical: e.physical,
+                flags: 0,
             });
         }
     }

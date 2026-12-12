@@ -95,7 +95,7 @@ pub struct Jump {
 
 /// El ataque que está lanzando (ai.cast de la web).
 #[derive(Clone, Debug, Default)]
-struct BCast {
+pub(super) struct BCast {
     id: &'static str,
     t: f32,
     wind: f32,
@@ -130,8 +130,8 @@ pub struct BossAi {
     far_like: f32,
     far: bool,
     mode_t: f32,
-    cd: f32,
-    cast: Option<BCast>,
+    pub(super) cd: f32,
+    pub(super) cast: Option<BCast>,
     pub fury: bool,
     side: f32,
     last: &'static str,
@@ -142,9 +142,18 @@ pub struct BossAi {
     minions: Vec<u32>,
     /// Carga un ataque (para dibujar el aro de aviso): color = su tipo.
     pub tell: f32,
+    /// Sus firmas (firmas.rs).
+    pub sg: super::firmas::SigState,
+    /// Hasta cuándo no se le puede volver a cortar (interrupt: como mucho cada 4 s).
+    pub(super) int_at: f32,
 }
 
 impl BossAi {
+    /// ¿Está cargando un ataque de los que se pueden cortar (WIND de combat.js)?
+    pub(super) fn winding(&self) -> bool {
+        self.cast.as_ref().is_some_and(|c| ["volley", "nova", "spiral", "burst", "waves", "summon"].contains(&c.id) && c.t < c.wind)
+    }
+
     /// Altura del salto (jumpLift de la web).
     pub fn lift(&self) -> f32 {
         match &self.jump {
@@ -163,9 +172,22 @@ impl BossAi {
         }
     }
 
-    /// Cambia de fase: ataca ya (phaseShift: ai.cd = 0).
+    /// Cambia de fase: ataca ya y la firma también (phaseShift: ai.cd = 0, ai.sigT = 0); estrena la segunda.
     pub fn phase(&mut self) {
         self.cd = 0.0;
+        self.sg.t = 0.0;
+        if self.sg.sig2.is_some() {
+            self.sg.new2 = true;
+        }
+    }
+
+    pub(super) fn land_t_set(&mut self, t: f32) {
+        self.land_t = t;
+    }
+
+    /// Escondido o en el aire: ni se le da ni toca.
+    pub fn away(&self) -> bool {
+        self.jump.is_some() || self.sg.hidden
     }
 
     /// Desgaste: se te echa encima (bossTick: ai.mode = 'close').
@@ -189,7 +211,7 @@ fn type_col(t: &str) -> String {
 
 impl World {
     /// Golpe mínimo de los jefes según tu vida máxima: entra del minuto 12 al 20 (bossPct).
-    fn boss_pct(&self, p: f32) -> f32 {
+    pub(super) fn boss_pct(&self, p: f32) -> f32 {
         p * ((self.time - 720.0) / 480.0).clamp(0.0, 1.0)
     }
 
@@ -199,22 +221,43 @@ impl World {
         if self.god || self.player.hp <= 0.0 {
             return 0.0;
         }
-        if self.ward_block() {
+        let src = self.ab.src;
+        let Some(amount) = self.ab_before(amount, typ, physical, src) else { return 0.0 };
+        if self.mx_dodge() || self.items_dodge() || self.ward_block() {
             return 0.0;
         }
+        self.uq.insert("hurt_at", self.time);
         let d = self.incoming(amount, typ, physical);
+        let d = if self.player.items.is_empty() { d } else { self.items_taken(d).max(1.0) };
+        let d = self.ab_after(d, src);
+        if d <= 0.0 {
+            return 0.0;
+        }
+        let d = self.pl3_guard(d, typ);
+        if d > 0.0 {
+            self.mech_hurt();
+        }
+        self.dmg_taken += d.min(self.player.hp.max(0.0));
         self.player.hp -= d;
         self.player.hurt = 0.2;
         self.player.iframe = 0.45;
+        if self.player.hp <= 0.0 && !self.player.items.is_empty() {
+            self.items_sash();
+        }
+        if self.player.hp > 0.0 && d > 0.0 && !self.player.items.is_empty() {
+            let sup = !typ.is_empty() && self.datos.type_mult(typ, &self.player.types) > 1.0;
+            self.items_hurt(d, sup);
+        }
+        self.ab_hurt_after(typ, physical, src);
         d
     }
 
     /// Lo que entraría de un golpe (sin aplicarlo).
     pub fn incoming(&self, amount: f32, typ: &str, physical: bool) -> f32 {
         let p = &self.player;
-        let mut a = amount * if physical { p.taken_ph } else { p.taken_sp };
+        let mut a = amount * if physical { p.taken_ph } else { p.taken_sp } * self.young_k() * p.vit_in(physical);
         if !typ.is_empty() {
-            a *= self.datos.type_mult(typ, &p.types);
+            a *= self.datos.type_mult(typ, &p.types) * self.wx_mult(typ);
         }
         let close = if p.moves.iter().any(|m| self.datos.mv(&m.id).is_some_and(|m| m.kind == "melee")) { 0.75 } else { 1.0 };
         (a * (1.0 - p.dmg_reduce()) * close).max(1.0)
@@ -224,7 +267,7 @@ impl World {
         self.hazards.push(h);
     }
 
-    fn new_grp(&mut self) -> u32 {
+    pub(super) fn new_grp(&mut self) -> u32 {
         self.grp_seq += 1;
         self.grp_seq
     }
@@ -257,7 +300,12 @@ impl World {
                 if self.player.hp > 0.0 && h.inside(pp, PLAYER_R) && self.grp_ready(h.grp) {
                     // (Un aviso se salta la invulnerabilidad de después de un golpe.)
                     let amt = if h.pct > 0.0 { h.dmg.max(self.player.hp_max * h.pct) } else { h.dmg };
-                    self.hurt_player(amt, &h.typ, h.physical);
+                    // (Los de Arceus, «pure»: sin tipos ni defensa.)
+                    if h.typ == "pure" {
+                        self.hurt_player_raw(amt);
+                    } else {
+                        self.hurt_player(amt, &h.typ, h.physical);
+                    }
                 }
             }
             i += 1;
@@ -327,6 +375,8 @@ impl World {
             land_t: 0.0,
             minions: vec![],
             tell: 0.0,
+            sg: Default::default(),
+            int_at: 0.0,
         }
     }
 
@@ -342,7 +392,9 @@ impl World {
                 continue;
             }
             if self.enemies[i].ai.is_none() {
-                let ai = Self::boss_init(&self.enemies[i], &mut self.rng);
+                let mut ai = Self::boss_init(&self.enemies[i], &mut self.rng);
+                let (dex, types) = (self.enemies[i].dex, self.enemies[i].types.clone());
+                ai.sg = self.sig_init(dex, &types);
                 self.enemies[i].ai = Some(ai);
             }
             let mut ai = self.enemies[i].ai.take().unwrap();
@@ -353,14 +405,34 @@ impl World {
 
     fn boss_think(&mut self, i: usize, ai: &mut BossAi) {
         ai.tell = (ai.tell - DT).max(0.0);
+        self.sig_boss_tick(i, ai);
         // Aturdido: corta lo que estaba lanzando (sus avisos sin caer se borran) y no hace nada.
+        let phase_i = self.enemies[i].bs.as_ref().map(|b| b.phase_i).unwrap_or(0);
         if self.enemies[i].st.stun_t > 0.0 {
+            self.sig_abort(i, ai, phase_i);
             if ai.cast.take().is_some() {
                 let id = self.enemies[i].id;
                 self.hazards.retain(|h| h.hit || h.owner != id);
                 ai.cd = 1.0;
             }
             return;
+        }
+        // Estados (los jefes no van por el aire ni con miedo ni de marioneta): confuso, encandilado o perdido,
+        // va a su sitio sin lanzar nada; enraizado no anda.
+        let sv = self.st_steer(i);
+        if let Some(g) = sv.goal {
+            if ai.jump.is_none() && ai.sg.cast.is_none() {
+                let e = &mut self.enemies[i];
+                let d = g.sub(e.pos);
+                if !sv.root && d.len() > 2.0 {
+                    let st = d.norm().scale(e.speed * (1.0 - e.st.slow) * DT);
+                    let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
+                    e.pos = V2::new(x, y);
+                    e.face = d.norm();
+                }
+                self.st_after(i);
+                return;
+            }
         }
         // Salto en el aire: sólo vuela.
         if let Some(j) = ai.jump.as_mut() {
@@ -376,18 +448,29 @@ impl World {
             }
             return;
         }
+        // Su firma, mientras dura: quieto (lo que hace va por lo programado).
+        if ai.sg.cast.is_some() {
+            if self.sig_tick(i, ai, phase_i) {
+                self.enemies[i].face = self.player.pos.sub(self.enemies[i].pos).norm();
+            }
+            return;
+        }
         let pp = self.player.pos;
         let e = &self.enemies[i];
         let d = pp.sub(e.pos);
         let dist = d.len();
         let dir = d.norm();
-        let spd = e.speed * (1.0 - e.st.slow);
+        let haste = if ai.sg.haste.1 > self.time { ai.sg.haste.0 } else { 1.0 };
+        let spd = e.speed * (1.0 - e.st.slow) * haste;
         let k = if ai.fury { 1.3 } else { 1.0 };
         if ai.sum_t > 0.0 {
             ai.sum_t -= DT;
         }
         let v = if ai.cast.is_some() {
             self.boss_cast(i, ai)
+        } else if World::sig_due(ai, k, dist) {
+            self.sig_start(i, ai, phase_i);
+            V2::default()
         } else {
             let crowd = self.crowd() as f32;
             ai.mode_t -= DT;
@@ -430,13 +513,14 @@ impl World {
             }
             if ai.cast.is_some() || ai.jump.is_some() { V2::default() } else { v }
         };
-        if v.len() > 0.0 {
+        if v.len() > 0.0 && !sv.root {
             let e = &mut self.enemies[i];
             e.face = if ai.cast.is_some() { V2::from_angle(ai.cast.as_ref().unwrap().ang) } else { v.norm() };
             let st = v.scale(DT);
             let (x, y) = self.map.slide(e.pos.x, e.pos.y, st.x, st.y, e.r * 0.8);
             e.pos = V2::new(x, y);
         }
+        self.st_after(i);
     }
 
     /// Uno de sus ataques de lejos, sin repetir el último si puede.
@@ -610,19 +694,30 @@ impl World {
     }
 
     /// Un disparo de jefe (fire): más grande que el de un enemigo normal.
-    fn boss_fire(&mut self, i: usize, a: f32, sp: f32, k: f32, r: f32, life: f32) {
+    pub(super) fn boss_fire(&mut self, i: usize, a: f32, sp: f32, k: f32, r: f32, life: f32) {
         if self.foe_shots.len() > MAX_FOE_SHOTS {
             return;
         }
+        let p = self.enemies[i].pos;
+        self.boss_fire_at(i, p, a, sp, k, r, life);
+    }
+
+    /// Disparo de jefe desde otro sitio (esquirlas, copias de Gengar...): shotAt.
+    pub(super) fn boss_fire_at(&mut self, i: usize, p: V2, a: f32, sp: f32, k: f32, r: f32, life: f32) {
+        if self.foe_shots.len() > MAX_FOE_SHOTS {
+            return;
+        }
+        let typ = self.atk_type(i);
         let e = &self.enemies[i];
         self.foe_shots.push(FoeShot {
-            pos: e.pos,
+            pos: p,
             vel: V2::from_angle(a).scale(sp),
             life,
             dmg: e.shot_dmg * k,
             r,
-            typ: e.types.first().cloned().unwrap_or_default(),
+            typ,
             physical: e.physical,
+            flags: 0,
         });
     }
 
@@ -753,7 +848,7 @@ impl World {
     }
 
     /// Esbirros del elenco de ahora alrededor de `pos` (Spawner.minions: vida ×0,6, experiencia ×0,5).
-    fn minions(&mut self, pos: V2, n: usize) -> Vec<u32> {
+    pub(super) fn minions(&mut self, pos: V2, n: usize) -> Vec<u32> {
         let mut out = vec![];
         let c = self.datos.curve_at(self.time);
         if self.enemies.len() as f32 >= c.cap + 30.0 {
@@ -793,27 +888,30 @@ impl World {
     pub fn hazard_looks(&self) -> Vec<(Look, String, f32)> {
         let mut out = vec![];
         for h in &self.hazards {
+            // Como la web: el suelo se oscurece, dentro crece el relleno de su color hasta el borde (cuando llega,
+            // golpea) y el borde parpadea en blanco al final.
             let fill = (h.t / h.delay.max(0.01)).min(1.0);
-            let flash = h.hit;
+            let edge = if !h.hit && h.delay - h.t < 0.25 && ((h.t * 20.0) as i32) % 2 == 0 { "blanco".to_string() } else { h.typ.clone() };
             match h.kind {
                 HzKind::Zone { r } => {
                     let rr = r + PLAYER_R * 0.6;
-                    if flash {
-                        out.push((Look::Disc { pos: h.pos, r: rr }, h.typ.clone(), 0.33));
+                    if h.hit {
+                        out.push((Look::Disc { pos: h.pos, r: rr }, h.typ.clone(), 0.55 * (1.0 - (h.t - h.delay) / 0.3).max(0.0)));
                     } else {
-                        out.push((Look::Disc { pos: h.pos, r: rr }, h.typ.clone(), 0.12));
-                        out.push((Look::Disc { pos: h.pos, r: rr * fill }, h.typ.clone(), 0.22));
-                        out.push((Look::Ring { pos: h.pos, r: rr, w: 2.0 }, h.typ.clone(), 0.32));
+                        out.push((Look::Disc { pos: h.pos, r: rr }, String::new(), 0.28));
+                        out.push((Look::Disc { pos: h.pos, r: rr * fill }, h.typ.clone(), 0.45));
+                        out.push((Look::Ring { pos: h.pos, r: rr, w: 3.0 }, edge, 0.9));
                     }
                 }
                 HzKind::Beam { angle, len, w } => {
                     let b = h.pos.add_scaled(V2::from_angle(angle), len);
                     let ww = w + PLAYER_R * 1.2;
-                    if flash {
-                        out.push((Look::Line { a: h.pos, b, w: ww }, h.typ.clone(), 0.33));
+                    if h.hit {
+                        out.push((Look::Line { a: h.pos, b, w: ww }, h.typ.clone(), 0.6 * (1.0 - (h.t - h.delay) / 0.3).max(0.0)));
                     } else {
-                        out.push((Look::Line { a: h.pos, b, w: ww }, h.typ.clone(), 0.12));
-                        out.push((Look::Line { a: h.pos, b, w: ww * fill }, h.typ.clone(), 0.22));
+                        out.push((Look::Line { a: h.pos, b, w: ww + 4.0 }, edge, 0.5));
+                        out.push((Look::Line { a: h.pos, b, w: ww }, String::new(), 0.35));
+                        out.push((Look::Line { a: h.pos, b, w: ww * fill }, h.typ.clone(), 0.5));
                     }
                 }
             }
