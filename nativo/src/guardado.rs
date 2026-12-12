@@ -31,6 +31,8 @@ pub struct RunEnd {
     pub bosses: u32,
     /// Monedas ya calculadas como la web (tiempo/5 + derrotados/4 + jefes×80 + recogidas, ×fortuna, − gastado).
     pub coins: u32,
+    /// Llegó a la Sentencia: (segundos ante Arceus, legendarios vencidos).
+    pub judge: Option<(f32, u32)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -143,7 +145,23 @@ impl Save {
         let owned = self.0["owned"].as_object_mut().unwrap();
         owned.entry(key).or_insert_with(|| json!({ "at": now_ms(), "from": "starter" }));
         self.0["partner"] = json!(r.dex);
+        // La Sentencia (progress.js 'judge' y 'judgeEnd'): cuántas veces, con qué Pokémon y lo mejor ante Arceus.
+        if let Some((t, b)) = r.judge {
+            let st = &mut self.0["stats"];
+            add(&mut st["judged"], 1.0);
+            max(&mut st["judgeTime"], t as u32);
+            max(&mut st["judgeBosses"], b);
+            if !self.0["pjudg"].is_object() {
+                self.0["pjudg"] = json!({});
+            }
+            self.0["pjudg"].as_object_mut().unwrap().entry(r.dex.to_string()).or_insert_with(|| json!(now_ms()));
+        }
         record
+    }
+
+    /// ¿Ya has visto la Sentencia alguna vez? (entonces se puede saltar la animación)
+    pub fn judged(&self) -> bool {
+        self.num(&["stats", "judged"]) > 0.0
     }
 }
 
@@ -200,14 +218,16 @@ mod tests {
         let f = d.join("partida.json");
         let mut s = Save::new("");
         assert_eq!(s.coins(), START_COINS);
-        let rec = s.end_run(&RunEnd { dex: 4, secs: 300, level: 20, kills: 400, bosses: 1, coins: 250 });
+        let rec = s.end_run(&RunEnd { dex: 4, secs: 300, level: 20, kills: 400, bosses: 1, coins: 250, judge: None });
         assert!(rec);
-        assert!(!s.end_run(&RunEnd { dex: 4, secs: 120, level: 25, kills: 100, bosses: 0, coins: 50 }));
+        assert!(!s.end_run(&RunEnd { dex: 4, secs: 120, level: 25, kills: 100, bosses: 0, coins: 50, judge: Some((40.0, 3)) }));
         assert_eq!(s.coins(), 800);
         assert_eq!(s.prec(4), [300, 25, 400, 1]);
         assert_eq!(s.0["stats"]["runs"], json!(2));
         assert_eq!(s.0["pused"]["4"], json!(2));
         assert!(s.0["owned"]["4"].is_object());
+        assert!(s.judged());
+        assert_eq!(s.0["stats"]["judgeBosses"], json!(3));
         s.store(&f).unwrap();
         let back = Save::load(&f).unwrap();
         assert_eq!(back.coins(), 800);

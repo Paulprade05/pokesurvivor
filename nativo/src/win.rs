@@ -84,6 +84,18 @@ struct App {
     meta_src: String,
 }
 
+/// Óvalo relleno (w = 0) o sólo el borde (de grosor w), con rectángulos redondeados (sin el crate de vectores).
+fn ell(rt: &ID2D1HwndRenderTarget, br: &ID2D1SolidColorBrush, x: f32, y: f32, rx: f32, ry: f32, w: f32) {
+    let r = D2D1_ROUNDED_RECT { rect: rect(x - rx, y - ry, x + rx, y + ry), radiusX: rx, radiusY: ry };
+    unsafe {
+        if w > 0.0 {
+            rt.DrawRoundedRectangle(&r, br, w, None);
+        } else {
+            rt.FillRoundedRectangle(&r, br);
+        }
+    }
+}
+
 fn color(r: f32, g: f32, b: f32, a: f32) -> D2D1_COLOR_F {
     D2D1_COLOR_F { r, g, b, a }
 }
@@ -94,6 +106,10 @@ fn rect(l: f32, t: f32, r: f32, b: f32) -> D2D_RECT_F {
 
 /// Color de un tipo (blanco si no lo hay).
 fn tcol(d: &Datos, typ: &str) -> (f32, f32, f32) {
+    // Lo de Arceus (sin tipo): dorado.
+    if typ == "pure" {
+        return (1.0, 0.82, 0.37);
+    }
     d.type_color.get(typ).copied().unwrap_or((1.0, 1.0, 1.0))
 }
 
@@ -216,6 +232,14 @@ impl App {
             }
         }
         self.ensure_sprite(w.player.dex);
+        if w.judge.is_some() {
+            self.ensure_sprite(sim::ARCEUS);
+            if let Some(j) = &w.judge {
+                for &d in j.q.iter().take(12) {
+                    self.ensure_sprite(d);
+                }
+            }
+        }
         for e in &w.enemies {
             self.ensure_sprite(e.dex);
         }
@@ -487,6 +511,29 @@ impl App {
                 if let sim::SKind::Decoy { dex } = f.kind {
                     let face = w.player.pos.sub(f.pos).norm();
                     order.push((f.pos.y, dex, f.pos, face, true, 0.0, 1.6, 0.0));
+                }
+            }
+            // Arceus (la Sentencia): con su aura y su rueda dorada; mientras baja, alto en el cielo.
+            if let Some(a) = w.judge.as_ref().and_then(|j| j.a.as_ref()) {
+                order.push((a.pos.y, sim::ARCEUS, a.pos, a.face, a.moving, 0.0, 1.5, a.lift));
+                let s = to_screen(a.pos);
+                if a.lift < 40.0 {
+                    br.SetColor(&color(1.0, 0.82, 0.37, 0.22 + (w.time * 3.0).sin() * 0.06));
+                    ell(rt, br, s.x, s.y, a.r * 2.2 * zoom, a.r * 0.8 * zoom, 0.0);
+                }
+                let wy = s.y - (a.lift + 70.0) * zoom;
+                let rr = 46.0 * zoom;
+                br.SetColor(&color(1.0, 0.82, 0.37, 0.55));
+                ell(rt, br, s.x, wy, rr, rr, (rr * 0.07).max(2.0));
+                ell(rt, br, s.x, wy, rr * 0.82, rr * 0.82, (rr * 0.025).max(1.0));
+                const GEMS: [(f32, f32, f32); 6] = [(1.0, 0.42, 0.3), (0.31, 0.66, 1.0), (0.37, 0.88, 0.54), (1.0, 0.88, 0.3), (0.7, 0.48, 1.0), (0.79, 0.82, 0.87)];
+                for i in 0..12 {
+                    let an = a.spin * 0.6 + i as f32 * std::f32::consts::TAU / 12.0;
+                    let g = GEMS[i % 6];
+                    br.SetColor(&color(g.0, g.1, g.2, 0.8));
+                    let gx = s.x + an.cos() * rr * 0.91;
+                    let gy = wy + an.sin() * rr * 0.91;
+                    ell(rt, br, gx, gy, rr * 0.07, rr * 0.07, 0.0);
                 }
             }
             order.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -931,6 +978,69 @@ impl App {
                 }
             }
 
+            // La Sentencia por encima de todo: la animación (oscuro, títulos, destello) o el aviso de la pelea.
+            if let Some(j) = &w.judge {
+                let en = self.en;
+                let gold = (1.0, 0.82, 0.37, 1.0);
+                let t = j.ct;
+                let cl = |x: f32| x.clamp(0.0, 1.0);
+                if j.phase == sim::JPhase::Cine {
+                    let dark = if t < sim::T_PORT + 0.1 { cl(t / 1.0) * 0.85 } else { 0.85 * cl((sim::T_PORT + 0.7 - t) / 0.6) };
+                    br.SetColor(&color(0.0, 0.0, 0.0, dark));
+                    rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
+                    let a = cl((t - sim::T_TITLE + 0.3) / 0.5) * cl((sim::T_FLASH + 0.2 - t) / 0.35);
+                    if a > 0.0 {
+                        if let Some(sp) = self.sprites.get(&sim::ARCEUS) {
+                            if let Some(bmp) = &sp.bmp {
+                                let an = sp.anim;
+                                let z = (ch * 0.3 / an.h as f32).floor().max(1.0);
+                                let (sw, sh) = (an.w as f32 * z, an.h as f32 * z);
+                                let src = rect(0.0, 0.0, an.w as f32, an.h as f32);
+                                rt.DrawBitmap(bmp, Some(&rect((cw - sw) / 2.0, ch * 0.34 - sh / 2.0, (cw + sw) / 2.0, ch * 0.34 + sh / 2.0)), a, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src));
+                            }
+                        }
+                        let ty = ch * 0.62;
+                        self.txt(rt, br, if en { "THE JUDGMENT" } else { "LA SENTENCIA" }, &self.text_big, rect(0.0, ty, cw, ty + 44.0), (gold.0, gold.1, gold.2, a));
+                        self.txt(rt, br, if en { "OF ARCEUS" } else { "DE ARCEUS" }, &self.text_big, rect(0.0, ty + 42.0, cw, ty + 86.0), (gold.0, gold.1, gold.2, a * cl((t - sim::T_TITLE - 0.75) / 0.4)));
+                    }
+                    let b = cl((t - sim::T_LAND - 0.15) / 0.3) * cl((sim::T_END - t) / 0.5);
+                    if b > 0.0 {
+                        self.txt(rt, br, if en { "ARCEUS HAS DESCENDED!" } else { "¡ARCEUS HA DESCENDIDO!" }, &self.text_big, rect(0.0, ch * 0.16, cw, ch * 0.16 + 46.0), (gold.0, gold.1, gold.2, b));
+                        let sub = if en { "It's invincible: run and hold out as long as you can" } else { "Es invencible: huye y aguanta todo lo que puedas" };
+                        let _ = self.text.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                        self.txt(rt, br, sub, &self.text, rect(0.0, ch * 0.16 + 48.0, cw, ch * 0.16 + 74.0), (1.0, 0.95, 0.85, b));
+                        let _ = self.text.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                    }
+                    if j.can_skip && t < 9.1 {
+                        let _ = self.text_small.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                        self.txt(rt, br, if en { "Enter / A: skip" } else { "Intro / A: saltar" }, &self.text_small, rect(0.0, ch - 40.0, cw, ch - 14.0), (0.8, 0.8, 0.8, 0.8));
+                        let _ = self.text_small.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                    }
+                } else {
+                    // Cielo rojizo por los bordes y el contador; flecha a Arceus si no se ve.
+                    br.SetColor(&color(0.47, 0.16, 0.04, 0.12));
+                    rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
+                    let s = j.arena_t as u32;
+                    let pill = format!("{} · {:02}:{:02} · {} {}", if en { "JUDGMENT" } else { "SENTENCIA" }, s / 60, s % 60, if en { "BOSSES" } else { "JEFES" }, j.downs);
+                    let _ = self.text.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                    self.txt(rt, br, &pill, &self.text, rect(0.0, 110.0, cw, 136.0), gold);
+                    if let Some(a) = &j.a {
+                        let sp = to_screen(a.pos);
+                        if sp.x < 0.0 || sp.x > cw || sp.y < 0.0 || sp.y > ch {
+                            let (ex, ey) = (sp.x.clamp(60.0, cw - 60.0), sp.y.clamp(150.0, ch - 90.0));
+                            let m = (a.pos.sub(w.player.pos).len() / 32.0).round();
+                            br.SetColor(&color(1.0, 0.82, 0.37, 0.9));
+                            ell(rt, br, ex, ey, 9.0, 9.0, 0.0);
+                            self.txt(rt, br, &format!("ARCEUS · {m} m"), &self.text, rect(ex - 120.0, ey + 12.0, ex + 120.0, ey + 36.0), gold);
+                        }
+                    }
+                    let _ = self.text.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                }
+                if j.flash > 0.0 {
+                    br.SetColor(&color(1.0, 0.97, 0.85, j.flash));
+                    rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
+                }
+            }
             self.draw_menu(rt, br, game, cw, ch);
 
             if let Err(e) = rt.EndDraw(None, None) {
@@ -1144,12 +1254,17 @@ impl App {
                 if m.record {
                     self.txt(rt, br, &l("¡Nuevo récord de tiempo!", "New time record!"), &self.text, rect(0.0, y - 30.0, cw, y - 4.0), (1.0, 0.82, 0.25, 1.0));
                 }
+                let mut lines = lines.to_vec();
+                if let Some((jt, jb)) = m.judge {
+                    let s = jt as u32;
+                    lines.push(format!("{} {:02}:{:02} · {} {}", l("Ante Arceus", "Against Arceus"), s / 60, s % 60, jb, l("legendarios vencidos", "legendaries defeated")));
+                }
                 for (k, t) in lines.iter().enumerate() {
                     self.txt(rt, br, t, &self.text, rect(0.0, y + k as f32 * 28.0, cw, y + k as f32 * 28.0 + 26.0), soft);
                 }
                 left(&self.text);
                 let rows = [l("Otra vez", "Play again"), l("Elegir otro Pokémon", "Choose another Pokémon")];
-                self.menu_rows(rt, br, &rows, g.sel, cw, y + 130.0, None);
+                self.menu_rows(rt, br, &rows, g.sel, cw, y + 20.0 + lines.len() as f32 * 28.0, None);
             }
             Scene::Play => {}
         }
@@ -1344,7 +1459,7 @@ pub fn run() -> Result<()> {
         for dex in datos.cast.iter().flat_map(|t| t.list.iter().flat_map(|f| [f.dex, f.minion]).filter(|&d| d > 0)).chain(datos.bosses.iter().map(|b| b.foe.dex)) {
             app.ensure_sprite(dex);
         }
-        // Para probar: `--prueba` (no le entra daño), `--jefe`, `--grieta`, `--encuentro tipo`, `--ataques id1,id2` (hasta 4)
+        // Para probar: `--prueba` (no le entra daño), `--jefe`, `--grieta`, `--sentencia`, `--encuentro tipo`, `--ataques id1,id2` (hasta 4)
         // y `--pokemon N`. Con cualquiera de ellos se empieza a jugar ya (sin elegir), con Pikachu si no se dice otro.
         let args: Vec<String> = std::env::args().collect();
         let after = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned());
@@ -1353,9 +1468,10 @@ pub fn run() -> Result<()> {
             boss_now: args.iter().any(|a| a == "--jefe"),
             rift: args.iter().any(|a| a == "--grieta"),
             enc: args.iter().any(|a| a == "--encuentro").then(|| after("--encuentro").unwrap_or_else(|| "tienda".into())),
+            judge: args.iter().any(|a| a == "--sentencia"),
             moves: after("--ataques").map(|l| l.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(),
         };
-        let direct = flags.god || flags.boss_now || flags.rift || flags.enc.is_some() || !flags.moves.is_empty();
+        let direct = flags.judge || flags.god || flags.boss_now || flags.rift || flags.enc.is_some() || !flags.moves.is_empty();
         let start = after("--pokemon").and_then(|x| x.parse().ok()).or(direct.then_some(25));
         if let Some(d) = start {
             for dex in datos.evo_family(d) {

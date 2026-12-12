@@ -61,6 +61,12 @@ mod encuentros;
 mod companero;
 mod eventos;
 mod oleadas;
+mod sentencia;
+pub use sentencia::{JPhase, ARCEUS, T_END, T_FLASH, T_LAND, T_PORT, T_TITLE};
+/// Cuándo aterriza Arceus en la animación (para la música).
+pub fn sentencia_t_land() -> f32 {
+    sentencia::T_LAND
+}
 pub use grieta::{Arena, Rift};
 pub use encuentros::{EncT, CURSE_MAX};
 pub use eventos::type_label;
@@ -418,6 +424,8 @@ pub struct Enemy {
     pub boss: bool,
     /// Legendario de la grieta (grieta.rs): el tipo le cuenta la mitad (legK) y su firma pega ×2,4.
     pub legend: bool,
+    /// Legendario de la Sentencia de Arceus.
+    pub judge: bool,
     pub elite: bool,
     /// Campeón: más grande, ×3,5 de vida, ×1,35 de daño y ×4 de experiencia (desde el minuto 8).
     pub champ: bool,
@@ -782,6 +790,11 @@ pub struct World {
     pub diff: Diff,
     /// Oleadas, jefes que avisan y el volador del enjambre (oleadas.rs).
     pub waves: oleadas::WaveState,
+    /// La Sentencia de Arceus (sentencia.rs); si ya la habías visto (se puede saltar), si has llegado en ésta, y Sin fin.
+    pub judge: Option<sentencia::Judge>,
+    pub judged_before: bool,
+    pub judged_now: bool,
+    pub endless: bool,
 }
 
 /// Dificultad elegida antes de la partida (difficulty.js LV).
@@ -940,6 +953,10 @@ impl World {
             sounds: Vec::new(),
             diff: DIFFS[1],
             waves: oleadas::WaveState::default(),
+            judge: None,
+            judged_before: false,
+            judged_now: false,
+            endless: false,
             ps: PStatus::default(),
             chosen,
             evo: evo::EvoState { plan, ..Default::default() },
@@ -1090,6 +1107,11 @@ impl World {
             self.choose(input);
             return;
         }
+        // La animación de la Sentencia para todo lo demás.
+        if self.judge_cine() {
+            self.judge_cine_tick(input);
+            return;
+        }
         if input.slot > 0 {
             self.set_active(input.slot as usize - 1);
         }
@@ -1100,11 +1122,13 @@ impl World {
         // Bioma: empieza en el 0 (Bosque Umbrío) y cambia cada 240 s, dando la vuelta (world.js setBiome).
         let nb = self.datos.biome_names.len().max(1);
         let b = (self.time / BIOME_EVERY) as usize % nb;
-        if b != self.map.biome && !self.in_arena() {
+        if b != self.map.biome && !self.in_arena() && !self.judging() {
             self.map.biome = b;
             self.banner = Some((Banner::Biome(b), 3.0));
         }
-        self.tick_weather();
+        if !self.judging() {
+            self.tick_weather();
+        }
         self.move_player(input);
         self.spawn();
         self.boss_ai();
@@ -1116,6 +1140,7 @@ impl World {
         self.tick_sfields();
         self.use_moves();
         self.tick_bosses();
+        self.judge_tick();
         self.sample_dps();
         self.reap();
         self.collect();
@@ -1123,7 +1148,9 @@ impl World {
         self.tick_props(input.open);
         self.tick_encounters(open_edge);
         self.tick_comp();
-        self.tick_events();
+        if !self.judging() {
+            self.tick_events();
+        }
         self.tick_evo();
         self.tick_items();
         if !self.rift_planned {
@@ -1131,7 +1158,10 @@ impl World {
             // (Con su propio generador: no cambia las demás tiradas de la partida.)
             self.rift_plan = grieta::plan(&mut Rng::new(self.seed.wrapping_mul(2654435761) ^ 0x5bd1e995));
         }
-        self.tick_rift();
+        if !self.judging() {
+            self.tick_rift();
+        }
+        self.judge_check();
         let frac = self.player.hp / self.player.hp_max;
         self.dir.update(DT, self.time, frac, self.player.level);
         if self.player.hp <= 0.0 && !self.in_arena() {
@@ -1151,6 +1181,9 @@ impl World {
     fn move_player(&mut self, input: Input) {
         let (lq, slide) = self.player_liquid();
         let lq = lq * self.wx_speed(&self.player.types);
+        // (En la Sentencia, la velocidad con tope suave: no se puede huir sin fin.)
+        let capj = |v: f32, on: bool| if on { sentencia::cap_spd(v) } else { v };
+        let jon = self.judging();
         let p = &mut self.player;
         let mut mv = input.mv;
         if mv.len() > 1.0 {
@@ -1193,7 +1226,7 @@ impl World {
         p.moving = mv.len() > 0.15;
         if slide {
             // Hielo: resbalas (la velocidad cambia despacio).
-            let want = if p.moving { mv.scale(p.speed * p.spd_mul() * slow * 1.15) } else { V2::default() };
+            let want = if p.moving { mv.scale(capj(p.speed * p.spd_mul() * slow, jon) * 1.15) } else { V2::default() };
             let k = (-1.6 * DT).exp();
             self.pl_sv = V2::new(want.x + (self.pl_sv.x - want.x) * k, want.y + (self.pl_sv.y - want.y) * k);
             if p.moving {
@@ -1205,7 +1238,7 @@ impl World {
         } else if p.moving {
             self.pl_sv = V2::default();
             p.face = mv.norm();
-            let d = mv.scale(p.speed * p.spd_mul() * slow * DT);
+            let d = mv.scale(capj(p.speed * p.spd_mul() * slow, jon) * DT);
             let (x, y) = self.map.slide(p.pos.x, p.pos.y, d.x, d.y, PLAYER_R);
             p.pos = V2::new(x, y);
         }
@@ -1368,8 +1401,8 @@ impl World {
                 self.banner = None;
             }
         }
-        // (En la arena de la grieta no sale nadie más.)
-        if self.spawn_off || self.in_arena() {
+        // (En la arena de la grieta y en la Sentencia no sale nadie más.)
+        if self.spawn_off || self.in_arena() || self.judging() {
             return;
         }
         let t = self.time;
@@ -1585,6 +1618,7 @@ impl World {
             touch_cd: 0.0,
             boss: false,
             legend: false,
+            judge: false,
             elite: false,
             champ: false,
             r: ENEMY_R,
@@ -1769,6 +1803,13 @@ impl World {
         }
         self.enemies.retain(|e| e.hp > 0.0);
         self.kills += (before - self.enemies.len()) as u32;
+        for _ in 0..self.enemies.iter().filter(|e| e.hp <= 0.0 && e.judge).count() {
+            self.judge_down();
+        }
+        // En la Sentencia sólo dan experiencia.
+        if self.judging() {
+            drops.clear();
+        }
         for (at, boss, legend, golden, thief, champ) in drops {
             self.kill_drops(at, boss, legend);
             // Campeón: tres montones de monedas.
@@ -2073,6 +2114,7 @@ mod tests {
             touch_cd: 0.0,
             boss: false,
             legend: false,
+            judge: false,
             elite: false,
             champ: false,
             r: ENEMY_R,

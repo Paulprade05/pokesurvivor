@@ -826,6 +826,20 @@ impl Mixer {
                 self.hiss(0.35, 0.07, High, 1800.0, 6000.0, 0.0, 1.0);
                 self.tone(Tri, 120.0, 50.0, 0.3, 0.1, 0.0);
             }
+            "toll" => {
+                for (i, f) in [110.0, 165.0, 220.0, 330.0].into_iter().enumerate() {
+                    self.inst("bell", t, f, 1.4, 1.5 - i as f32 * 0.3, true, 0);
+                }
+                self.inst("pad", t, 55.0, 2.4, 2.6, true, 0);
+                self.inst("pad", t, 82.4, 2.4, 2.0, true, 0);
+                self.tone(Sine, 55.0, 52.0, 2.4, 0.16, 0.0);
+            }
+            "descend" => {
+                self.hiss(2.4, 0.07, Band, 300.0, 3200.0, 0.0, 0.7);
+                for (i, f) in [262.0, 330.0, 392.0, 523.0, 659.0].into_iter().enumerate() {
+                    self.inst("pad", t + i as f64 * 0.3, f, 2.2, 1.6, true, 0);
+                }
+            }
             "land" => {
                 self.hiss(1.6, 0.32, Low, 2400.0, 50.0, 0.0, 1.0);
                 self.tone(Sine, 95.0, 26.0, 1.4, 0.36, 0.0);

@@ -47,6 +47,8 @@ pub struct Flags {
     pub rift: bool,
     pub enc: Option<String>,
     pub moves: Vec<String>,
+    /// `--sentencia`: empieza a 3 s de la Sentencia.
+    pub judge: bool,
 }
 
 /// Resumen de la partida (game.js summary + lo del medidor).
@@ -64,6 +66,8 @@ pub struct Summary {
     /// Nuevo récord de tiempo y monedas que tienes ya con las de esta partida.
     pub record: bool,
     pub total: u32,
+    /// Ante Arceus: segundos y legendarios vencidos.
+    pub judge: Option<(f32, u32)>,
 }
 
 /// Rejilla de la pantalla de elegir.
@@ -140,6 +144,10 @@ impl Game {
         // Cada partida, su elenco y sus jefes (rollRun) y la dificultad elegida.
         w.reroll(false);
         w.set_diff(self.set.diff as usize);
+        w.judged_before = self.save.judged();
+        if self.flags.judge {
+            w.skip_to_judgment();
+        }
         self.world = w;
         self.scene = Scene::Play;
         self.sel = 0;
@@ -158,13 +166,13 @@ impl Game {
     fn end(&mut self, quit: bool) {
         let w = &self.world;
         // Las monedas como la web (endRun): lo de la partida menos lo gastado; se guardan al momento.
-        let run = RunEnd { dex: w.chosen, secs: w.time as u32, level: w.player.level, kills: w.kills, bosses: w.bosses_down, coins: w.purse() };
+        let run = RunEnd { dex: w.chosen, secs: w.time as u32, level: w.player.level, kills: w.kills, bosses: w.bosses_down, coins: w.purse(), judge: w.judge_summary() };
         let record = self.save.end_run(&run);
         if let Some(d) = &self.dir {
             let _ = self.save.store(&d.join("partida.json"));
         }
         let w = &self.world;
-        self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record, total: self.save.coins() };
+        self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record, total: self.save.coins(), judge: run.judge };
         self.scene = Scene::Summary;
         self.sel = 0;
     }
@@ -177,6 +185,10 @@ impl Game {
             Scene::Summary => return None,
             Scene::Settings if self.set_from == Scene::Pick => return Some("village".into()),
             _ => {}
+        }
+        // La Sentencia: nada en la animación hasta que aterriza; luego la suya.
+        if let Some(j) = &w.judge {
+            return (j.phase == crate::sim::JPhase::Fight || j.ct >= crate::sim::sentencia_t_land()).then(|| "judgment".into());
         }
         if w.in_arena() {
             return Some("rift".into());

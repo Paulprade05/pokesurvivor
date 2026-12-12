@@ -293,7 +293,12 @@ impl World {
                 if self.player.hp > 0.0 && h.inside(pp, PLAYER_R) && self.grp_ready(h.grp) {
                     // (Un aviso se salta la invulnerabilidad de después de un golpe.)
                     let amt = if h.pct > 0.0 { h.dmg.max(self.player.hp_max * h.pct) } else { h.dmg };
-                    self.hurt_player(amt, &h.typ, h.physical);
+                    // (Los de Arceus, «pure»: sin tipos ni defensa.)
+                    if h.typ == "pure" {
+                        self.hurt_player_raw(amt);
+                    } else {
+                        self.hurt_player(amt, &h.typ, h.physical);
+                    }
                 }
             }
             i += 1;

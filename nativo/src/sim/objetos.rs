@@ -385,7 +385,7 @@ impl World {
     }
 
     /// Daño al jugador sin tipo (trampas).
-    fn hurt_player_raw(&mut self, d: f32) {
+    pub(super) fn hurt_player_raw(&mut self, d: f32) {
         if self.god {
             return;
         }
