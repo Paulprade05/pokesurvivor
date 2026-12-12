@@ -295,6 +295,11 @@ pub struct Datos {
     /// Formas finales (G.Fam.FINALS) y los que tienen sprite shiny (SPRITE_META sh).
     pub finals: std::collections::HashSet<u32>,
     pub shiny: std::collections::HashSet<u32>,
+    /// Índices para no buscar en listas de mil (poke y mv se llaman miles de veces por fotograma).
+    pub idx: HashMap<u32, usize>,
+    pub mv_idx: HashMap<String, usize>,
+    /// Hijos de cada Pokémon (G.Fam KIDS, sólo los que están en el juego).
+    pub kids: HashMap<u32, Vec<u32>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -551,7 +556,20 @@ impl Datos {
         }
         let finals = arr(&v, &["Fam", "FINALS"]).iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect();
         let shiny = arr(&v, &["SPRITES"]).iter().filter(|x| x.get(2).and_then(Value::as_u64) == Some(1)).filter_map(|x| x.get(0)?.as_u64().map(|n| n as u32)).collect();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d, finals, shiny };
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d, finals, shiny, idx: HashMap::new(), mv_idx: HashMap::new(), kids: HashMap::new() };
+        let mut d = d;
+        d.idx = d.dex.iter().enumerate().map(|(i, p)| (p.dex, i)).collect();
+        d.mv_idx = d.moves.iter().enumerate().map(|(i, m)| (m.id.clone(), i)).collect();
+        let mut kids: HashMap<u32, Vec<u32>> = HashMap::new();
+        for (&k, r) in &d.evo {
+            if d.idx.contains_key(&k) && d.idx.contains_key(&r.f) && r.f != k {
+                kids.entry(r.f).or_default().push(k);
+            }
+        }
+        for l in kids.values_mut() {
+            l.sort();
+        }
+        d.kids = kids;
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }
@@ -559,11 +577,17 @@ impl Datos {
     }
 
     pub fn poke(&self, dex: u32) -> Option<&Poke> {
-        self.dex.iter().find(|p| p.dex == dex)
+        match self.idx.get(&dex).and_then(|&i| self.dex.get(i)) {
+            Some(p) if p.dex == dex => Some(p),
+            _ => self.dex.iter().find(|p| p.dex == dex),
+        }
     }
 
     pub fn mv(&self, id: &str) -> Option<&Move> {
-        self.moves.iter().find(|m| m.id == id)
+        match self.mv_idx.get(id).and_then(|&i| self.moves.get(i)) {
+            Some(m) if m.id == id => Some(m),
+            _ => self.moves.iter().find(|m| m.id == id),
+        }
     }
 
     /// Ataques que le pueden salir a un Pokémon: los normales y los de sus tipos (`G.Moves.poolFor`, sin los enseñados).

@@ -52,8 +52,7 @@ impl Datos {
 
     /// En qué evoluciona dex.
     pub fn evo_kids(&self, dex: u32) -> Vec<u32> {
-        let mut k: Vec<u32> = self.evo.keys().copied().filter(|&d| self.evo_rule(d).is_some_and(|r| r.f == dex)).collect();
-        k.sort();
+        let k: Vec<u32> = self.kids.get(&dex).cloned().unwrap_or_default();
         k
     }
 

@@ -898,3 +898,22 @@ mod tests {
         assert_eq!(g.world.chosen, 6);
     }
 }
+
+#[cfg(test)]
+mod bench {
+    use super::*;
+    #[test]
+    #[ignore]
+    fn menu_rapido() {
+        let d = Rc::new(crate::datos::real());
+        let mut g = Game::new(d.clone(), 7, Flags::default(), None, None);
+        let t = std::time::Instant::now();
+        for _ in 0..60 {
+            g.step(Input::default());
+            let _ = g.roster();
+            let _ = g.save.ability_of(&d, g.cur_dex(), false);
+            let _ = g.save.start_move_of(&d, g.cur_dex());
+        }
+        eprintln!("60 pasos de menú: {:?}", t.elapsed());
+    }
+}
