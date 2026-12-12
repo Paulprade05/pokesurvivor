@@ -22,6 +22,8 @@ pub enum Scene {
     Summary,
     /// Mejoras del Pokémon elegido (data/upgrades.js), desde la ventana Jugar.
     Upgrades,
+    /// Lista de ataques de Veto / Movimiento inicial / Segundo (`Game.mp`).
+    MovePick,
 }
 
 /// Opciones de Ajustes (volúmenes de 0 a 10, como los deslizadores de la web en pasos de 10 %).
@@ -109,6 +111,9 @@ pub struct Game {
     pub dir: Option<PathBuf>,
     /// Modo elegido en la ventana Jugar (no se guarda: la web vuelve a normal al recargar).
     pub mode: Mode,
+    /// Qué se elige en MovePick: "ban", "start" o "start2", y la fila de Mejoras a la que se vuelve.
+    pub mp: &'static str,
+    up_sel: usize,
     seed: u32,
 }
 
@@ -119,7 +124,7 @@ impl Game {
         let dex = start.unwrap_or(first);
         let pick = datos.starters.iter().position(|&d| d == dex).unwrap_or(0);
         let world = World::new(seed, datos.clone(), dex);
-        let mut g = Game { scene: Scene::Pick, world, datos, pick, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, seed };
+        let mut g = Game { scene: Scene::Pick, world, datos, pick, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, seed };
         if let Some(d) = &g.dir {
             if let Some(s) = Save::load(&d.join("partida.json")) {
                 g.save = s;
@@ -171,7 +176,19 @@ impl Game {
             w.set_ability(&ab);
         }
         if day.is_none() {
-            w.apply_perks(&self.save.perks_of(dex));
+            let perks = self.save.perks_of(dex);
+            // Movimiento inicial elegido y Veto (los vetados, como los descartes: no salen en las cartas).
+            if self.flags.moves.is_empty() {
+                if let Some(m) = self.save.start_move_of(&w.datos, dex) {
+                    if w.player.moves.first().is_none_or(|x| x.id != m) {
+                        w.set_moves(vec![m]);
+                    }
+                }
+            }
+            let mut bans = self.save.bans(dex);
+            bans.truncate(perks.bans as usize);
+            w.banned.extend(bans);
+            w.apply_perks(&perks, self.save.start2_of(&w.datos, dex));
         }
         if let Some(d) = &day {
             w.apply_twist(&d.twist);
@@ -213,7 +230,7 @@ impl Game {
     pub fn music(&self) -> Option<String> {
         let w = &self.world;
         match self.scene {
-            Scene::Pick | Scene::Ready | Scene::Upgrades => return Some("village".into()),
+            Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick => return Some("village".into()),
             Scene::Summary => return None,
             Scene::Settings if self.set_from == Scene::Pick => return Some("village".into()),
             _ => {}
@@ -255,6 +272,7 @@ impl Game {
             Scene::Settings => self.set_step(i),
             Scene::Summary => self.sum_step(i),
             Scene::Upgrades => self.up_step(i),
+            Scene::MovePick => self.mp_step(i),
         }
     }
 
@@ -345,14 +363,87 @@ impl Game {
         if i.confirm {
             let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
             let id = crate::mejoras::LIST[self.sel].0;
-            if self.save.buy_up(dex, id) {
+            // Veto e iniciales: comprados, se eligen gratis.
+            let open = crate::mejoras::picks(id) && self.save.up_lvl(dex, id) > 0;
+            if !open && self.save.buy_up(dex, id) {
                 self.sfx("buy");
-                if let Some(d) = &self.dir {
-                    let _ = self.save.store(&d.join("partida.json"));
-                }
-            } else {
+                self.store();
+            } else if !open {
                 self.sfx("error");
+                return;
             }
+            if crate::mejoras::picks(id) {
+                self.mp = id;
+                self.up_sel = self.sel;
+                self.scene = Scene::MovePick;
+                self.sel = 0;
+            }
+        }
+    }
+
+    fn store(&mut self) {
+        if let Some(d) = &self.dir {
+            let _ = self.save.store(&d.join("partida.json"));
+        }
+    }
+
+    /// Filas de MovePick: (ataque o None para «Al azar»); la última, Volver.
+    pub fn mp_rows(&self) -> Vec<Option<String>> {
+        let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
+        let d = &self.datos;
+        let name = |id: &String| d.mv(id).map(|m| m.name.clone()).unwrap_or_default();
+        let mut ids: Vec<String> = match self.mp {
+            "ban" => {
+                let (a, b) = (self.save.start_move_of(d, dex), self.save.start2_of(d, dex));
+                let types = d.poke(dex).map(|p| p.types.clone()).unwrap_or_default();
+                d.pool_for(&types).into_iter().filter(|id| Some(id) != a.as_ref() && Some(id) != b.as_ref() && d.mv(id).is_some_and(|m| !m.lvls.is_empty())).collect()
+            }
+            "start2" => {
+                let a = self.save.start_move_of(d, dex);
+                Save::start_choices(d, dex).into_iter().filter(|id| Some(id) != a.as_ref()).collect()
+            }
+            _ => Save::start_choices(d, dex),
+        };
+        ids.sort_by_key(|id| name(id));
+        let mut out: Vec<Option<String>> = vec![];
+        if self.mp == "start2" {
+            out.push(None);
+        }
+        out.extend(ids.into_iter().map(Some));
+        out
+    }
+
+    fn mp_step(&mut self, i: Input) {
+        let rows = self.mp_rows();
+        let n = rows.len() + 1;
+        if i.back || (i.confirm && self.sel == n - 1) {
+            self.scene = Scene::Upgrades;
+            self.sel = self.up_sel;
+            self.sfx("back");
+            return;
+        }
+        self.rows(i, n);
+        if !i.confirm {
+            return;
+        }
+        let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
+        let d = self.datos.clone();
+        let row = rows[self.sel].clone();
+        let ok = match (self.mp, row) {
+            ("ban", Some(id)) => self.save.toggle_ban(dex, &id, self.save.up_lvl(dex, "ban").min(3)),
+            ("start2", r) => {
+                self.save.set_start2(dex, r.as_deref());
+                true
+            }
+            (_, Some(id)) => {
+                self.save.set_start(&d, dex, &id);
+                true
+            }
+            _ => false,
+        };
+        self.sfx(if ok { "select" } else { "error" });
+        if ok {
+            self.store();
         }
     }
 
@@ -497,6 +588,51 @@ mod tests {
         let base = d.poke(d.evo_path(dex)[0]).unwrap().hp;
         assert_eq!(g.world.player.hp_max, base + 8.0);
         assert_eq!(g.world.player.moves.len(), 2, "Repertorio: dos ataques");
+    }
+
+    #[test]
+    fn veto_y_movimientos_iniciales() {
+        let d = Rc::new(datos::real());
+        let mut g = Game::new(d.clone(), 7, Flags::default(), None, None);
+        let dex = d.starters[0];
+        g.save.0["coins"] = serde_json::json!(100000);
+        // Desde Mejoras: la fila de Movimiento inicial compra y abre la lista.
+        g.scene = Scene::Upgrades;
+        g.sel = crate::mejoras::LIST.iter().position(|u| u.0 == "start").unwrap();
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.save.up_lvl(dex, "start"), 1);
+        assert_eq!((g.scene, g.mp), (Scene::MovePick, "start"));
+        let rows = g.mp_rows();
+        let base = d.start_move_for(dex).unwrap();
+        let other = rows.iter().flatten().find(|id| **id != base).cloned().expect("otro ataque");
+        g.sel = rows.iter().position(|r| r.as_ref() == Some(&other)).unwrap();
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.save.start_move_of(&d, dex), Some(other.clone()));
+        g.step(press(|i| i.back = true));
+        assert_eq!(g.scene, Scene::Upgrades);
+        // Veto: el de inicio no está en la lista; uno vetado no sale en las cartas.
+        g.sel = crate::mejoras::LIST.iter().position(|u| u.0 == "ban").unwrap();
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.mp, "ban");
+        let rows = g.mp_rows();
+        assert!(!rows.iter().flatten().any(|id| *id == other));
+        let ban = rows[0].clone().unwrap();
+        g.sel = 0;
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.save.bans(dex), vec![ban.clone()]);
+        g.sel = 1;
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.save.bans(dex).len(), 1, "con 1 nivel, 1 vetado");
+        // Segundo inicial: hace falta Repertorio.
+        assert!(g.save.up_cost(dex, "start2").is_none());
+        g.save.0["pupg"][dex.to_string()]["moves"] = serde_json::json!(1);
+        g.save.0["pupg"][dex.to_string()]["start2"] = serde_json::json!(1);
+        let two = Save::start_choices(&d, dex).into_iter().find(|id| *id != other && *id != ban).unwrap();
+        g.save.set_start2(dex, Some(&two));
+        g.start(dex);
+        let have: Vec<&str> = g.world.player.moves.iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(have, vec![other.as_str(), two.as_str()]);
+        assert!(g.world.banned.contains(&ban));
     }
 
     #[test]

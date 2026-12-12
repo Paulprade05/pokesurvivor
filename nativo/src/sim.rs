@@ -56,6 +56,7 @@ mod liquidos;
 mod clima;
 mod equipo;
 mod huecos;
+pub(crate) use huecos::non_attacking;
 mod grieta;
 pub(crate) mod encuentros;
 mod companero;
@@ -1158,7 +1159,7 @@ impl World {
     }
 
     /// Las Mejoras de este Pokémon (G.Player con perks): al empezar, antes de la naturaleza.
-    pub fn apply_perks(&mut self, k: &crate::mejoras::Perks) {
+    pub fn apply_perks(&mut self, k: &crate::mejoras::Perks, pick2: Option<String>) {
         let p = &mut self.player;
         p.hp_max += k.hp;
         p.hp = p.hp_max;
@@ -1186,10 +1187,11 @@ impl World {
                 .datos
                 .pool_for(&self.player.types)
                 .into_iter()
-                .filter(|id| !have.contains(id) && self.datos.mv(id).is_some_and(|m| !m.lvls.is_empty() && !huecos::non_attacking(&m.kind)))
+                .filter(|id| !have.contains(id) && !self.banned.contains(id) && self.datos.mv(id).is_some_and(|m| !m.lvls.is_empty() && !huecos::non_attacking(&m.kind)))
                 .collect();
-            if !pool.is_empty() {
-                let pick = pool[self.rng.below(pool.len())].clone();
+            // (El elegido con «Segundo movimiento inicial» o, si no, al azar.)
+            let pick = pick2.filter(|p| !have.contains(p)).or_else(|| (!pool.is_empty()).then(|| pool[self.rng.below(pool.len())].clone()));
+            if let Some(pick) = pick {
                 self.set_moves(have.into_iter().chain(std::iter::once(pick)).collect());
             }
         }

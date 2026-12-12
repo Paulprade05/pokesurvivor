@@ -4,7 +4,7 @@
 /// (id, apartado, nombre, qué da cada nivel, máximo, precio base, crecimiento).
 pub type Up = (&'static str, &'static str, &'static str, &'static str, u32, f32, f32);
 
-pub const LIST: [Up; 16] = [
+pub const LIST: [Up; 19] = [
     ("hp", "stats", "Vitalidad", "+8 vida", 10, 60.0, 1.35),
     ("atk", "stats", "Fuerza", "+4% daño", 10, 80.0, 1.38),
     ("spd", "stats", "Zancada", "+3% velocidad", 8, 70.0, 1.4),
@@ -20,10 +20,20 @@ pub const LIST: [Up; 16] = [
     ("coins", "run", "Fortuna", "+8% Pokémonedas", 8, 120.0, 1.45),
     ("reroll", "run", "Cambio de cartas", "+1 cambio de cartas de nivel por run", 5, 150.0, 1.6),
     ("lcurse", "run", "Suerte y maldición", "+8% suerte y +1 nivel de maldición", 3, 250.0, 1.7),
+    ("ban", "run", "Veto", "Bloquea 1 movimiento: no te sale en las cartas", 3, 300.0, 1.9),
     ("moves", "moves", "Repertorio", "Empiezas con 2 movimientos", 1, 1500.0, 1.0),
+    ("start", "moves", "Movimiento inicial", "Eliges con qué ataque empiezas la partida", 1, 400.0, 1.0),
+    ("start2", "moves", "Segundo movimiento inicial", "Eliges el segundo ataque con el que empiezas (necesita Repertorio)", 1, 400.0, 1.0),
 ];
-// (Faltan «Veto», «Movimiento inicial» y «Segundo movimiento inicial»: van con la elección de ataques.
-//  Lo comprado en la web cuenta igual para el recargo: up_bought los suma.)
+
+/// Las que se compran una vez y luego se eligen gratis (abren la lista de ataques).
+pub fn picks(id: &str) -> bool {
+    matches!(id, "ban" | "start" | "start2")
+}
+/// La que hace falta antes (u.needs).
+pub fn needs(id: &str) -> Option<&'static str> {
+    (id == "start2").then_some("moves")
+}
 
 pub fn by(id: &str) -> Option<&'static Up> {
     LIST.iter().find(|u| u.0 == id)

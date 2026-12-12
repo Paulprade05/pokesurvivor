@@ -266,14 +266,99 @@ impl Save {
 
     /// Niveles comprados de ese Pokémon en total (para el recargo).
     pub fn up_bought(&self, dex: u32) -> u32 {
-        crate::mejoras::LIST.iter().map(|u| self.up_lvl(dex, u.0).min(u.4)).sum::<u32>() + self.up_lvl(dex, "ban").min(3) + self.up_lvl(dex, "start").min(1) + self.up_lvl(dex, "start2").min(1)
+        crate::mejoras::LIST.iter().map(|u| self.up_lvl(dex, u.0).min(u.4)).sum::<u32>() 
     }
 
     /// Precio del siguiente nivel (None si está al máximo).
     pub fn up_cost(&self, dex: u32, id: &str) -> Option<u32> {
         let u = crate::mejoras::by(id)?;
         let l = self.up_lvl(dex, id);
-        (l < u.4).then(|| crate::mejoras::cost(id, l, self.up_bought(dex)))
+        let locked = crate::mejoras::needs(id).is_some_and(|n| self.up_lvl(dex, n) == 0);
+        (l < u.4 && !locked).then(|| crate::mejoras::cost(id, l, self.up_bought(dex)))
+    }
+
+    /// Ataques para empezar (G.startChoices): los suyos que atacan y siempre el de serie.
+    pub fn start_choices(d: &crate::datos::Datos, dex: u32) -> Vec<String> {
+        let types = d.poke(dex).map(|p| p.types.clone()).unwrap_or_default();
+        let mut ids: Vec<String> = d.pool_for(&types).into_iter().filter(|id| d.mv(id).is_some_and(|m| !m.lvls.is_empty() && !crate::sim::non_attacking(&m.kind))).collect();
+        if let Some(b) = d.start_move_for(dex) {
+            if !ids.contains(&b) {
+                ids.push(b);
+            }
+        }
+        ids
+    }
+    /// Con qué empieza (G.startMoveOf): el elegido si tiene la mejora y sigue siendo de los suyos; si no, el de serie.
+    pub fn start_move_of(&self, d: &crate::datos::Datos, dex: u32) -> Option<String> {
+        let pick = self.0["pstart"][dex.to_string()].as_str().map(String::from);
+        match pick {
+            Some(p) if self.up_lvl(dex, "start") > 0 && Self::start_choices(d, dex).contains(&p) => Some(p),
+            _ => d.start_move_for(dex),
+        }
+    }
+    /// El segundo (G.startMove2Of), o None: al azar.
+    pub fn start2_of(&self, d: &crate::datos::Datos, dex: u32) -> Option<String> {
+        let p = self.0["pstart2"][dex.to_string()].as_str()?.to_string();
+        if self.up_lvl(dex, "start2") == 0 || self.up_lvl(dex, "moves") == 0 || Some(&p) == self.start_move_of(d, dex).as_ref() || !Self::start_choices(d, dex).contains(&p) {
+            return None;
+        }
+        Some(p)
+    }
+    /// Vetados de ese Pokémon (save.pban[dex]).
+    pub fn bans(&self, dex: u32) -> Vec<String> {
+        self.0["pban"][dex.to_string()].as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
+    }
+    fn obj(&mut self, k: &str) -> &mut serde_json::Value {
+        if !self.0[k].is_object() {
+            self.0[k] = json!({});
+        }
+        &mut self.0[k]
+    }
+    /// Elige el inicial (el de serie borra la elección); deja de estar vetado y de ser el segundo.
+    pub fn set_start(&mut self, d: &crate::datos::Datos, dex: u32, id: &str) {
+        let k = dex.to_string();
+        if d.start_move_for(dex).as_deref() == Some(id) {
+            self.obj("pstart").as_object_mut().map(|o| o.remove(&k));
+        } else {
+            self.obj("pstart")[&k] = json!(id);
+        }
+        if self.0["pstart2"][&k].as_str() == Some(id) {
+            self.obj("pstart2").as_object_mut().map(|o| o.remove(&k));
+        }
+        self.unban(dex, id);
+    }
+    /// Elige el segundo (None: al azar).
+    pub fn set_start2(&mut self, dex: u32, id: Option<&str>) {
+        let k = dex.to_string();
+        match id {
+            Some(id) => {
+                self.obj("pstart2")[&k] = json!(id);
+                self.unban(dex, id);
+            }
+            None => {
+                self.obj("pstart2").as_object_mut().map(|o| o.remove(&k));
+            }
+        }
+    }
+    fn unban(&mut self, dex: u32, id: &str) {
+        let mut l = self.bans(dex);
+        if let Some(i) = l.iter().position(|x| x == id) {
+            l.remove(i);
+            self.obj("pban")[dex.to_string()] = json!(l);
+        }
+    }
+    /// Veta o quita el veto (con `max` como mucho) → false si ya hay `max`.
+    pub fn toggle_ban(&mut self, dex: u32, id: &str, max: u32) -> bool {
+        let mut l = self.bans(dex);
+        if let Some(i) = l.iter().position(|x| x == id) {
+            l.remove(i);
+        } else if l.len() as u32 >= max {
+            return false;
+        } else {
+            l.push(id.to_string());
+        }
+        self.obj("pban")[dex.to_string()] = json!(l);
+        true
     }
 
     /// Compra un nivel si te llega: → true si se ha comprado.

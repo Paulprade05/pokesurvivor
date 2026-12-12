@@ -1117,7 +1117,7 @@ impl App {
             return;
         }
         unsafe {
-            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready | Scene::Upgrades) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
+            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
             rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
         }
         let white = (1.0, 1.0, 1.0, 1.0);
@@ -1364,16 +1364,74 @@ impl App {
                     let u = list[row];
                     let lv = g.save.up_lvl(dex, u.0).min(u.4);
                     let left_txt = format!("{}  {}/{}  · {}", d.tr(u.2, en), lv, u.4, d.tr(u.3, en));
-                    self.txt(rt, br, &left_txt, &self.text_small, rect(x0 + 14.0, y + 7.0, x0 + rw - 120.0, y + rh), white);
+                    self.txt(rt, br, &left_txt, &self.text_small, rect(x0 + 14.0, y + 7.0, x0 + rw - 160.0, y + rh), white);
+                    let locked = crate::mejoras::needs(u.0).is_some_and(|n| g.save.up_lvl(dex, n) == 0);
                     let (price, col) = match g.save.up_cost(dex, u.0) {
+                        _ if crate::mejoras::picks(u.0) && lv > 0 => (l("Elegir", "Choose"), (0.55, 0.8, 1.0, 1.0)),
+                        _ if locked => (l("Falta Repertorio", "Needs Repertoire"), (0.6, 0.45, 0.45, 1.0)),
                         Some(c) if c <= g.save.coins() => (format!("{c}"), (1.0, 0.82, 0.25, 1.0)),
                         Some(c) => (format!("{c}"), (0.6, 0.45, 0.45, 1.0)),
                         None => (l("Máx.", "Max"), (0.37, 0.83, 0.42, 1.0)),
                     };
-                    self.txt(rt, br, &price, &self.text_small, rect(x0 + rw - 110.0, y + 7.0, x0 + rw - 10.0, y + rh), col);
+                    self.txt(rt, br, &price, &self.text_small, rect(x0 + rw - 150.0, y + 7.0, x0 + rw - 10.0, y + rh), col);
                 }
                 center(&self.text_small);
                 hint(l("Arriba / abajo: elegir · Intro / A: comprar un nivel · Esc / B: volver", "Up / down: choose · Enter / A: buy a level · Esc / B: back"));
+                left(&self.text_small);
+            }
+            Scene::MovePick => {
+                let dex = d.starters.get(g.pick).copied().unwrap_or(25);
+                let (title, sub) = match g.mp {
+                    "ban" => (l("Veto", "Ban"), format!("{} ({}/{})", l("Los vetados no salen en las cartas. El de inicio no se puede vetar.", "Banned moves never show up in your cards. The starting move can't be banned."), g.save.bans(dex).len(), g.save.up_lvl(dex, "ban").min(3))),
+                    "start2" => (l("Segundo movimiento inicial", "Second starting move"), l("Elige el segundo ataque con el que empieza (lo puedes cambiar gratis).", "Choose the second move it starts with (free to change).")),
+                    _ => (l("Movimiento inicial", "Starting move"), l("Elige con qué ataque empieza (lo puedes cambiar gratis).", "Choose which move it starts with (free to change).")),
+                };
+                self.txt(rt, br, &format!("{title} · {}", self.poke_name(d, dex)), &self.text_big, rect(0.0, 24.0, cw, 70.0), white);
+                center(&self.text_small);
+                self.txt(rt, br, &sub, &self.text_small, rect(20.0, 74.0, cw - 20.0, 100.0), soft);
+                left(&self.text_small);
+                let rows = g.mp_rows();
+                let n = rows.len() + 1;
+                let (cur, cur2, bans) = (g.save.start_move_of(d, dex), g.save.start2_of(d, dex), g.save.bans(dex));
+                let rh = 34.0f32;
+                let fit = (((ch - 190.0) / rh) as usize).max(5).min(n);
+                let first = g.sel.saturating_sub(fit / 2).min(n - fit);
+                let (rw, x0) = (560.0f32.min(cw - 40.0), (cw - 560.0f32.min(cw - 40.0)) / 2.0);
+                for (k, row) in (first..first + fit).enumerate() {
+                    let y = 110.0 + k as f32 * rh;
+                    let box_ = D2D1_ROUNDED_RECT { rect: rect(x0, y, x0 + rw, y + rh - 4.0), radiusX: 8.0, radiusY: 8.0 };
+                    let on = match rows.get(row) {
+                        Some(Some(id)) => match g.mp {
+                            "ban" => bans.contains(id),
+                            "start2" => cur2.as_ref() == Some(id),
+                            _ => cur.as_ref() == Some(id),
+                        },
+                        Some(None) => cur2.is_none(),
+                        None => false,
+                    };
+                    unsafe {
+                        let bg = if on { if g.mp == "ban" { (0.32, 0.1, 0.12) } else { (0.1, 0.26, 0.16) } } else { (0.10, 0.12, 0.18) };
+                        br.SetColor(&color(bg.0, bg.1, bg.2, 0.95));
+                        rt.FillRoundedRectangle(&box_, br);
+                        let c = if row == g.sel { (1.0, 0.82, 0.25) } else { (0.3, 0.34, 0.42) };
+                        br.SetColor(&color(c.0, c.1, c.2, 1.0));
+                        rt.DrawRoundedRectangle(&box_, br, if row == g.sel { 3.0 } else { 1.0 }, None);
+                    }
+                    let txt = match rows.get(row) {
+                        Some(Some(id)) => {
+                            let m = d.mv(id);
+                            let nm = m.map(|m| d.tr(&m.name, en).to_string()).unwrap_or_else(|| id.clone());
+                            let ty = m.map(|m| sim::type_label(&m.typ, en)).unwrap_or_default();
+                            let base = if g.mp == "start" && d.start_move_for(dex).as_ref() == Some(id) { l(" (de serie)", " (default)") } else { String::new() };
+                            format!("{}{nm} · {ty}{base}", if on { if g.mp == "ban" { "✕ " } else { "✓ " } } else { "" })
+                        }
+                        Some(None) => format!("{}{}", if on { "✓ " } else { "" }, l("Al azar", "Random")),
+                        None => l("Volver", "Back"),
+                    };
+                    self.txt(rt, br, &txt, &self.text_small, rect(x0 + 14.0, y + 7.0, x0 + rw, y + rh), white);
+                }
+                center(&self.text_small);
+                hint(l("Arriba / abajo: elegir · Intro / A: marcar · Esc / B: volver", "Up / down: choose · Enter / A: select · Esc / B: back"));
                 left(&self.text_small);
             }
             Scene::Play => {}
