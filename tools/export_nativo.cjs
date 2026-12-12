@@ -89,11 +89,22 @@ if (E && E.scale) {
   const rate = t => (1.6 + t * 0.028 + Math.pow(t / 60, 1.6) * 0.5) * DENSITY;
   const r4 = x => Math.round(x * 1e4) / 1e4;
   out.CURVE = { cols: ['t', 'eff', 'hp', 'dmg', 'spd', 'xp', 'rate', 'cap', 'bossHp', 'bossDmg'], rows: [] };
-  for (let t = 0; t <= 1800; t += 5) {
+  const row = t => {
     const sc = E.scale(t), bs = E.bossScale(t);
-    out.CURVE.rows.push([t, E.eff(t), sc.hp * hpK(t) * lateHp(t) * E.earlyHp(t) * E.hpBase(t), sc.dmg * DMG_K * lateDmg(t) * E.earlyK(t),
-      sc.spd, E.xpAt(t), rate(t), capAt(t), bs.hp, bs.dmg * E.earlyK(t)].map(r4));
-  }
+    return [t, E.eff(t), sc.hp * hpK(t) * lateHp(t) * E.earlyHp(t) * E.hpBase(t), sc.dmg * DMG_K * lateDmg(t) * E.earlyK(t),
+      sc.spd, E.xpAt(t), rate(t), capAt(t), bs.hp, bs.dmg * E.earlyK(t)].map(r4);
+  };
+  for (let t = 0; t <= 1800; t += 5) out.CURVE.rows.push(row(t));
+  // (1.5, bloque W) Sin fin: pasado el 30 la horda sigue subiendo cada vez más deprisa (eff de enemies.js con el modo
+  //  sin fin); hasta el minuto 120, cada 15 s.
+  let endlessOn = false;
+  const oldMode = G.Mode;
+  G.Mode = { endless: () => endlessOn };
+  endlessOn = true;
+  out.CURVE_END = { rows: [] };
+  for (let t = 1815; t <= 7200; t += 15) out.CURVE_END.rows.push(row(t));
+  endlessOn = false;
+  G.Mode = oldMode;
 }
 // Nombre de cada bioma (world/tiles.js, el orden de G.World.setBiome: cambia cada 240 s).
 try { load('js/world/tiles.js'); out.BIOME_NAME = G.Tiles.BIOMES.map(b => b.name); out.BIOME_LIQ = G.Tiles.BIOMES.map(b => b.liquid || 'water');

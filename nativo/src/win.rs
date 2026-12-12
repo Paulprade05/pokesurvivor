@@ -1172,7 +1172,9 @@ impl App {
                 left(&self.text_small);
             }
             Scene::Ready => {
-                let dex = d.starters.get(g.pick).copied().unwrap_or(25);
+                use crate::modos::{self, Mode};
+                let day = (g.mode == Mode::Daily).then(|| modos::daily(&modos::today(), &d.starters));
+                let dex = day.as_ref().map(|x| x.dex).unwrap_or_else(|| d.starters.get(g.pick).copied().unwrap_or(25));
                 self.txt(rt, br, &format!("{} {}", l("Jugar con", "Play with"), self.poke_name(d, dex)), &self.text_big, rect(0.0, ch * 0.18, cw, ch * 0.18 + 46.0), white);
                 // difficulty.js LV: nombre, qué hace y premios, con su color.
                 const LV: [(&str, &str, &str, &str, &str, &str, (f32, f32, f32)); 3] = [
@@ -1180,16 +1182,38 @@ impl App {
                     ("Normal", "Normal", "El juego de siempre.", "The usual game.", "Monedas normales", "Normal coins", (1.0, 0.82, 0.25)),
                     ("Difícil", "Hard", "Enemigos con más vida y daño, y salen más.", "Enemies with more HP and damage, and more of them.", "×1,6 monedas · +10 % de experiencia", "×1.6 coins · +10% experience", (1.0, 0.35, 0.31)),
                 ];
-                let v = LV[g.set.diff.min(2) as usize];
-                let rows = [format!("{}   ◀ {} ▶", l("Dificultad", "Difficulty"), if en { v.1 } else { v.0 }), l("¡Jugar!", "Play!")];
+                // (El desafío del día, igual para todos: siempre normal.)
+                let v = LV[if day.is_some() { 1 } else { g.set.diff.min(2) as usize }];
+                let dname = if en { v.1 } else { v.0 };
+                let (mn, md) = (g.mode.name(), g.mode.desc());
+                let rows = [
+                    if day.is_some() { format!("{}   {} ({})", l("Dificultad", "Difficulty"), dname, l("desafío", "challenge")) } else { format!("{}   ◀ {} ▶", l("Dificultad", "Difficulty"), dname) },
+                    format!("{}   ◀ {} ▶", l("Modo", "Mode"), if en { mn.1 } else { mn.0 }),
+                    l("¡Jugar!", "Play!"),
+                ];
                 self.menu_rows(rt, br, &rows, g.sel, cw, ch * 0.18 + 70.0, None);
                 center(&self.text);
-                let y = ch * 0.18 + 70.0 + 2.0 * 58.0 + 10.0;
+                let y = ch * 0.18 + 70.0 + 3.0 * 58.0 + 10.0;
                 self.txt(rt, br, if en { v.3 } else { v.2 }, &self.text, rect(0.0, y, cw, y + 26.0), soft);
                 self.txt(rt, br, if en { v.5 } else { v.4 }, &self.text, rect(0.0, y + 28.0, cw, y + 54.0), (v.6 .0, v.6 .1, v.6 .2, 1.0));
+                self.txt(rt, br, if en { md.1 } else { md.0 }, &self.text, rect(0.0, y + 62.0, cw, y + 88.0), soft);
+                let more = match (&day, g.mode) {
+                    (Some(x), _) => {
+                        let (t, n, paid) = g.save.daily_rec(&x.date);
+                        let tw = format!("{}: {} ({})", l("Giro", "Twist"), if en { x.twist.name.1 } else { x.twist.name.0 }, if en { x.twist.desc.1 } else { x.twist.desc.0 });
+                        let rec = if n == 0 { l("Aún no lo has jugado hoy", "Not played today yet") } else { format!("{} {:02}:{:02} · {} {}{}", l("Hoy: mejor", "Today: best"), t / 60, t % 60, n, l("intentos", "tries"), if paid { l(" · premio cobrado", " · prize claimed") } else { String::new() }) };
+                        format!("{tw} · {rec}")
+                    }
+                    (None, Mode::Endless) => {
+                        let b = g.save.endless_best();
+                        format!("{} {:02}:{:02}", l("Tu récord en sin fin:", "Your endless record:"), b / 60, b % 60)
+                    }
+                    _ => String::new(),
+                };
+                self.txt(rt, br, &more, &self.text, rect(0.0, y + 90.0, cw, y + 116.0), (1.0, 0.82, 0.25, 1.0));
                 left(&self.text);
                 center(&self.text_small);
-                hint(l("Izquierda / derecha: dificultad · Intro / A: jugar · Esc / B: volver", "Left / right: difficulty · Enter / A: play · Esc / B: back"));
+                hint(l("Arriba / abajo: fila · izquierda / derecha: cambiar · Intro / A: jugar · Esc / B: volver", "Up / down: row · left / right: change · Enter / A: play · Esc / B: back"));
                 left(&self.text_small);
             }
             Scene::Pause => {
@@ -1251,10 +1275,23 @@ impl App {
                     format!("{} {} · {} {}", m.kills, l("derrotados", "defeated"), m.bosses, l("jefes", "bosses")),
                     format!("{} {:.0} · +{} {} ({} {})", l("Daño hecho", "Damage dealt"), m.dmg, m.coins, l("monedas", "coins"), l("tienes", "you have"), m.total),
                 ];
+                use crate::modos::Mode;
                 if m.record {
-                    self.txt(rt, br, &l("¡Nuevo récord de tiempo!", "New time record!"), &self.text, rect(0.0, y - 30.0, cw, y - 4.0), (1.0, 0.82, 0.25, 1.0));
+                    let t = match m.mode {
+                        Mode::Normal => l("¡Nuevo récord de tiempo!", "New time record!"),
+                        Mode::Endless => l("¡Nuevo récord en sin fin!", "New endless record!"),
+                        Mode::Daily => l("¡Tu mejor marca del desafío de hoy!", "Your best in today's challenge!"),
+                    };
+                    self.txt(rt, br, &t, &self.text, rect(0.0, y - 30.0, cw, y - 4.0), (1.0, 0.82, 0.25, 1.0));
                 }
                 let mut lines = lines.to_vec();
+                if m.mode != Mode::Normal {
+                    let (n, b) = (m.mode.name(), m.best);
+                    lines.insert(0, format!("{} · {} {:02}:{:02}", if en { n.1 } else { n.0 }, l("mejor", "best"), b / 60, b % 60));
+                }
+                if m.bonus > 0 {
+                    lines.push(format!("{} +{}", l("Premio del desafío", "Challenge prize"), m.bonus));
+                }
                 if let Some((jt, jb)) = m.judge {
                     let s = jt as u32;
                     lines.push(format!("{} {:02}:{:02} · {} {}", l("Ante Arceus", "Against Arceus"), s / 60, s % 60, jb, l("legendarios vencidos", "legendaries defeated")));

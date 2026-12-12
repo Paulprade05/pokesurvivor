@@ -330,6 +330,15 @@ impl World {
         let mut d = (*self.datos).clone();
         d.cast = r.cast;
         d.bosses = r.bosses;
+        // Sin fin: la curva sigue pasado el 30.
+        if endless {
+            let more = d.curve_end.clone();
+            d.curve.extend(more);
+            // Réplica llega a +6 (EXTRA_MAX_ENDLESS) y no hay topes (noCap).
+            d.extra_max = 6.0;
+            self.endless = true;
+            self.player.nocap = true;
+        }
         self.datos = Rc::new(d);
         self.waves.swarm = r.swarm;
     }

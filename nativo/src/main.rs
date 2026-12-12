@@ -15,6 +15,7 @@ mod guardado;
 mod map;
 mod menu;
 mod meta;
+mod modos;
 mod sim;
 #[cfg(windows)]
 mod win;

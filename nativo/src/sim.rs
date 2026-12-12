@@ -57,7 +57,7 @@ mod clima;
 mod equipo;
 mod huecos;
 mod grieta;
-mod encuentros;
+pub(crate) mod encuentros;
 mod companero;
 mod eventos;
 mod oleadas;
@@ -212,6 +212,11 @@ pub struct Player {
     pub moves: Vec<OwnedMove>,
     /// Cartas de pasiva cogidas (id → cuántas).
     pub pass: Vec<(&'static str, u32)>,
+    /// Sin fin: ningún tope de pasivas ni de objetos (G.LevelUp.noCap).
+    pub nocap: bool,
+    /// Giro del desafío del día: × daño y × velocidad (modes.js TWISTS; la vida, la experiencia y las monedas van a lo suyo).
+    pub tw_atk: f32,
+    pub tw_spd: f32,
     /// Valor de cada pasiva con la rareza de sus cartas (`statsVal`); si falta, vale lo que sus cartas.
     pub pval: Vec<(&'static str, f32)>,
     /// Objetos equipados (equipo.rs), lo que suman (con tope, en el orden de equipo::STATS) y la vida que dan.
@@ -363,16 +368,19 @@ impl Player {
         self.power.1 > 0.0 && self.power.0 == k
     }
     pub fn atk_mul(&self) -> f32 {
-        (1.0 + 0.10 * self.n("atk")) * (1.0 + self.it("atk")) * (1.0 + self.buff_k("atk")) * if self.has_power(0) { 2.0 } else { 1.0 }
+        self.tw_atk * (1.0 + 0.10 * self.n("atk")) * (1.0 + self.it("atk")) * (1.0 + self.buff_k("atk")) * if self.has_power(0) { 2.0 } else { 1.0 }
     }
     pub fn spd_mul(&self) -> f32 {
-        (1.0 + 0.07 * self.n("spd")) * (1.0 + self.it("spd")) * (1.0 + self.vit[5]) * (1.0 + self.buff_k("spd")) * if self.has_power(1) { 1.45 } else { 1.0 }
+        self.tw_spd * (1.0 + 0.07 * self.n("spd")) * (1.0 + self.it("spd")) * (1.0 + self.vit[5]) * (1.0 + self.buff_k("spd")) * if self.has_power(1) { 1.45 } else { 1.0 }
     }
     pub fn cd_mul(&self) -> f32 {
         0.92f32.powf(self.n("cd")) * (1.0 - self.it("cd")) * if self.has_power(3) { 0.6 } else { 1.0 }
     }
     /// Reducción de daño (Coraza; techo 0,75).
     pub fn dmg_reduce(&self) -> f32 {
+        if self.nocap {
+            return 0.06 * self.n("def") + self.it("red") + self.buff_k("def");
+        }
         ((0.06 * self.n("def")).min(0.75) + self.it("red") + self.buff_k("def")).min(0.85)
     }
     pub fn regen(&self) -> f32 {
@@ -901,6 +909,9 @@ impl World {
                 moving: false,
                 hp,
                 hp_max: hp,
+                nocap: false,
+                tw_atk: 1.0,
+                tw_spd: 1.0,
                 speed: spd,
                 level: 1,
                 xp: 0.0,
@@ -1091,6 +1102,18 @@ impl World {
         self.player.coin_k *= d.coin / self.diff.coin;
         self.player.xp_k *= d.xp / self.diff.xp;
         self.diff = d;
+    }
+
+    /// Giro del desafío del día (modes.js: `day.twist.apply(pl)`).
+    pub fn apply_twist(&mut self, t: &crate::modos::Twist) {
+        let p = &mut self.player;
+        p.tw_atk *= t.atk;
+        p.tw_spd *= t.spd;
+        p.xp_k *= t.xp;
+        p.coin_k *= t.coin;
+        p.hp_max = (p.hp_max * t.hp).round().max(1.0);
+        p.hp = p.hp_max;
+        self.banner = Some((Banner::Text(format!("Desafío del día: {} ({})", t.name.0, t.desc.0), format!("Daily challenge: {} ({})", t.name.1, t.desc.1)), 5.0));
     }
 
     fn step_inner(&mut self, input: Input) {
@@ -1897,7 +1920,7 @@ impl World {
             let n = self.player.taken(p.id);
             let has = n > 0;
             let room = self.val_room(p.id);
-            if n < p.max && room > 1e-6 && (has || !full) {
+            if (self.player.nocap || n < p.max) && room > 1e-6 && (has || !full) {
                 let r = self.roll_rarity();
                 let x = CARD_MULT[r as usize].min(room);
                 all.push((Card::Stat(p.id, r, x), if can_learn { 4.0 } else { 7.0 }));
@@ -1992,7 +2015,7 @@ impl World {
             return (self.datos.extra_max - self.player.n("amt")).max(0.0);
         }
         match passive(id) {
-            Some(p) if p.max > 0 => (p.max as f32 * VAL_K - self.player.n(id)).max(0.0),
+            Some(p) if p.max > 0 && !self.player.nocap => (p.max as f32 * VAL_K - self.player.n(id)).max(0.0),
             _ => f32::INFINITY,
         }
     }

@@ -6,6 +6,8 @@ use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::modos::{Mode, PRIZE, PRIZE_AT};
+
 pub const VERSION: u32 = 3;
 pub const START_COINS: u32 = 500;
 
@@ -33,6 +35,17 @@ pub struct RunEnd {
     pub coins: u32,
     /// Llegó a la Sentencia: (segundos ante Arceus, legendarios vencidos).
     pub judge: Option<(f32, u32)>,
+    /// Modo de la partida y, en el desafío, su fecha.
+    pub mode: Mode,
+    pub date: String,
+}
+
+/// Lo que dice el resumen de lo guardado: récord (del modo, o el de siempre en normal), premio del desafío y la mejor marca del modo.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Ended {
+    pub record: bool,
+    pub bonus: u32,
+    pub best: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -114,24 +127,33 @@ impl Save {
     }
 
     /// Apunta la partida (endRun + Fam.noteRun). Devuelve si es récord de tiempo.
-    pub fn end_run(&mut self, r: &RunEnd) -> bool {
-        let record = r.secs > self.best_time();
+    pub fn end_run(&mut self, r: &RunEnd) -> Ended {
+        // Sin fin y el desafío: su récord aparte (modes.js finish) y, en el desafío, el premio del día.
+        let md = self.finish_mode(r);
+        let bonus = md.map(|m| m.bonus).unwrap_or(0);
+        let normal = md.is_none();
+        let out = md.unwrap_or(Ended { record: r.secs > self.best_time(), bonus: 0, best: r.secs.max(self.best_time()) });
         let s = &mut self.0;
         let add = |v: &mut Value, n: f64| *v = json!((v.as_f64().unwrap_or(0.0) + n).round() as i64);
-        add(&mut s["coins"], r.coins as f64);
+        add(&mut s["coins"], (r.coins + bonus) as f64);
         let st = &mut s["stats"];
         add(&mut st["runs"], 1.0);
         add(&mut st["totalKills"], r.kills as f64);
-        add(&mut st["coinsEarned"], r.coins as f64);
+        add(&mut st["coinsEarned"], (r.coins + bonus) as f64);
         add(&mut st["bossesTotal"], r.bosses as f64);
         let max = |v: &mut Value, n: u32| *v = json!((v.as_f64().unwrap_or(0.0) as u32).max(n));
-        max(&mut st["bestTime"], r.secs);
+        // (El mejor tiempo de siempre, sólo de las normales: el sin fin no tiene techo.)
+        if normal {
+            max(&mut st["bestTime"], r.secs);
+        }
         max(&mut st["bestLevel"], r.level);
         let key = r.dex.to_string();
         if !s["pused"].is_object() {
             s["pused"] = json!({});
         }
-        add(&mut s["pused"][&key], 1.0);
+        if r.mode != Mode::Daily {
+            add(&mut s["pused"][&key], 1.0);
+        }
         if !s["prec"].is_object() {
             s["prec"] = json!({});
         }
@@ -142,9 +164,12 @@ impl Save {
         if !self.0["owned"].is_object() {
             self.0["owned"] = json!({});
         }
-        let owned = self.0["owned"].as_object_mut().unwrap();
-        owned.entry(key).or_insert_with(|| json!({ "at": now_ms(), "from": "starter" }));
-        self.0["partner"] = json!(r.dex);
+        // (El del desafío no es tuyo: es el del día.)
+        if r.mode != Mode::Daily {
+            let owned = self.0["owned"].as_object_mut().unwrap();
+            owned.entry(key).or_insert_with(|| json!({ "at": now_ms(), "from": "starter" }));
+            self.0["partner"] = json!(r.dex);
+        }
         // La Sentencia (progress.js 'judge' y 'judgeEnd'): cuántas veces, con qué Pokémon y lo mejor ante Arceus.
         if let Some((t, b)) = r.judge {
             let st = &mut self.0["stats"];
@@ -156,7 +181,67 @@ impl Save {
             }
             self.0["pjudg"].as_object_mut().unwrap().entry(r.dex.to_string()).or_insert_with(|| json!(now_ms()));
         }
-        record
+        out
+    }
+
+    /// Récord del modo (save.modes) y premio del desafío; None en normal.
+    fn finish_mode(&mut self, r: &RunEnd) -> Option<Ended> {
+        if r.mode == Mode::Normal {
+            return None;
+        }
+        let s = &mut self.0;
+        if !s["modes"].is_object() {
+            s["modes"] = json!({});
+        }
+        let m = &mut s["modes"];
+        for k in ["endless", "daily"] {
+            if !m[k].is_object() {
+                m[k] = json!({});
+            }
+        }
+        let t = r.secs;
+        let num = |v: &Value| v.as_f64().unwrap_or(0.0) as u32;
+        if r.mode == Mode::Endless {
+            let e = &mut m["endless"];
+            let record = t > num(&e["t"]);
+            if record {
+                e["t"] = json!(t);
+                e["lv"] = json!(r.level);
+                e["at"] = json!(now_ms());
+            }
+            return Some(Ended { record, bonus: 0, best: num(&e["t"]) });
+        }
+        let d = &mut m["daily"];
+        if d["d"].as_str() != Some(r.date.as_str()) {
+            *d = json!({ "d": r.date, "t": 0, "lv": 0, "n": 0, "paid": false });
+        }
+        let record = t > num(&d["t"]);
+        let mut bonus = 0;
+        if !d["paid"].as_bool().unwrap_or(false) && t >= PRIZE_AT {
+            d["paid"] = json!(true);
+            bonus = PRIZE;
+        }
+        d["n"] = json!(num(&d["n"]) + 1);
+        if record {
+            d["t"] = json!(t);
+            d["lv"] = json!(r.level);
+        }
+        d["at"] = json!(now_ms());
+        Some(Ended { record, bonus, best: num(&d["t"]) })
+    }
+
+    /// Lo tuyo del desafío de esa fecha: (mejor tiempo, veces, premio cobrado).
+    pub fn daily_rec(&self, date: &str) -> (u32, u32, bool) {
+        let d = &self.0["modes"]["daily"];
+        if d["d"].as_str() != Some(date) {
+            return (0, 0, false);
+        }
+        (d["t"].as_f64().unwrap_or(0.0) as u32, d["n"].as_f64().unwrap_or(0.0) as u32, d["paid"].as_bool().unwrap_or(false))
+    }
+
+    /// Mejor marca del sin fin (segundos).
+    pub fn endless_best(&self) -> u32 {
+        self.0["modes"]["endless"]["t"].as_f64().unwrap_or(0.0) as u32
     }
 
     /// ¿Ya has visto la Sentencia alguna vez? (entonces se puede saltar la animación)
@@ -218,9 +303,9 @@ mod tests {
         let f = d.join("partida.json");
         let mut s = Save::new("");
         assert_eq!(s.coins(), START_COINS);
-        let rec = s.end_run(&RunEnd { dex: 4, secs: 300, level: 20, kills: 400, bosses: 1, coins: 250, judge: None });
-        assert!(rec);
-        assert!(!s.end_run(&RunEnd { dex: 4, secs: 120, level: 25, kills: 100, bosses: 0, coins: 50, judge: Some((40.0, 3)) }));
+        let rec = s.end_run(&RunEnd { dex: 4, secs: 300, level: 20, kills: 400, bosses: 1, coins: 250, ..Default::default() });
+        assert!(rec.record);
+        assert!(!s.end_run(&RunEnd { dex: 4, secs: 120, level: 25, kills: 100, bosses: 0, coins: 50, judge: Some((40.0, 3)), ..Default::default() }).record);
         assert_eq!(s.coins(), 800);
         assert_eq!(s.prec(4), [300, 25, 400, 1]);
         assert_eq!(s.0["stats"]["runs"], json!(2));
@@ -233,6 +318,29 @@ mod tests {
         assert_eq!(back.coins(), 800);
         assert_eq!(back.best_time(), 300);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn records_de_los_modos_y_premio_del_dia() {
+        let mut s = Save::new("");
+        let day = |secs| RunEnd { dex: 7, secs, level: 9, coins: 10, mode: Mode::Daily, date: "2026-12-12".into(), ..Default::default() };
+        let a = s.end_run(&day(700));
+        assert_eq!(a, Ended { record: true, bonus: PRIZE, best: 700 });
+        // Premio una vez al día; el récord del día no toca el de siempre ni hace tuyo al del día.
+        let b = s.end_run(&day(650));
+        assert_eq!(b, Ended { record: false, bonus: 0, best: 700 });
+        assert_eq!(s.coins(), START_COINS + 10 + PRIZE + 10);
+        assert_eq!(s.best_time(), 0);
+        assert!(s.0["owned"]["7"].is_null());
+        assert_eq!(s.daily_rec("2026-12-12"), (700, 2, true));
+        // Otro día empieza de cero.
+        let c = s.end_run(&RunEnd { date: "2026-12-13".into(), ..day(100) });
+        assert_eq!(c.bonus, 0);
+        assert_eq!(s.daily_rec("2026-12-13"), (100, 1, false));
+        let e = s.end_run(&RunEnd { dex: 4, secs: 2500, level: 60, mode: Mode::Endless, ..Default::default() });
+        assert!(e.record);
+        assert_eq!(s.endless_best(), 2500);
+        assert_eq!(s.best_time(), 0);
     }
 
     #[test]

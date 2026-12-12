@@ -236,9 +236,9 @@ pub struct EncState {
 }
 
 /// mulberry32 (encounters.js seeded): lo mismo que la web con la misma semilla.
-struct Mulberry(u32);
+pub(crate) struct Mulberry(pub(crate) u32);
 impl Mulberry {
-    fn next(&mut self) -> f64 {
+    pub(crate) fn next(&mut self) -> f64 {
         self.0 = self.0.wrapping_add(0x6D2B79F5);
         let mut t = self.0;
         t = (t ^ (t >> 15)).wrapping_mul(t | 1);

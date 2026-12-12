@@ -274,6 +274,8 @@ pub struct Datos {
     pub starters: Vec<u32>,
     /// Pokémon con sprite y si flota (SPRITES).
     pub sprites: HashMap<u32, bool>,
+    /// La curva de Sin fin pasado el minuto 30 (CURVE_END).
+    pub curve_end: Vec<CurvePt>,
     /// Reglas de los pasivos por familia y tope de cantidad extra (`G.Moves.EXTRA_MAX`).
     pub pass_rules: HashMap<String, PassRule>,
     pub extra_max: f32,
@@ -458,13 +460,17 @@ impl Datos {
             .and_then(Value::as_object)
             .map(|o| o.iter().filter_map(|(k, x)| Some((k.clone(), hex(x.as_str()?)?))).collect())
             .unwrap_or_default();
-        let curve = arr(&v, &["CURVE", "rows"])
-            .iter()
-            .filter_map(|r| {
-                let a: Vec<f32> = r.as_array()?.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
-                (a.len() >= 10).then(|| CurvePt { t: a[0], eff: a[1], hp: a[2], dmg: a[3], spd: a[4], xp: a[5], rate: a[6], cap: a[7], boss_hp: a[8], boss_dmg: a[9] })
-            })
-            .collect();
+        let rows = |k: &str| -> Vec<CurvePt> {
+            arr(&v, &[k, "rows"])
+                .iter()
+                .filter_map(|r| {
+                    let a: Vec<f32> = r.as_array()?.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
+                    (a.len() >= 10).then(|| CurvePt { t: a[0], eff: a[1], hp: a[2], dmg: a[3], spd: a[4], xp: a[5], rate: a[6], cap: a[7], boss_hp: a[8], boss_dmg: a[9] })
+                })
+                .collect()
+        };
+        let curve = rows("CURVE");
+        let curve_end = rows("CURVE_END");
         let mut ts: Vec<(usize, String)> = arr(&v, &["TILESETS"]).iter().map(|t| (f(t, "bi") as usize, s(t, "key"))).collect();
         ts.sort();
         let tilesets = ts.into_iter().map(|(_, k)| k).collect();
@@ -511,7 +517,7 @@ impl Datos {
                 clear: a.get("clear").and_then(Value::as_f64).unwrap_or(0.0),
             })
             .collect();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect() };
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }

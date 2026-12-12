@@ -4,6 +4,7 @@
 use crate::audio::{Cmd, Sfx};
 use crate::datos::Datos;
 use crate::guardado::{self, RunEnd, Save};
+use crate::modos::{self, Mode};
 use std::path::PathBuf;
 use crate::sim::{Input, World};
 use std::rc::Rc;
@@ -68,6 +69,10 @@ pub struct Summary {
     pub total: u32,
     /// Ante Arceus: segundos y legendarios vencidos.
     pub judge: Option<(f32, u32)>,
+    /// Modo, premio del desafío y mejor marca del modo.
+    pub mode: Mode,
+    pub bonus: u32,
+    pub best: u32,
 }
 
 /// Rejilla de la pantalla de elegir.
@@ -75,7 +80,7 @@ pub const COLS: usize = 8;
 pub const PAUSE_N: usize = 4;
 pub const SET_N: usize = 5;
 pub const SUM_N: usize = 2;
-pub const READY_N: usize = 2;
+pub const READY_N: usize = 3;
 
 pub struct Game {
     pub scene: Scene,
@@ -97,6 +102,8 @@ pub struct Game {
     /// La partida guardada (monedas, récords...) y su carpeta (sin carpeta, en las pruebas, no se escribe nada).
     pub save: Save,
     pub dir: Option<PathBuf>,
+    /// Modo elegido en la ventana Jugar (no se guarda: la web vuelve a normal al recargar).
+    pub mode: Mode,
     seed: u32,
 }
 
@@ -107,7 +114,7 @@ impl Game {
         let dex = start.unwrap_or(first);
         let pick = datos.starters.iter().position(|&d| d == dex).unwrap_or(0);
         let world = World::new(seed, datos.clone(), dex);
-        let mut g = Game { scene: Scene::Pick, world, datos, pick, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, seed };
+        let mut g = Game { scene: Scene::Pick, world, datos, pick, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, seed };
         if let Some(d) = &g.dir {
             if let Some(s) = Save::load(&d.join("partida.json")) {
                 g.save = s;
@@ -129,7 +136,13 @@ impl Game {
     /// Partida nueva con ese Pokémon y las banderas.
     pub fn start(&mut self, dex: u32) {
         self.seed = self.seed.wrapping_add(1);
-        let mut w = World::new(self.seed, self.datos.clone(), dex);
+        // El desafío del día: su Pokémon, su mapa y su giro (los mismos para todos ese día).
+        let day = (self.mode == Mode::Daily).then(|| modos::daily(&modos::today(), &self.datos.starters));
+        let (dex, seed) = match &day {
+            Some(d) => (d.dex, d.world.max(1)),
+            None => (dex, self.seed),
+        };
+        let mut w = World::new(seed, self.datos.clone(), dex);
         w.god = self.flags.god;
         w.boss_now = self.flags.boss_now;
         if self.flags.rift {
@@ -142,8 +155,12 @@ impl Game {
             w.set_moves(self.flags.moves.clone());
         }
         // Cada partida, su elenco y sus jefes (rollRun) y la dificultad elegida.
-        w.reroll(false);
-        w.set_diff(self.set.diff as usize);
+        w.reroll(self.mode == Mode::Endless);
+        // (El desafío del día, igual para todos: siempre normal.)
+        w.set_diff(if day.is_some() { 1 } else { self.set.diff as usize });
+        if let Some(d) = &day {
+            w.apply_twist(&d.twist);
+        }
         w.judged_before = self.save.judged();
         if self.flags.judge {
             w.skip_to_judgment();
@@ -166,13 +183,13 @@ impl Game {
     fn end(&mut self, quit: bool) {
         let w = &self.world;
         // Las monedas como la web (endRun): lo de la partida menos lo gastado; se guardan al momento.
-        let run = RunEnd { dex: w.chosen, secs: w.time as u32, level: w.player.level, kills: w.kills, bosses: w.bosses_down, coins: w.purse(), judge: w.judge_summary() };
-        let record = self.save.end_run(&run);
+        let run = RunEnd { dex: w.chosen, secs: w.time as u32, level: w.player.level, kills: w.kills, bosses: w.bosses_down, coins: w.purse(), judge: w.judge_summary(), mode: self.mode, date: modos::today() };
+        let out = self.save.end_run(&run);
         if let Some(d) = &self.dir {
             let _ = self.save.store(&d.join("partida.json"));
         }
         let w = &self.world;
-        self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record, total: self.save.coins(), judge: run.judge };
+        self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record: out.record, total: self.save.coins(), judge: run.judge, mode: self.mode, bonus: out.bonus, best: out.best };
         self.scene = Scene::Summary;
         self.sel = 0;
     }
@@ -267,7 +284,13 @@ impl Game {
         }
         self.rows(i, READY_N);
         let d = i.right as i32 - i.left as i32;
-        if self.sel == 0 && d != 0 {
+        if self.sel == 1 && d != 0 {
+            let n = Mode::ALL.len() as i32;
+            let k = Mode::ALL.iter().position(|m| *m == self.mode).unwrap_or(0) as i32;
+            self.mode = Mode::ALL[((k + d).rem_euclid(n)) as usize];
+            self.sfx("select");
+        }
+        if self.sel == 0 && d != 0 && self.mode != Mode::Daily {
             let nd = (self.set.diff as i32 + d).clamp(0, 2) as u8;
             if nd != self.set.diff {
                 self.set.diff = nd;
@@ -397,6 +420,44 @@ mod tests {
         let mut i = Input::default();
         f(&mut i);
         i
+    }
+
+    #[test]
+    fn modos_sin_fin_y_desafio() {
+        let d = Rc::new(datos::real());
+        let mut g = Game::new(d.clone(), 7, Flags::default(), None, None);
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Ready);
+        // Fila del modo: Sin fin.
+        g.step(press(|i| i.down = true));
+        g.step(press(|i| i.right = true));
+        assert_eq!(g.mode, Mode::Endless);
+        g.step(press(|i| i.confirm = true));
+        assert!(g.world.endless && g.world.player.nocap);
+        assert_eq!(g.world.datos.extra_max, 6.0);
+        assert!(g.world.datos.curve.len() > d.curve.len(), "la curva sigue pasado el 30");
+        // Abandonar desde la pausa: récord del sin fin aparte, no el de siempre.
+        for _ in 0..130 {
+            g.step(Input::default());
+        }
+        g.step(press(|i| i.pause = true));
+        for _ in 0..3 {
+            g.step(press(|i| i.down = true));
+        }
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Summary);
+        assert_eq!(g.sum.mode, Mode::Endless);
+        assert_eq!(g.save.best_time(), 0);
+        // Desafío del día: su Pokémon, siempre normal y con su giro.
+        g.set.diff = 2;
+        g.mode = Mode::Daily;
+        g.start(25);
+        let day = modos::daily(&modos::today(), &d.starters);
+        assert_eq!(g.world.chosen, day.dex);
+        assert_eq!(g.world.diff.id, "normal");
+        assert!(!g.world.endless);
+        let p = &g.world.player;
+        assert_eq!((p.tw_atk, p.tw_spd), (day.twist.atk, day.twist.spd));
     }
 
     #[test]

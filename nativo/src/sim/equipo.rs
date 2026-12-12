@@ -221,6 +221,9 @@ impl World {
             }
         }
         for (i, (k, cap)) in STATS.iter().enumerate() {
+            if self.player.nocap {
+                break;
+            }
             s[i] = if *k == "spd" { s[i].clamp(SPD_MIN, *cap) } else { s[i].min(*cap) };
         }
         let p = &mut self.player;
@@ -341,7 +344,7 @@ impl World {
                 _ => 1.0,
             };
         }
-        if k == 1.0 { k } else { k.min(DMG_CAP / (1.0 + p.it("atk"))) }
+        if k == 1.0 || p.nocap { k } else { k.min(DMG_CAP / (1.0 + p.it("atk"))) }
     }
 
     /// Ha golpeado a ei (Toxisfera: envenena a veces).
