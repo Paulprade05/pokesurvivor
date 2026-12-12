@@ -989,7 +989,7 @@ impl App {
             return;
         }
         unsafe {
-            br.SetColor(&color(0.02, 0.03, 0.06, if g.scene == Scene::Pick || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
+            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
             rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
         }
         let white = (1.0, 1.0, 1.0, 1.0);
@@ -1059,6 +1059,27 @@ impl App {
                 }
                 center(&self.text_small);
                 hint(l("Flechas / cruceta: elegir · Intro / A: jugar · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · P / Start: settings"));
+                left(&self.text_small);
+            }
+            Scene::Ready => {
+                let dex = d.starters.get(g.pick).copied().unwrap_or(25);
+                self.txt(rt, br, &format!("{} {}", l("Jugar con", "Play with"), self.poke_name(d, dex)), &self.text_big, rect(0.0, ch * 0.18, cw, ch * 0.18 + 46.0), white);
+                // difficulty.js LV: nombre, qué hace y premios, con su color.
+                const LV: [(&str, &str, &str, &str, &str, &str, (f32, f32, f32)); 3] = [
+                    ("Fácil", "Easy", "Enemigos con menos vida y daño, y salen menos.", "Enemies with less HP and damage, and fewer of them.", "×0,6 monedas", "×0.6 coins", (0.37, 0.83, 0.42)),
+                    ("Normal", "Normal", "El juego de siempre.", "The usual game.", "Monedas normales", "Normal coins", (1.0, 0.82, 0.25)),
+                    ("Difícil", "Hard", "Enemigos con más vida y daño, y salen más.", "Enemies with more HP and damage, and more of them.", "×1,6 monedas · +10 % de experiencia", "×1.6 coins · +10% experience", (1.0, 0.35, 0.31)),
+                ];
+                let v = LV[g.set.diff.min(2) as usize];
+                let rows = [format!("{}   ◀ {} ▶", l("Dificultad", "Difficulty"), if en { v.1 } else { v.0 }), l("¡Jugar!", "Play!")];
+                self.menu_rows(rt, br, &rows, g.sel, cw, ch * 0.18 + 70.0, None);
+                center(&self.text);
+                let y = ch * 0.18 + 70.0 + 2.0 * 58.0 + 10.0;
+                self.txt(rt, br, if en { v.3 } else { v.2 }, &self.text, rect(0.0, y, cw, y + 26.0), soft);
+                self.txt(rt, br, if en { v.5 } else { v.4 }, &self.text, rect(0.0, y + 28.0, cw, y + 54.0), (v.6 .0, v.6 .1, v.6 .2, 1.0));
+                left(&self.text);
+                center(&self.text_small);
+                hint(l("Izquierda / derecha: dificultad · Intro / A: jugar · Esc / B: volver", "Left / right: difficulty · Enter / A: play · Esc / B: back"));
                 left(&self.text_small);
             }
             Scene::Pause => {
@@ -1355,6 +1376,7 @@ pub fn run() -> Result<()> {
             au.send(game.vol_cmd());
         }
         let mut track: Option<String> = None;
+        let mut roll_seen = std::ptr::null::<Datos>();
         let mut held = Held::default();
         let mut acc = 0.0f32;
         let mut last = Instant::now();
@@ -1388,6 +1410,15 @@ pub fn run() -> Result<()> {
                 acc -= sim::DT;
             }
             app.en = game.set.en;
+            // Partida nueva: su elenco y sus jefes, ya cargados (si no, tirones al salir cada uno).
+            let cur = Rc::as_ptr(&game.world.datos);
+            if cur != roll_seen {
+                roll_seen = cur;
+                let d = game.world.datos.clone();
+                for dex in d.cast.iter().flat_map(|t| t.list.iter().flat_map(|f| [f.dex, f.minion]).filter(|&x| x > 0)).chain(d.bosses.iter().map(|b| b.foe.dex)).chain(game.world.waves.swarm) {
+                    app.ensure_sprite(dex);
+                }
+            }
             if let Some(au) = &audio {
                 for c in game.cmds.drain(..) {
                     au.send(c);

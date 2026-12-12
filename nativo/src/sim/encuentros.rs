@@ -546,14 +546,15 @@ impl World {
         self.say(format!("Maldición Nv. {lv}: enemigos más duros · +6 % de suerte"), format!("Curse Lv. {lv}: tougher enemies · +6% luck"));
         true
     }
+    /// Maldición × dificultad (como en spawner.js, las dos van aparte del director).
     pub fn curse_hp(&self) -> f32 {
-        1.0 + CURSE_HP * self.enc.curse as f32
+        (1.0 + CURSE_HP * self.enc.curse as f32) * self.diff.hp
     }
     pub fn curse_dmg(&self) -> f32 {
-        1.0 + CURSE_DMG * self.enc.curse as f32
+        (1.0 + CURSE_DMG * self.enc.curse as f32) * self.diff.dmg
     }
     pub fn curse_rate(&self) -> f32 {
-        1.0 + CURSE_RATE * self.enc.curse as f32
+        (1.0 + CURSE_RATE * self.enc.curse as f32) * self.diff.rate
     }
 
     pub(super) fn say(&mut self, es: String, en: String) {

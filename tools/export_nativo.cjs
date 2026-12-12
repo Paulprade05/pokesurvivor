@@ -101,6 +101,8 @@ try { load('js/world/tiles.js'); out.BIOME_NAME = G.Tiles.BIOMES.map(b => b.name
   out.ARENA = { first: G.Tiles.ARENA, list: G.Tiles.ARENA_TYPES.map(t => { const a = G.Tiles.ARENA_THEMES[t]; return { type: t, pools: a.pools || 0, pillars: a.pillars || 0, weather: a.weather || '', clear: a.clear || 0 }; }) }; } catch (e) { bad.push('tiles.js: ' + e.message); }
 out.TYPE_COLOR = G.U && G.U.TYPE_COLOR; out.TYPE_NAME = G.U && G.U.TYPE_NAME;
 out.EN = EN;
+// Pokémon con sprite (el sorteo de la horda sólo usa esos) y si flotan (hv: enjambres y salir sobre paredes).
+out.SPRITES = Object.keys(G.SPRITE_META || {}).map(d => [+d, G.SPRITE_META[d] && G.SPRITE_META[d].hv ? 1 : 0]).filter(x => x[0] > 0);
 const dir = path.join(ROOT, 'nativo', 'datos');
 fs.mkdirSync(dir, { recursive: true });
 const txt = JSON.stringify(out);

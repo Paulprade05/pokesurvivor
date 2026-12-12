@@ -12,6 +12,8 @@ use std::rc::Rc;
 pub enum Scene {
     /// Elegir Pokémon (rejilla de STARTERS).
     Pick,
+    /// Ventana «Jugar»: dificultad (y modo, más adelante) antes de empezar.
+    Ready,
     Play,
     Pause,
     Settings,
@@ -26,12 +28,14 @@ pub struct Settings {
     pub sfx: u8,
     pub muted: bool,
     pub en: bool,
+    /// Dificultad guardada (0 fácil, 1 normal, 2 difícil: difficulty.js, «la última elegida»).
+    pub diff: u8,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         // Los de audio.js (música 0,55 y efectos 0,7), redondeados.
-        Settings { music: 6, sfx: 7, muted: false, en: false }
+        Settings { music: 6, sfx: 7, muted: false, en: false, diff: 1 }
     }
 }
 
@@ -67,6 +71,7 @@ pub const COLS: usize = 8;
 pub const PAUSE_N: usize = 4;
 pub const SET_N: usize = 5;
 pub const SUM_N: usize = 2;
+pub const READY_N: usize = 2;
 
 pub struct Game {
     pub scene: Scene,
@@ -132,6 +137,9 @@ impl Game {
         if !self.flags.moves.is_empty() {
             w.set_moves(self.flags.moves.clone());
         }
+        // Cada partida, su elenco y sus jefes (rollRun) y la dificultad elegida.
+        w.reroll(false);
+        w.set_diff(self.set.diff as usize);
         self.world = w;
         self.scene = Scene::Play;
         self.sel = 0;
@@ -165,7 +173,7 @@ impl Game {
     pub fn music(&self) -> Option<String> {
         let w = &self.world;
         match self.scene {
-            Scene::Pick => return Some("village".into()),
+            Scene::Pick | Scene::Ready => return Some("village".into()),
             Scene::Summary => return None,
             Scene::Settings if self.set_from == Scene::Pick => return Some("village".into()),
             _ => {}
@@ -185,6 +193,7 @@ impl Game {
         self.tick = self.tick.wrapping_add(1);
         match self.scene {
             Scene::Pick => self.pick_step(i),
+            Scene::Ready => self.ready_step(i),
             Scene::Play => {
                 // Pausa con P, Esc o Start (no con las cartas abiertas: allí Esc no hace nada).
                 if (i.pause || i.back) && self.world.offer.is_none() && !self.world.over {
@@ -229,6 +238,32 @@ impl Game {
             self.sel = 0;
             self.sfx("click");
             return;
+        }
+        if i.confirm {
+            self.scene = Scene::Ready;
+            self.sel = 0;
+            self.sfx("click");
+        }
+    }
+
+    /// Ventana «Jugar»: dificultad (izquierda/derecha) y empezar; atrás vuelve a elegir. La dificultad se recuerda.
+    fn ready_step(&mut self, i: Input) {
+        if i.back {
+            self.scene = Scene::Pick;
+            self.sfx("back");
+            return;
+        }
+        self.rows(i, READY_N);
+        let d = i.right as i32 - i.left as i32;
+        if self.sel == 0 && d != 0 {
+            let nd = (self.set.diff as i32 + d).clamp(0, 2) as u8;
+            if nd != self.set.diff {
+                self.set.diff = nd;
+                self.sfx("select");
+                if let Some(dir) = &self.dir {
+                    let _ = guardado::store_settings(&dir.join("ajustes.json"), &self.set);
+                }
+            }
         }
         if i.confirm {
             let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
@@ -363,8 +398,14 @@ mod tests {
         g.step(press(|i| i.down = true));
         assert_eq!(g.pick, 1 + COLS);
         g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Ready);
+        g.step(press(|i| i.right = true));
+        assert_eq!(g.set.diff, 2);
+        g.step(press(|i| i.confirm = true));
         assert_eq!(g.scene, Scene::Play);
         assert_eq!(g.world.chosen, d.starters[1 + COLS]);
+        assert_eq!(g.world.diff.id, "hard");
+        assert_eq!(g.world.datos.bosses.len(), 13);
         for _ in 0..60 {
             g.step(Input::default());
         }

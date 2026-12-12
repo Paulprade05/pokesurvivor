@@ -166,6 +166,11 @@ pub fn load_settings(file: &Path) -> Option<crate::menu::Settings> {
         sfx: n("sfx", d.sfx),
         muted: v.get("muted").and_then(Value::as_bool).unwrap_or(false),
         en: v.get("lang").and_then(Value::as_str).map(|l| l == "en").unwrap_or(d.en),
+        diff: match v.get("diff").and_then(Value::as_str) {
+            Some("easy") => 0,
+            Some("hard") => 2,
+            _ => 1,
+        },
     })
 }
 
@@ -175,6 +180,7 @@ pub fn store_settings(file: &Path, s: &crate::menu::Settings) -> std::io::Result
     m.insert("sfx".into(), json!(s.sfx as f64 / 10.0));
     m.insert("muted".into(), json!(s.muted));
     m.insert("lang".into(), json!(if s.en { "en" } else { "es" }));
+    m.insert("diff".into(), json!(["easy", "normal", "hard"][s.diff.min(2) as usize]));
     write_safe(file, &Value::Object(m).to_string())
 }
 
@@ -225,7 +231,7 @@ mod tests {
     fn ajustes_ida_y_vuelta() {
         let d = tmp("set");
         let f = d.join("ajustes.json");
-        let s = crate::menu::Settings { music: 3, sfx: 9, muted: true, en: true };
+        let s = crate::menu::Settings { music: 3, sfx: 9, muted: true, en: true, diff: 2 };
         store_settings(&f, &s).unwrap();
         assert_eq!(load_settings(&f), Some(s));
         let _ = std::fs::remove_dir_all(&d);

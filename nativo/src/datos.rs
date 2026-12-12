@@ -71,6 +71,8 @@ pub struct CastTier {
 pub struct Boss {
     pub at: f32,
     pub foe: Foe,
+    /// De un dúo (salen dos a la vez; cada uno pega ×0,8).
+    pub duo: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -270,6 +272,8 @@ pub struct Datos {
     pub biome_music: Vec<String>,
     /// Pokémon para elegir al empezar (STARTERS, en su orden).
     pub starters: Vec<u32>,
+    /// Pokémon con sprite y si flota (SPRITES).
+    pub sprites: HashMap<u32, bool>,
     /// Reglas de los pasivos por familia y tope de cantidad extra (`G.Moves.EXTRA_MAX`).
     pub pass_rules: HashMap<String, PassRule>,
     pub extra_max: f32,
@@ -419,7 +423,7 @@ impl Datos {
             .iter()
             .map(|t| CastTier { from: f(t, "from"), list: arr(t, &["list"]).iter().map(foe).collect() })
             .collect();
-        let bosses = arr(&v, &["Enemies", "BOSSES"]).iter().map(|b| Boss { at: f(b, "at"), foe: foe(b) }).collect();
+        let bosses = arr(&v, &["Enemies", "BOSSES"]).iter().map(|b| Boss { at: f(b, "at"), foe: foe(b), duo: b.get("duo").and_then(Value::as_bool).unwrap_or(false) }).collect();
         let chart = v
             .get("Types")
             .and_then(|t| t.get("CHART"))
@@ -507,7 +511,7 @@ impl Datos {
                 clear: a.get("clear").and_then(Value::as_f64).unwrap_or(0.0),
             })
             .collect();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect() };
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect() };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }

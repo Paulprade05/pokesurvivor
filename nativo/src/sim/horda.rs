@@ -77,6 +77,9 @@ impl World {
             if self.thief_ai(i) {
                 continue;
             }
+            if self.stampede_ai(i) {
+                continue;
+            }
             // El charco del bioma: frena, hace nadar o quema; y los que no pisan el agua.
             let lk = self.foe_liquid(i) * self.wx_speed(&self.enemies[i].types);
             let dry = self.foe_dry(i);

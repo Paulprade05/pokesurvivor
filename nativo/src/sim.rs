@@ -60,6 +60,7 @@ mod grieta;
 mod encuentros;
 mod companero;
 mod eventos;
+mod oleadas;
 pub use grieta::{Arena, Rift};
 pub use encuentros::{EncT, CURSE_MAX};
 pub use eventos::type_label;
@@ -777,7 +778,29 @@ pub struct World {
     pub ev: eventos::EvState,
     /// Sonidos de este paso (win.rs los manda al mezclador y vacía la lista).
     pub sounds: Vec<crate::audio::Sfx>,
+    /// Dificultad (normal salvo que se elija otra).
+    pub diff: Diff,
+    /// Oleadas, jefes que avisan y el volador del enjambre (oleadas.rs).
+    pub waves: oleadas::WaveState,
 }
+
+/// Dificultad elegida antes de la partida (difficulty.js LV).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Diff {
+    pub id: &'static str,
+    pub hp: f32,
+    pub dmg: f32,
+    pub rate: f32,
+    pub boss_hp: f32,
+    pub coin: f32,
+    pub xp: f32,
+}
+
+pub const DIFFS: [Diff; 3] = [
+    Diff { id: "easy", hp: 0.6, dmg: 0.5, rate: 0.85, boss_hp: 0.65, coin: 0.6, xp: 1.0 },
+    Diff { id: "normal", hp: 1.0, dmg: 1.0, rate: 1.0, boss_hp: 1.0, coin: 1.0, xp: 1.0 },
+    Diff { id: "hard", hp: 1.35, dmg: 1.3, rate: 1.15, boss_hp: 1.3, coin: 1.6, xp: 1.1 },
+];
 
 /// Lo que dice el aviso grande.
 #[derive(Clone, Debug, PartialEq)]
@@ -915,6 +938,8 @@ impl World {
             sfields: Vec::new(),
             sig_atk: Vec::new(),
             sounds: Vec::new(),
+            diff: DIFFS[1],
+            waves: oleadas::WaveState::default(),
             ps: PStatus::default(),
             chosen,
             evo: evo::EvoState { plan, ..Default::default() },
@@ -1041,6 +1066,14 @@ impl World {
         if self.sounds.len() > 512 {
             self.sounds.drain(..256);
         }
+    }
+
+    /// Elige la dificultad al empezar (Difficulty.begin: premios al jugador).
+    pub fn set_diff(&mut self, i: usize) {
+        let d = DIFFS[i.min(2)];
+        self.player.coin_k *= d.coin / self.diff.coin;
+        self.player.xp_k *= d.xp / self.diff.xp;
+        self.diff = d;
     }
 
     fn step_inner(&mut self, input: Input) {
@@ -1341,50 +1374,55 @@ impl World {
         }
         let t = self.time;
         let c = self.datos.curve_at(t);
+        if !self.waves.arriving.is_empty() {
+            self.tick_arrive();
+        }
         let fight = self.boss_alive();
         // --- jefes ---
+        // Uno a la vez: si sigue el anterior, el siguiente espera (90 s hasta el minuto 20, luego 60); nunca dos con menos
+        // de 45 s; con una grieta abierta, espera a que se cierre; los de un mismo momento (dúos) salen juntos, y como
+        // mucho 2 jefes del mapa vivos (spawner.js update).
         if let Some(b) = self.datos.bosses.get(self.boss_idx).cloned() {
-            // (`--jefe`: sale ya, pero con la fuerza de su hora.)
-            let c = if self.boss_now { self.datos.curve_at(b.at) } else { c };
-            let tb = if self.boss_now { b.at.max(t) } else { t };
-            if (t >= b.at || (self.boss_now && t > 3.0)) && (self.boss_now || t - self.last_boss >= BOSS_GAP) && (!fight || t - b.at > BOSS_LATE) {
-                self.boss_idx += 1;
-                self.last_boss = t;
-                self.boss_now = false;
-                let pos = self.free_point(SPAWN_R * 0.8, BOSS_R);
-                // Vida y daño con bossScale; en la web la vida también se baja según tu daño (bossCap): llega con el director.
-                let mut e = self.make_enemy(&b.foe, pos, c.boss_hp, c.boss_dmg, 1.0, c.xp);
-                e.boss = true;
-                e.r = BOSS_R;
-                // Los jefes: su vida va con tu nivel (lvHp), sin la parte del director ni «defensa».
-                // Su vida es un techo (enemies.js bossCap): se baja a lo que tardarías ~BOSS_TTK s con tu daño a un
-                // solo enemigo (lo mejor de los últimos 120 s) y tu nivel, como mucho al 30 %.
-                let cur = b.foe.hp * c.boss_hp * self.dir.lv_hp();
-                let dps = self.long_dps();
-                let ttk = tab(&BOSS_TTK, tb);
-                let hp = if dps > 0.0 { (cur * 0.3).max(cur.min(dps * 0.4 * ttk * self.dir.lv_hp())) } else { cur };
-                e.hp_max = hp.round().max(1.0);
-                e.hp = e.hp_max;
-                let cap = e.hp_max / (0.6 * ttk * 0.25);
-                e.bs = Some(BossState {
-                    phases: boss_phases(tb),
-                    ttk,
-                    cap_rate: cap,
-                    cap_max: e.hp_max * 0.1,
-                    cap_pool: e.hp_max * 0.1,
-                    wear_k: 1.0,
-                    ..Default::default()
-                });
-                e.def_k = 1.0;
-                e.xp = b.foe.xp;
-                // Todos los jefes disparan (su firma propia llega en otra fase).
-                e.ranged = e.range > 0.0;
-                e.shot_cd = (b.foe.shot_cd * 1.5).max(1.0);
-                self.banner = Some((Banner::Boss(b.foe.name.clone()), 3.0));
-                self.enemies.push(e);
+            let late = if t < 1200.0 { 90.0 } else { BOSS_LATE };
+            let now = self.boss_now && t > 3.0;
+            let due = now || (t >= b.at && self.rift.is_none() && t - self.last_boss >= BOSS_GAP && (t - b.at > late || !fight));
+            if due {
+                let mut group = vec![b.clone()];
+                while let Some(nb) = self.datos.bosses.get(self.boss_idx + group.len()) {
+                    if nb.at != b.at {
+                        break;
+                    }
+                    group.push(nb.clone());
+                }
+                if now || self.map_bosses() + group.len() <= oleadas::MAP_BOSS_MAX {
+                    // (`--jefe`: sale ya, pero con la fuerza de su hora.)
+                    let tm = if self.boss_now { b.at.max(t) } else { t };
+                    self.boss_now = false;
+                    let spot = if group.len() == 1 { self.boss_spot(&group[0]) } else { None };
+                    if let Some(sp) = spot.filter(|&p| self.seen(p)) {
+                        let typ = self.datos.poke(b.foe.dex).and_then(|p| p.types.first().cloned()).unwrap_or_default();
+                        self.waves.arriving.push(oleadas::Arrive { t: oleadas::ARRIVE, ring_t: 0.0, pos: sp, b: b.clone(), tm, typ });
+                        self.say("Algo se acerca…".into(), "Something is coming…".into());
+                    } else {
+                        let a0 = self.rng.next_f32() * TAU;
+                        let n = group.len();
+                        for (k, g) in group.iter().enumerate() {
+                            let pos = match spot {
+                                Some(p) if k == 0 => p,
+                                _ => self.free_point_at(a0 + k as f32 * TAU / n as f32, SPAWN_R * 0.8, BOSS_R, false),
+                            };
+                            self.spawn_boss(g, pos, tm);
+                        }
+                        let names: Vec<String> = group.iter().map(|g| g.foe.name.clone()).collect();
+                        self.boss_banner(&names);
+                    }
+                    self.boss_idx += group.len();
+                    self.last_boss = t;
+                }
             }
         }
-        // --- goteo normal ---
+        let fight = self.boss_alive();
+        // --- goteo normal (con jefe, 4 veces menos y cada uno con más experiencia) ---
         if (self.enemies.len() as f32) < c.cap {
             self.spawn_acc += c.rate * self.curse_rate() * if fight { FIGHT_RATE } else { 1.0 } * DT;
         }
@@ -1394,65 +1432,122 @@ impl World {
                 self.spawn_acc = 0.0;
                 break;
             }
-            // (Durante una horda de un tipo sólo salen los de ese tipo: eventos.rs.)
-            let f = if let Some(h) = self.ev_horde() {
-                h[self.rng.below(h.len())].clone()
-            } else {
-                let bag = self.datos.bag_at(c.eff);
-                let total: u32 = bag.iter().map(|(_, w)| w).sum();
-                if total == 0 {
-                    break;
-                }
-                let mut pick = (self.rng.next_f32() * total as f32) as u32;
-                let mut f = bag[0].0.clone();
-                for (foe, w) in &bag {
-                    if pick < *w {
-                        f = (*foe).clone();
-                        break;
-                    }
-                    pick -= w;
-                }
-                f
-            };
-            let pos = self.free_point(SPAWN_R, ENEMY_R);
-            let xp = (c.xp * if f.behavior == "tank" { 1.3 } else { 1.0 } * if fight { FIGHT_XP } else { 1.0 }).round().max(1.0);
-            let mut e = self.make_enemy(&f, pos, c.hp, c.dmg, c.spd, xp);
-            // Élite: cuando ya hay muchos (85 % del tope), más vida, daño y experiencia.
-            if self.enemies.len() as f32 >= c.cap.max(50.0) * 0.85 {
-                e.elite = true;
-                e.hp_max = (e.hp_max * 1.6).round();
-                e.hp = e.hp_max;
-                e.dmg *= 1.25;
-                e.xp = (e.xp * 1.6).round();
-            }
-            // Campeón: del 1 % en el minuto 8 (efectivo) al 6,5 %; como mucho 2 vivos (3 desde el 12, 4 desde el 18).
-            let support = matches!(f.behavior.as_str(), "healer" | "shielder" | "summoner" | "bomber" | "runner");
-            let chance = if c.eff < CHAMP_FROM { 0.0 } else { (0.01 + (c.eff - CHAMP_FROM) / 24000.0).min(0.065) };
-            let max = if c.eff < 720.0 {
-                2
-            } else if c.eff < 1080.0 {
-                3
-            } else {
-                4
-            };
-            if !support && self.rng.next_f32() < chance && self.enemies.iter().filter(|e| e.champ).count() < max {
-                make_champ(&mut e);
-            }
-            if self.ev_golden() {
-                eventos::make_golden(&mut e);
-            }
-            self.enemies.push(e);
+            let o = oleadas::Spawn { xp: if fight { FIGHT_XP } else { 1.0 }, ..Default::default() };
+            self.spawn_one(t, None, o);
         }
+        // --- oleadas ---
+        self.tick_waves(fight);
     }
 
-    /// Un sitio a `dist` del jugador sin pared (spawner.js freePoint); si no lo hay en 10 intentos, el último.
-    fn free_point(&mut self, dist: f32, r: f32) -> V2 {
-        let mut p = self.player.pos;
-        for _ in 0..10 {
-            let a = self.rng.next_f32() * TAU;
-            p = self.player.pos.add_scaled(V2::from_angle(a), dist);
-            if !self.map.blocked(p.x, p.y, r) {
+    /// Un jefe del calendario en `pos`, con la fuerza del segundo `tm` (spawnBoss).
+    pub(super) fn spawn_boss(&mut self, b: &crate::datos::Boss, pos: V2, tm: f32) {
+        let c = self.datos.curve_at(tm);
+        let tb = tm;
+        let mut e = self.make_enemy(&b.foe, pos, c.boss_hp, c.boss_dmg, 1.0, c.xp);
+        e.boss = true;
+        e.r = BOSS_R;
+        // Los jefes: su vida va con tu nivel (lvHp), sin la parte del director ni «defensa».
+        // Su vida es un techo (enemies.js bossCap): se baja a lo que tardarías ~BOSS_TTK s con tu daño a un
+        // solo enemigo (lo mejor de los últimos 120 s) y tu nivel, como mucho al 30 %.
+        let cur = b.foe.hp * c.boss_hp * self.dir.lv_hp();
+        let dps = self.long_dps();
+        let ttk = tab(&BOSS_TTK, tb);
+        let hp = if dps > 0.0 { (cur * 0.3).max(cur.min(dps * 0.4 * ttk * self.dir.lv_hp())) } else { cur };
+        e.hp_max = (hp * self.diff.boss_hp).round().max(1.0);
+        e.hp = e.hp_max;
+        let cap = e.hp_max / (0.6 * ttk * 0.25);
+        e.bs = Some(BossState {
+            phases: boss_phases(tb),
+            ttk,
+            cap_rate: cap,
+            cap_max: e.hp_max * 0.1,
+            cap_pool: e.hp_max * 0.1,
+            wear_k: 1.0,
+            ..Default::default()
+        });
+        e.def_k = 1.0;
+        e.xp = b.foe.xp;
+        // Todos los jefes disparan (su firma propia llega en otra fase).
+        e.ranged = e.range > 0.0;
+        e.shot_cd = (b.foe.shot_cd * 1.5).max(1.0);
+        if b.duo {
+            e.dmg *= oleadas::DUO_DMG;
+            e.shot_dmg *= oleadas::DUO_DMG;
+        }
+        self.enemies.push(e);
+    }
+
+    /// Uno del elenco de ahora (spawnOne): con los topes de apoyos y tiradores, en un sitio libre del anillo.
+    pub(super) fn spawn_one(&mut self, t: f32, angle: Option<f32>, o: oleadas::Spawn) -> Option<usize> {
+        let c = self.datos.curve_at(t);
+        // (Durante una horda de un tipo sólo salen los de ese tipo: eventos.rs.)
+        let bag: Vec<(crate::datos::Foe, u32)> = match self.ev_horde() {
+            Some(h) => h.into_iter().map(|f| (f, 1)).collect(),
+            None => self.datos.bag_at(c.eff).into_iter().map(|(f, w)| (f.clone(), w)).collect(),
+        };
+        let total: u32 = bag.iter().map(|x| x.1).sum();
+        if total == 0 {
+            return None;
+        }
+        let mut pick = (self.rng.next_f32() * total as f32) as u32;
+        let mut f = bag[0].0.clone();
+        for (foe, w) in &bag {
+            if pick < *w {
+                f = foe.clone();
                 break;
+            }
+            pick -= w;
+        }
+        let f = self.cap_pick(f, &bag, c.cap)?;
+        let a = angle.unwrap_or_else(|| self.rng.next_f32() * TAU);
+        let fly = self.flyer(f.dex);
+        let pos = self.free_point_at(a, SPAWN_R, ENEMY_R, fly);
+        Some(self.make_at(&f, pos, t, o))
+    }
+
+    /// Crea y añade uno con la fuerza del segundo `t` (make): élite si ya hay muchos, campeón a veces, hora dorada.
+    pub(super) fn make_at(&mut self, f: &crate::datos::Foe, pos: V2, t: f32, o: oleadas::Spawn) -> usize {
+        let c = self.datos.curve_at(t);
+        let xp = (c.xp * if f.behavior == "tank" { 1.3 } else { 1.0 } * o.xp).round().max(1.0);
+        let mut e = self.make_enemy(f, pos, c.hp * o.hp, c.dmg * o.dmg, c.spd, xp);
+        // Élite: cuando ya hay muchos (85 % del tope), más vida, daño y experiencia.
+        if !o.weak && self.enemies.len() as f32 >= c.cap.max(50.0) * 0.85 {
+            e.elite = true;
+            e.hp_max = (e.hp_max * 1.6).round();
+            e.hp = e.hp_max;
+            e.dmg *= 1.25;
+            e.xp = (e.xp * 1.6).round();
+        }
+        // Campeón: del 1 % en el minuto 8 (efectivo) al 6,5 %; como mucho 2 vivos (3 desde el 12, 4 desde el 18).
+        let support = matches!(f.behavior.as_str(), "healer" | "shielder" | "summoner" | "bomber" | "runner");
+        let chance = if c.eff < CHAMP_FROM { 0.0 } else { (0.01 + (c.eff - CHAMP_FROM) / 24000.0).min(0.065) };
+        let max = if c.eff < 720.0 {
+            2
+        } else if c.eff < 1080.0 {
+            3
+        } else {
+            4
+        };
+        if !o.weak && !o.no_champ && !support && self.rng.next_f32() < chance && self.enemies.iter().filter(|e| e.champ).count() < max {
+            make_champ(&mut e);
+        }
+        if self.ev_golden() {
+            eventos::make_golden(&mut e);
+        }
+        self.enemies.push(e);
+        self.enemies.len() - 1
+    }
+
+    /// Punto del anillo en esa dirección (±0,9 rad) sin pared; los que vuelan, donde caiga (freePoint).
+    pub(super) fn free_point_at(&mut self, angle: f32, dist: f32, r: f32, flying: bool) -> V2 {
+        let pp = self.player.pos;
+        let mut p = pp;
+        for i in 0..8 {
+            let a = angle + if i == 0 { 0.0 } else { self.rand(-0.9, 0.9) };
+            let d = dist + self.rand(10.0, 70.0);
+            p = V2::new(pp.x + a.cos() * d, pp.y + a.sin() * d * 0.9);
+            if flying || !self.map.blocked(p.x, p.y, r) {
+                return p;
             }
         }
         p
@@ -1656,6 +1751,8 @@ impl World {
 
     /// Los caídos: su gema y lo que cuenta el director.
     fn reap(&mut self) {
+        // Los que se van sin caer (estampida que ya cruzó, el de las monedas que escapa): ni gema ni cuenta.
+        self.enemies.retain(|e| e.fa.behavior != "gone");
         let now = self.time;
         let before = self.enemies.len();
         let mut drops = vec![];
@@ -2183,6 +2280,7 @@ mod tests {
     fn ritmo_de_la_horda_como_la_web() {
         // En los primeros 40 s salen ∫ rate(t) dt enemigos (aún sin llegar al tope de vivos).
         let mut w = nueva(13);
+        w.waves.surge_t = 1e9; // (sin la marea del segundo 32: aquí se mide el goteo)
         w.player.moves.clear();
         w.player.hp_max = 1e9;
         w.player.hp = 1e9;
