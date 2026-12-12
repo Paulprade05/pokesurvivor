@@ -158,6 +158,8 @@ impl Game {
         w.reroll(self.mode == Mode::Endless);
         // (El desafío del día, igual para todos: siempre normal.)
         w.set_diff(if day.is_some() { 1 } else { self.set.diff as usize });
+        // Naturaleza del elegido (en el desafío, todos «Fuerte»: neutra).
+        w.set_nature(if day.is_some() { &crate::mons::NATURES[0] } else { self.save.nature_of(dex) });
         if let Some(d) = &day {
             w.apply_twist(&d.twist);
         }

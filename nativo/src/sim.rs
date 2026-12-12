@@ -217,6 +217,8 @@ pub struct Player {
     /// Giro del desafío del día: × daño y × velocidad (modes.js TWISTS; la vida, la experiencia y las monedas van a lo suyo).
     pub tw_atk: f32,
     pub tw_spd: f32,
+    /// Naturaleza (mons.js formFor): ×1,1 / ×0,9 a pa, sa, df, sd o spd de cada fase.
+    pub nat: &'static crate::mons::Nature,
     /// Valor de cada pasiva con la rareza de sus cartas (`statsVal`); si falta, vale lo que sus cartas.
     pub pval: Vec<(&'static str, f32)>,
     /// Objetos equipados (equipo.rs), lo que suman (con tope, en el orden de equipo::STATS) y la vida que dan.
@@ -912,6 +914,7 @@ impl World {
                 nocap: false,
                 tw_atk: 1.0,
                 tw_spd: 1.0,
+                nat: &crate::mons::NATURES[0],
                 speed: spd,
                 level: 1,
                 xp: 0.0,
@@ -1102,6 +1105,26 @@ impl World {
         self.player.coin_k *= d.coin / self.diff.coin;
         self.player.xp_k *= d.xp / self.diff.xp;
         self.diff = d;
+    }
+
+    /// Pone la naturaleza y rehace los stats de la fase de ahora.
+    pub fn set_nature(&mut self, n: &'static crate::mons::Nature) {
+        self.player.nat = n;
+        if let Some(m) = self.datos.poke(self.player.dex).cloned() {
+            self.form_stats(&m);
+        }
+    }
+
+    /// Ataque, defensas y velocidad de la fase `m` con la naturaleza (formFor).
+    pub(crate) fn form_stats(&mut self, m: &datos::Poke) {
+        let p = &mut self.player;
+        let k = |s: &str| crate::mons::nat_k(p.nat, s);
+        p.pa = m.pa * k("pa");
+        p.sa = m.sa * k("sa");
+        p.atk = p.pa.max(p.sa);
+        p.speed = m.spd * k("spd");
+        p.taken_ph = datos::guard(m.df * k("df"));
+        p.taken_sp = datos::guard(m.sd * k("sd"));
     }
 
     /// Giro del desafío del día (modes.js: `day.twist.apply(pl)`).
@@ -1797,10 +1820,12 @@ impl World {
     /// Lo que pega un ataque antes del tipo (atkFor de la web sin buffs ni vitaminas).
     pub fn atk_for(&self, cat: &str) -> f32 {
         let p = &self.player;
+        // atk × G.Stats.fit (lo que rinde su lado respecto al bueno: pa / atk).
+        let fit = |v: f32| if p.atk > 0.0 { v / p.atk } else { 1.0 };
         p.atk
             * match cat {
-                "physical" => p.pa * (1.0 + p.buff_k("patk")),
-                "special" => p.sa * (1.0 + p.buff_k("satk")),
+                "physical" => fit(p.pa) * (1.0 + p.buff_k("patk")),
+                "special" => fit(p.sa) * (1.0 + p.buff_k("satk")),
                 _ => 1.0,
             }
             * p.vit_atk(cat)

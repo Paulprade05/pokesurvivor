@@ -239,6 +239,12 @@ impl Save {
         (d["t"].as_f64().unwrap_or(0.0) as u32, d["n"].as_f64().unwrap_or(0.0) as u32, d["paid"].as_bool().unwrap_or(false))
     }
 
+    /// Naturaleza de ese Pokémon: la de la Menta (save.pnat) o la que le tocó con la fecha de creación (mons.js natureOf).
+    pub fn nature_of(&self, dex: u32) -> &'static crate::mons::Nature {
+        let p = self.0["pnat"][dex.to_string()][0].as_str().and_then(crate::mons::nature_by);
+        p.unwrap_or_else(|| crate::mons::rolled_nature(dex, self.0["created"].as_f64().unwrap_or(0.0)))
+    }
+
     /// Mejor marca del sin fin (segundos).
     pub fn endless_best(&self) -> u32 {
         self.0["modes"]["endless"]["t"].as_f64().unwrap_or(0.0) as u32
@@ -353,6 +359,15 @@ mod tests {
         assert_eq!(s.0["stats"]["runs"], json!(7));
         assert_eq!(s.0["stats"]["bestTime"], json!(0));
         assert!(s.0["tickets"].is_object() && s.0["prec"].is_object());
+    }
+
+    #[test]
+    fn naturaleza_que_toco_o_la_de_la_menta() {
+        let mut s = Save::new("");
+        s.0["created"] = json!(1_765_500_000_000u64);
+        assert_eq!(s.nature_of(25).0, "quiet");
+        s.0["pnat"] = json!({ "25": ["jolly", 1] });
+        assert_eq!(s.nature_of(25).0, "jolly");
     }
 
     #[test]

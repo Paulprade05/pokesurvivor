@@ -1153,7 +1153,8 @@ impl App {
                     let mv = d.start_move.get(&dex).and_then(|id| d.mv(id)).map(|m| d.tr(&m.name, en).to_string()).unwrap_or_default();
                     let y = y0 + rows as f32 * cell + 16.0;
                     center(&self.text);
-                    let info = format!("{} · {} · {} {}", self.poke_name(d, dex), types.join(" / "), l("empieza con", "starts with"), mv);
+                    let nat = g.save.nature_of(dex);
+                    let info = format!("{} · {} · {} {} · {} {}", self.poke_name(d, dex), types.join(" / "), l("empieza con", "starts with"), mv, l("naturaleza", "nature"), nat.1[en as usize]);
                     self.txt(rt, br, &info, &self.text, rect(0.0, y, cw, y + 28.0), soft);
                     // Sus récords (save.prec) y tus monedas.
                     let r = g.save.prec(dex);

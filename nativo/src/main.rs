@@ -16,6 +16,7 @@ mod map;
 mod menu;
 mod meta;
 mod modos;
+mod mons;
 mod sim;
 #[cfg(windows)]
 mod win;

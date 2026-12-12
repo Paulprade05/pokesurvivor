@@ -180,13 +180,8 @@ impl World {
         p.hp = (p.hp + p.hp_max * 0.25).min(p.hp_max);
         p.dex = dex;
         p.types = new.types.clone();
-        p.atk = new.atk;
-        p.pa = new.pa;
-        p.sa = new.sa;
-        p.speed = new.spd;
-        p.taken_ph = datos::guard(new.df);
-        p.taken_sp = datos::guard(new.sd);
         p.iframe = p.iframe.max(EVO_GRACE);
+        self.form_stats(&new);
         if self.evo.plan.get(self.evo.i + 1) != Some(&dex) {
             self.evo.plan.truncate(self.evo.i + 1);
             self.evo.plan.push(dex);
