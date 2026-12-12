@@ -473,15 +473,16 @@ impl World {
             let side = if i % 2 == 1 { 4.0 } else { -4.0 };
             let dir = V2::from_angle(mx.a);
             let p = V2::new(pp.x + dir.x * 4.0 - dir.y * side, pp.y + dir.y * 4.0 + dir.x * side);
-            let speed = if c.evolved { s.speed * 0.8 } else { s.speed };
+            let shur = c.id == "water-shuriken";
+            let speed = if c.evolved && shur { s.speed * 0.8 } else { s.speed };
             let mut sh = Shot::new(&c, p, V2::from_angle(a).scale(speed), s.life);
             sh.homing = 0.0;
-            if c.evolved {
+            if c.evolved && shur {
                 sh.r = (if s.size > 0.0 { s.size } else { 5.0 }) * 2.2;
                 sh.pierce = 2;
                 sh.air = true;
             }
-            sh.mx = Some(MxShot { tag: "wsh", a: i as f32, b: mx.k as f32, c: gid as f32, ..Default::default() });
+            sh.mx = Some(MxShot { tag: if shur { "wsh" } else { "seed" }, a: i as f32, b: mx.k as f32, c: gid as f32, ..Default::default() });
             sh.mx_init = true;
             self.shots.push(sh);
         }

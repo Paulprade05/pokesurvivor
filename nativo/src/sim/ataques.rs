@@ -552,6 +552,7 @@ impl World {
                 if c.id == "ancient-power" {
                     self.ancient_orbs(&c);
                 }
+                self.petal_dance(&c);
                 continue;
             }
             if c.kind == "ward" && self.player.moves[i].charges >= Self::ward_max(&c) {

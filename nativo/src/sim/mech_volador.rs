@@ -24,6 +24,8 @@ impl World {
             c.st.speed *= 1.3;
             return c;
         }
+        let mut c = c;
+        self.leaf_breath(&mut c);
         c
     }
 

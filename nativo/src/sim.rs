@@ -47,6 +47,7 @@ mod mech_normal;
 mod mech_zona;
 mod mech_fuego;
 mod mech_agua;
+mod mech_planta;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
@@ -576,6 +577,8 @@ pub struct World {
     pub stuck: Vec<mech_fuego::Stuck>,
     /// Ráfagas de Shuriken de Agua: (grupo, blanco, todos al mismo, golpes, cuántos).
     pub bursts: Vec<(u32, u32, bool, u32, u32)>,
+    /// Cuándo puede volver a tropezar cada enemigo (Gigadrenado).
+    pub trip: std::collections::HashMap<u32, f32>,
 }
 
 /// Lo que dice el aviso grande.
@@ -716,6 +719,7 @@ impl World {
             voice_cnt: Default::default(),
             stuck: vec![],
             bursts: vec![],
+            trip: Default::default(),
             start_moves: vec![],
             map: Map::new(seed as i32, 0),
             rng: Rng::new(seed),
