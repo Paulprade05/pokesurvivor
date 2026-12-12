@@ -1495,7 +1495,7 @@ impl App {
                 center(&self.text_small);
                 let (t1, t10) = g.save.tickets();
                 let pity = g.save.0["pity"][gn.to_string()].as_u64().unwrap_or(0);
-                let rates: Vec<String> = g.gacha.rates(gn).iter().map(|(r, p)| format!("{}★ {p} %", r)).collect();
+                let rates: Vec<String> = g.gacha.rates(gn).iter().map(|(r, p)| format!("{}★ {} %", r, if en { p.to_string() } else { p.to_string().replace('.', ",") })).collect();
                 self.txt(rt, br, &format!("{t1} {} · {t10} {} · {} {} · {} {}/{}", l("tickets", "tickets"), l("tickets ×10", "×10 tickets"), g.save.coins(), l("monedas", "coins"), l("Legendaria segura en", "Guaranteed Legendary in"), crate::gacha::PITY_5 as u64 - pity.min(69), crate::gacha::PITY_5), &self.text_small, rect(20.0, 74.0, cw - 20.0, 96.0), (1.0, 0.82, 0.25, 1.0));
                 self.txt(rt, br, &format!("{} · {}", rates.join(" · "), l("shiny 1 %", "shiny 1%")), &self.text_small, rect(20.0, 98.0, cw - 20.0, 120.0), soft);
                 left(&self.text_small);
