@@ -97,6 +97,73 @@ pub fn buy(s: &mut Save, d: &Datos, what: &str) -> bool {
     true
 }
 
+// ---------------- megaevolución (shop.js) ----------------
+
+/// ¿Tienes el Mega-Aro? Es el premio del logro de la primera grieta.
+pub fn aro_has(s: &Save) -> bool {
+    !s.0["ach"]["rift1"].is_null() && s.0["ach"]["rift1"] != json!(false)
+}
+fn stamp(s: &Save, k: &str, id: u32) -> f64 {
+    s.0[k][id.to_string()].as_f64().unwrap_or(0.0)
+}
+pub fn stone_has(s: &Save, id: u32) -> bool {
+    let v = &s.0["mst"][id.to_string()];
+    !v.is_null() && *v != json!(false) && *v != json!(0)
+}
+/// ¿Tienes su versión con mega (gacha)? Una piedra comprada antes también cuenta.
+pub fn mega_open(s: &Save, id: u32) -> bool {
+    let v = &s.0["mop"][id.to_string()];
+    (!v.is_null() && *v != json!(false) && *v != json!(0)) || stone_has(s, id)
+}
+/// Las megas que puede usar en la partida: piedra comprada y Mega-Aro, la última comprada primero.
+pub fn mega_worn(s: &Save, d: &Datos, dex: u32) -> Vec<u32> {
+    if !aro_has(s) {
+        return vec![];
+    }
+    let mut l: Vec<u32> = d.mega_ids(dex).iter().copied().filter(|&id| stone_has(s, id)).collect();
+    l.sort_by(|&a, &b| stamp(s, "mst", b).partial_cmp(&stamp(s, "mst", a)).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(&b)));
+    l
+}
+/// Precio de la megapiedra: 10 000 legendarios y 5★, 7 500 los 4★, 5 000 el resto.
+pub fn stone_price(d: &Datos, id: u32) -> u32 {
+    match d.mega(id).and_then(|m| d.poke(m.dex)) {
+        Some(p) if !p.leg && p.rarity < 5 => {
+            if p.rarity == 4 {
+                7500
+            } else {
+                5000
+            }
+        }
+        _ => 10000,
+    }
+}
+/// Comprar una megapiedra. Err con el motivo (es, en).
+pub fn buy_stone(s: &mut Save, d: &Datos, id: u32) -> Result<(), (&'static str, &'static str)> {
+    let Some(m) = d.mega(id) else { return Err(("", "")) };
+    if s.0["owned"][m.dex.to_string()].is_null() {
+        return Err(("", ""));
+    }
+    if stone_has(s, id) {
+        return Err(("Ya tienes esa megapiedra.", "You already have that Mega Stone."));
+    }
+    if !mega_open(s, id) {
+        return Err(("Antes necesitas su versión con mega: sale en el gacha.", "First you need its Mega version: it comes from the gacha."));
+    }
+    if !aro_has(s) {
+        return Err(("Antes necesitas el Mega-Aro: gana tu primera grieta.", "First you need the Mega Ring: win your first rift."));
+    }
+    let price = stone_price(d, id);
+    if s.coins() < price {
+        return Err(("No tienes Pokémonedas suficientes.", "You don't have enough PokéCoins."));
+    }
+    s.0["coins"] = json!(s.coins() - price);
+    if !s.0["mst"].is_object() {
+        s.0["mst"] = json!({});
+    }
+    s.0["mst"][id.to_string()] = json!(now_ms());
+    Ok(())
+}
+
 /// Menta: pone la naturaleza elegida (se gasta una).
 pub fn use_mint(s: &mut Save, dex: u32, nat: &str) -> bool {
     if count(s, "mint") == 0 || crate::mons::nature_by(nat).is_none() {
@@ -150,6 +217,35 @@ pub fn teach(s: &mut Save, d: &Datos, dex: u32, id: &str) -> bool {
 mod tests {
     use super::*;
     use crate::datos;
+
+    #[test]
+    fn megapiedra_y_version_con_mega_del_gacha() {
+        let d = datos::real();
+        let mut s = Save::new("");
+        s.0["coins"] = json!(20000);
+        assert_eq!(stone_price(&d, 10033), 7500, "Venusaur 4★");
+        assert_eq!(stone_price(&d, 10043), 10000, "Mewtwo");
+        assert!(buy_stone(&mut s, &d, 10034).is_err(), "sin Charizard");
+        s.0["owned"]["6"] = json!({ "at": 1 });
+        assert_eq!(buy_stone(&mut s, &d, 10034).unwrap_err().0, "Antes necesitas su versión con mega: sale en el gacha.");
+        // El gacha: segura a las 1500 tiradas en Kanto, sólo las de Charizard (lo tiene).
+        let g = crate::gacha::Gacha::new(&d);
+        assert_eq!(crate::gacha::Gacha::mega_pool(&s, &d, 1), vec![10034, 10035]);
+        s.0["pityM"] = json!({ "1": 1499 });
+        s.add_tickets(1, 0);
+        let mut rng = crate::sim::Rng::new(5);
+        let r = g.pull(&mut s, &d, &mut rng, 1, 1, false).unwrap();
+        assert_eq!((r[0].rarity, r[0].dex), (6, 6));
+        let id = r[0].mega;
+        assert!(mega_open(&s, id));
+        assert_eq!(crate::gacha::Gacha::mega_pool(&s, &d, 1).len(), 1);
+        assert_eq!(buy_stone(&mut s, &d, id).unwrap_err().1, "First you need the Mega Ring: win your first rift.");
+        s.0["ach"]["rift1"] = json!(1);
+        assert!(buy_stone(&mut s, &d, id).is_ok());
+        assert_eq!(s.coins(), 20000 - 7500);
+        assert_eq!(mega_worn(&s, &d, 6), vec![id]);
+        assert!(buy_stone(&mut s, &d, id).is_err(), "ya la tiene");
+    }
 
     #[test]
     fn tienda_y_mochila() {

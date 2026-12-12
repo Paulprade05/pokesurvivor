@@ -256,6 +256,9 @@ impl World {
     pub fn incoming(&self, amount: f32, typ: &str, physical: bool) -> f32 {
         let p = &self.player;
         let mut a = amount * if physical { p.taken_ph } else { p.taken_sp } * self.young_k() * p.vit_in(physical);
+        if self.mega_active() {
+            a *= super::mega::IN_K;
+        }
         if !typ.is_empty() {
             a *= self.datos.type_mult(typ, &p.types) * self.wx_mult(typ);
         }

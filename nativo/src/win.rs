@@ -271,7 +271,7 @@ impl App {
             }
         }
         for r in &game.got {
-            self.ensure_sprite(r.dex);
+            self.ensure_sprite(if r.mega > 0 { r.mega } else { r.dex });
         }
         let (cw, ch) = self.client_size();
         let (cw, ch) = (cw as f32, ch as f32);
@@ -786,6 +786,17 @@ impl App {
             if let Some(t) = &w.enc.trap {
                 hud += &format!("   {} {:.0} s", if self.en { "Offering" } else { "Ofrenda" }, (10.0 - t.t).max(0.0));
             }
+            if let Some(g) = &w.mega {
+                hud += &if g.t > 0.0 {
+                    format!("   Mega {:.0} s", g.t)
+                } else if w.mega_ready() {
+                    (if self.en { "   MEGA ready! (Z / X)" } else { "   ¡MEGA lista! (Z / X)" }).to_string()
+                } else if w.time - g.hint_at < 2.5 && g.hint_at > 0.0 || !w.mega_final() {
+                    format!("   {}", w.mega_hint(self.en))
+                } else {
+                    format!("   Mega {:.0} %", w.mega_energy() * 100.0)
+                };
+            }
             if p.power.1 > 0.0 {
                 let names = if self.en { ["Fury", "Bolt", "Magnet", "Haste"] } else { ["Furia", "Rayo", "Imán", "Prisa"] };
                 hud += &format!("   {} {:.0} s", names[p.power.0.min(3) as usize], p.power.1);
@@ -967,6 +978,7 @@ impl App {
                         sim::Card::Up(k, _) | sim::Card::Evo(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
                         sim::Card::Fuse(k, _) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
                         sim::Card::Stat(..) | sim::Card::Heal | sim::Card::Item(..) | sim::Card::Keep | sim::Card::Over | sim::Card::Enc(_) => None,
+                        sim::Card::Mega(id) => w.datos.mega(*id).and_then(|m| m.mon.types.first().cloned()),
                     }
                     .unwrap_or_default();
                     let (r, g, b) = tcol(&w.datos, &typ);
@@ -1439,6 +1451,10 @@ impl App {
                 let ab = g.save.ability_of(d, dex, false);
                 let abn = d.abil.get(&ab).map(|n| if en { n.1.clone() } else { n.0.clone() }).unwrap_or_default();
                 self.txt(rt, br, &format!("{} {} · {} {} · {} {abn}", g.save.coins(), l("monedas", "coins"), l("naturaleza", "nature"), nat.1[en as usize], l("habilidad", "ability")), &self.text_small, rect(20.0, 74.0, cw - 20.0, 96.0), (1.0, 0.82, 0.25, 1.0));
+                if let Some(n) = &g.note {
+                    center(&self.text_small);
+                    self.txt(rt, br, if en { &n.1 } else { &n.0 }, &self.text_small, rect(20.0, ch - 70.0, cw - 20.0, ch - 48.0), (1.0, 0.45, 0.4, 1.0));
+                }
                 left(&self.text_small);
                 let mut rows: Vec<(String, String)> = vec![];
                 if g.scene == Scene::Choose {
@@ -1457,6 +1473,21 @@ impl App {
                     }
                 } else {
                     for r in g.shop_rows() {
+                        if let Some(id) = r.strip_prefix("mg:").and_then(|x| x.parse::<u32>().ok()) {
+                            let m = d.mega(id);
+                            let stone = m.map(|m| if en { m.stone.1.clone() } else { m.stone.0.clone() }).unwrap_or_default();
+                            let right = if t::stone_has(&g.save, id) {
+                                l("✓ La tienes", "✓ Owned")
+                            } else if !t::mega_open(&g.save, id) {
+                                l("Sale en el gacha", "From the gacha")
+                            } else if !t::aro_has(&g.save) {
+                                l("Falta el Mega-Aro", "Needs the Mega Ring")
+                            } else {
+                                format!("{} {}", t::stone_price(d, id), l("monedas", "coins"))
+                            };
+                            rows.push((stone, right));
+                            continue;
+                        }
                         match r.strip_prefix("tm:") {
                             Some(id) => {
                                 let m = d.mv(id);
@@ -1601,7 +1632,7 @@ impl App {
                             br.SetColor(&color(c.0, c.1, c.2, 1.0));
                             rt.DrawRoundedRectangle(&box_, br, if r.rarity >= 4 { 4.0 } else { 2.0 }, None);
                         }
-                        if let Some(sp) = self.sprites.get(&r.dex) {
+                        if let Some(sp) = self.sprites.get(&if r.mega > 0 { r.mega } else { r.dex }) {
                             if let Some(bmp) = &sp.bmp {
                                 let a = sp.anim;
                                 let f = (g.tick / a.dur.max(1)) % a.frames;
@@ -1612,9 +1643,13 @@ impl App {
                                 unsafe { rt.DrawBitmap(bmp, Some(&rect(sx, sy, sx + sw, sy + sh)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src)) };
                             }
                         }
-                        let top = format!("{}{}", "★".repeat(r.rarity as usize), if r.shiny { " ✦" } else { "" });
+                        let top = if r.mega > 0 { "MEGA".to_string() } else { format!("{}{}", "★".repeat(r.rarity as usize), if r.shiny { " ✦" } else { "" }) };
                         self.txt(rt, br, &top, &self.text_small, rect(cx, cy + 6.0, cx + cell, cy + 26.0), (c.0, c.1, c.2, 1.0));
-                        self.txt(rt, br, &self.poke_name(d, r.dex), &self.text_small, rect(cx, cy + cell - 46.0, cx + cell, cy + cell - 26.0), white);
+                        let name = match d.mega(r.mega) {
+                            Some(m) if r.mega > 0 => (if en { &m.name.1 } else { &m.name.0 }).clone(),
+                            _ => self.poke_name(d, r.dex),
+                        };
+                        self.txt(rt, br, &name, &self.text_small, rect(cx, cy + cell - 46.0, cx + cell, cy + cell - 26.0), white);
                         let tag = if r.new { l("¡Nuevo!", "New!") } else { format!("+{} {}", r.refund, l("monedas", "coins")) };
                         self.txt(rt, br, &tag, &self.text_small, rect(cx, cy + cell - 26.0, cx + cell, cy + cell - 6.0), if r.new { (0.37, 0.88, 0.54, 1.0) } else { (1.0, 0.82, 0.25, 1.0) });
                     }
@@ -1718,6 +1753,7 @@ struct Held {
     next: bool,
     reroll: bool,
     discard: bool,
+    mega: bool,
 }
 
 /// Teclado (WASD y flechas) + mando XInput (stick izquierdo y cruceta), mezclados.
@@ -1747,6 +1783,7 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
         h.pause |= key(b'P');
         h.reroll |= key(b'R');
         h.discard |= key(b'X');
+        h.mega |= key(b'Z');
         for k in 0..4u8 {
             if key(b'1' + k) || key(VK_NUMPAD1.0 as u8 + k) {
                 h.slot = k + 1;
@@ -1793,6 +1830,7 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
         h.back |= b & XINPUT_GAMEPAD_B.0 != 0;
         h.reroll |= b & XINPUT_GAMEPAD_Y.0 != 0;
         h.discard |= b & XINPUT_GAMEPAD_X.0 != 0;
+        h.mega |= b & XINPUT_GAMEPAD_X.0 != 0;
         h.open |= b & (XINPUT_GAMEPAD_A.0 | XINPUT_GAMEPAD_X.0) != 0;
         // LB / RB (o LT / RT): ataque anterior / siguiente.
         h.prev |= b & XINPUT_GAMEPAD_LEFT_SHOULDER.0 != 0 || gp.bLeftTrigger > 120;
@@ -1800,7 +1838,7 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
     }
     let slot = if h.slot != prev.slot { h.slot } else { 0 };
     let cycle = (h.next && !prev.next) as i8 - (h.prev && !prev.prev) as i8;
-    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open, slot, cycle, left: h.left && !prev.left, right: h.right && !prev.right, back: h.back && !prev.back, pause: h.pause && !prev.pause, reroll: h.reroll && !prev.reroll, discard: h.discard && !prev.discard };
+    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open, slot, cycle, left: h.left && !prev.left, right: h.right && !prev.right, back: h.back && !prev.back, pause: h.pause && !prev.pause, reroll: h.reroll && !prev.reroll, discard: h.discard && !prev.discard, mega: h.mega && !prev.mega };
     *prev = h;
     input
 }
@@ -1890,8 +1928,9 @@ pub fn run() -> Result<()> {
             judge: args.iter().any(|a| a == "--sentencia"),
             moves: after("--ataques").map(|l| l.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(),
             ability: after("--habilidad"),
+            mega: args.iter().any(|a| a == "--mega"),
         };
-        let direct = flags.ability.is_some() || flags.judge || flags.god || flags.boss_now || flags.rift || flags.enc.is_some() || !flags.moves.is_empty();
+        let direct = flags.mega || flags.ability.is_some() || flags.judge || flags.god || flags.boss_now || flags.rift || flags.enc.is_some() || !flags.moves.is_empty();
         let start = after("--pokemon").and_then(|x| x.parse().ok()).or(direct.then_some(25));
         if let Some(d) = start {
             for dex in datos.evo_family(d) {
@@ -1944,6 +1983,9 @@ pub fn run() -> Result<()> {
                 input.pause = false;
                 input.slot = 0;
                 input.cycle = 0;
+                input.reroll = false;
+                input.discard = false;
+                input.mega = false;
                 acc -= sim::DT;
             }
             if let Some(p) = app.perf.as_mut() {

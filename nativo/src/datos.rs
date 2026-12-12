@@ -303,6 +303,22 @@ pub struct Datos {
     /// MT: quién puede aprender cada una (G.TM_MOVES) y su precio (G.TM_PRICE).
     pub tm_moves: Vec<(String, Vec<u32>)>,
     pub tm_price: HashMap<String, u32>,
+    /// Megaevoluciones (G.MEGA): su Poke (dex = id de la mega, 10033...) va aparte de la Pokédex; `poke()` las encuentra.
+    pub megas: Vec<Mega>,
+    /// Las megas de cada Pokémon (G.MEGA_OF: Charizard y Mewtwo tienen dos, X e Y).
+    pub mega_of: HashMap<u32, Vec<u32>>,
+}
+
+/// Una megaevolución (data/megas.js).
+#[derive(Clone, Debug)]
+pub struct Mega {
+    pub id: u32,
+    /// El Pokémon que megaevoluciona.
+    pub dex: u32,
+    pub name: (String, String),
+    pub stone: (String, String),
+    pub abil: String,
+    pub mon: Poke,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -560,9 +576,50 @@ impl Datos {
         let mut tm_moves: Vec<(String, Vec<u32>)> = v.get("TM_MOVES").and_then(Value::as_object).map(|o| o.iter().map(|(k, l)| (k.clone(), l.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect()).unwrap_or_default())).collect()).unwrap_or_default();
         tm_moves.sort_by(|a, b| a.0.cmp(&b.0));
         let tm_price = v.get("TM_PRICE").and_then(Value::as_object).map(|o| o.iter().filter_map(|(k, x)| Some((k.clone(), x.as_u64()? as u32))).collect()).unwrap_or_default();
+        let pair = |x: &Value| (x.get(0).and_then(Value::as_str).unwrap_or("").to_string(), x.get(1).and_then(Value::as_str).unwrap_or("").to_string());
+        let mut megas: Vec<Mega> = v
+            .get("MEGA")
+            .and_then(Value::as_object)
+            .map(|o| {
+                o.values()
+                    .map(|m| {
+                        let name = pair(&m["name"]);
+                        Mega {
+                            id: f(m, "id") as u32,
+                            dex: f(m, "dex") as u32,
+                            stone: pair(&m["stone"]),
+                            abil: s(m, "abil"),
+                            mon: Poke {
+                                dex: f(m, "id") as u32,
+                                name: name.0.clone(),
+                                types: arr(m, &["types"]).iter().filter_map(|t| t.as_str().map(String::from)).collect(),
+                                hp: f(m, "hp"),
+                                spd: f(m, "spd"),
+                                atk: f(m, "atk"),
+                                pa: f(m, "pa"),
+                                sa: f(m, "sa"),
+                                df: f(m, "df"),
+                                sd: f(m, "sd"),
+                                leg: false,
+                                bst: 0.0,
+                                rarity: 6,
+                                region: 0,
+                            },
+                            name,
+                        }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        megas.sort_by_key(|m| m.id);
+        let mega_of = v
+            .get("MEGA_OF")
+            .and_then(Value::as_object)
+            .map(|o| o.iter().filter_map(|(k, x)| Some((k.parse().ok()?, x.as_array()?.iter().filter_map(|i| i.as_u64().map(|n| n as u32)).collect()))).collect())
+            .unwrap_or_default();
         let finals = arr(&v, &["Fam", "FINALS"]).iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect();
         let shiny = arr(&v, &["SPRITES"]).iter().filter(|x| x.get(2).and_then(Value::as_u64) == Some(1)).filter_map(|x| x.get(0)?.as_u64().map(|n| n as u32)).collect();
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d, finals, shiny, idx: HashMap::new(), mv_idx: HashMap::new(), kids: HashMap::new(), tm_moves, tm_price };
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d, finals, shiny, idx: HashMap::new(), mv_idx: HashMap::new(), kids: HashMap::new(), tm_moves, tm_price, megas, mega_of };
         let mut d = d;
         d.idx = d.dex.iter().enumerate().map(|(i, p)| (p.dex, i)).collect();
         d.mv_idx = d.moves.iter().enumerate().map(|(i, m)| (m.id.clone(), i)).collect();
@@ -585,8 +642,18 @@ impl Datos {
     pub fn poke(&self, dex: u32) -> Option<&Poke> {
         match self.idx.get(&dex).and_then(|&i| self.dex.get(i)) {
             Some(p) if p.dex == dex => Some(p),
+            _ if dex >= 10000 => self.mega(dex).map(|m| &m.mon),
             _ => self.dex.iter().find(|p| p.dex == dex),
         }
+    }
+
+    /// Una megaevolución por su id.
+    pub fn mega(&self, id: u32) -> Option<&Mega> {
+        self.megas.binary_search_by_key(&id, |m| m.id).ok().map(|i| &self.megas[i])
+    }
+    /// Las megas de un Pokémon (ids).
+    pub fn mega_ids(&self, dex: u32) -> &[u32] {
+        self.mega_of.get(&dex).map(|v| v.as_slice()).unwrap_or(&[])
     }
 
     pub fn mv(&self, id: &str) -> Option<&Move> {

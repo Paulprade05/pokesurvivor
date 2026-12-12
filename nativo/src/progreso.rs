@@ -24,6 +24,8 @@ pub struct RunLog {
     pub evolves: Vec<String>,
     pub rifts: Vec<String>,
     pub judge: bool,
+    /// Megaevoluciones (stats.megas).
+    pub megas: u32,
 }
 
 pub const BIG_MIN: f32 = 12.0;
@@ -306,6 +308,9 @@ pub fn apply_run(s: &mut Save, d: &Datos, log: &RunLog, secs: u32, level: u32, c
     }
     done.extend(advance(s, Ev::Item, &|_| Some(log.items.len() as u32), false));
     bump(s, "evolutions", log.evolves.len() as u32);
+    if log.megas > 0 {
+        bump(s, "megas", log.megas);
+    }
     for m in &log.evolves {
         mark(s, "evoMoves", m);
     }

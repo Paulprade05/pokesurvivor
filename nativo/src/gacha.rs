@@ -1,7 +1,8 @@
 //! Gacha (systems/gacha.js): un banner por generación con tickets. Sólo salen formas finales con sprite;
 //! las rarezas 1★-3★ de cada banner se reparten por estadísticas base (balanceLow). Garantías: la ×10 trae
 //! un 4★ o más y a las 70 tiradas sin 5★ el siguiente lo es. Shiny 1/100 (si tiene sprite shiny); los
-//! repetidos dan monedas (los shiny, el triple). (La versión con mega aún no: el nativo no tiene megas.)
+//! repetidos dan monedas (los shiny, el triple). Versión con mega (rareza 6): 0,5 % por tirada entre las de la región (0,1 % cada una como mínimo),
+//! sólo si tienes el Pokémon normal, nunca repetida y segura a las 1500 tiradas; deja comprar su megapiedra.
 
 use serde_json::json;
 use std::collections::HashMap;
@@ -17,9 +18,13 @@ const LOW: f32 = 92.0;
 const LOW_PCT: [f32; 4] = [0.0, 40.0, 30.0, 22.0];
 pub const PITY_5: u32 = 70;
 pub const SHINY_RATE: f32 = 1.0 / 100.0;
+pub const MEGA_RATE: f32 = 5.0 / 1000.0;
+pub const MEGA_MIN: f32 = 1.0 / 1000.0;
+pub const PITY_M: u64 = 1500;
+pub const R_MEGA: u32 = 6;
 pub const REFUND: [u32; 6] = [0, 25, 30, 35, 120, 300];
-pub const RARITY_NAME: [(&str, &str); 6] = [("", ""), ("Común", "Common"), ("Poco común", "Uncommon"), ("Rara", "Rare"), ("Épica", "Epic"), ("Legendaria", "Legendary")];
-pub const RARITY_COLOR: [(f32, f32, f32); 6] = [(1.0, 1.0, 1.0), (0.62, 0.69, 0.79), (0.37, 0.88, 0.54), (0.31, 0.71, 1.0), (0.77, 0.48, 1.0), (1.0, 0.8, 0.24)];
+pub const RARITY_NAME: [(&str, &str); 7] = [("", ""), ("Común", "Common"), ("Poco común", "Uncommon"), ("Rara", "Rare"), ("Épica", "Epic"), ("Legendaria", "Legendary"), ("Mega", "Mega")];
+pub const RARITY_COLOR: [(f32, f32, f32); 7] = [(1.0, 1.0, 1.0), (0.62, 0.69, 0.79), (0.37, 0.88, 0.54), (0.31, 0.71, 1.0), (0.77, 0.48, 1.0), (1.0, 0.8, 0.24), (1.0, 0.54, 0.85)];
 
 /// Lo que sale en una tirada.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +34,8 @@ pub struct Got {
     pub shiny: bool,
     pub new: bool,
     pub refund: u32,
+    /// Id de la mega si es una versión con mega (0 si no).
+    pub mega: u32,
 }
 
 /// Los banners ya repartidos: gn → rareza → Pokémon.
@@ -140,12 +147,41 @@ impl Gacha {
         (a >= n).then_some((n, 0))
     }
 
+    /// Las versiones con mega que pueden salir ahora en el banner: tienes el Pokémon normal y aún no la tienes.
+    pub fn mega_pool(save: &Save, d: &Datos, gn: u32) -> Vec<u32> {
+        d.megas
+            .iter()
+            .filter(|m| d.poke(m.dex).is_some_and(|p| p.region == gn) && !save.0["owned"][m.dex.to_string()].is_null() && !crate::tienda::mega_open(save, m.id))
+            .map(|m| m.id)
+            .collect()
+    }
+    /// Probabilidad por tirada con `left` posibles.
+    pub fn mega_rate(left: usize) -> f32 {
+        if left == 0 { 0.0 } else { MEGA_RATE.max(left as f32 * MEGA_MIN) }
+    }
+    fn roll_mega(save: &mut Save, d: &Datos, rng: &mut Rng, gn: u32) -> u32 {
+        let list = Self::mega_pool(save, d, gn);
+        if list.is_empty() {
+            return 0;
+        }
+        let g = gn.to_string();
+        let n = save.0["pityM"][&g].as_u64().unwrap_or(0) + 1;
+        save.0["pityM"][&g] = json!(n);
+        if n < PITY_M && rng.next_f32() >= Self::mega_rate(list.len()) {
+            return 0;
+        }
+        let id = list[rng.below(list.len())];
+        save.0["pityM"][&g] = json!(0);
+        save.0["mop"][id.to_string()] = json!(now_ms());
+        id
+    }
+
     /// `n` tiradas en el banner `gn` (pull): cobra, cuenta el pity y apunta lo nuevo. None si no te llega.
     pub fn pull(&self, save: &mut Save, d: &Datos, rng: &mut Rng, n: u32, gn: u32, t10: bool) -> Option<Vec<Got>> {
         let (c1, c10) = Self::cost(save, n, t10)?;
         save.add_tickets(-(c1 as i64), -(c10 as i64));
         let s = &mut save.0;
-        for k in ["pity", "shiny", "owned"] {
+        for k in ["pity", "shiny", "owned", "pityM", "mop"] {
             if !s[k].is_object() {
                 s[k] = json!({});
             }
@@ -153,8 +189,14 @@ impl Gacha {
         let g = gn.to_string();
         let mut out: Vec<Got> = vec![];
         for i in 0..n {
-            let pity = s["pity"][&g].as_u64().unwrap_or(0) + 1;
-            s["pity"][&g] = json!(pity);
+            let pity = save.0["pity"][&g].as_u64().unwrap_or(0) + 1;
+            save.0["pity"][&g] = json!(pity);
+            let mg = Self::roll_mega(save, d, rng, gn);
+            if mg > 0 {
+                out.push(Got { dex: d.mega(mg).map_or(0, |m| m.dex), rarity: R_MEGA, shiny: false, new: true, refund: 0, mega: mg });
+                continue;
+            }
+            let s = &mut save.0;
             let min = if pity >= PITY_5 as u64 {
                 5
             } else if n == 10 && i == n - 1 && !out.iter().any(|r| r.rarity >= 4) {
@@ -199,8 +241,9 @@ impl Gacha {
                 }
             }
             s["coins"] = json!(s["coins"].as_u64().unwrap_or(0) + refund as u64);
-            out.push(Got { dex, rarity, shiny, new, refund });
+            out.push(Got { dex, rarity, shiny, new, refund, mega: 0 });
         }
+        let s = &mut save.0;
         if !s["stats"].is_object() {
             s["stats"] = json!({});
         }

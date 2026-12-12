@@ -64,6 +64,7 @@ mod eventos;
 mod oleadas;
 mod sentencia;
 pub(crate) mod habilidad;
+pub(crate) mod mega;
 mod hab_fx;
 mod hab_fx2;
 mod hab_fx3;
@@ -160,6 +161,8 @@ pub struct Input {
     /// Cartas de nivel: cambiarlas (R, Y) y descartar una (X).
     pub reroll: bool,
     pub discard: bool,
+    /// Megaevolucionar (Z, X del mando).
+    pub mega: bool,
 }
 
 /// Generador xorshift32: partidas reproducibles con la misma semilla.
@@ -680,6 +683,8 @@ pub enum Card {
     Over,
     /// Lo que se elige en un encuentro (encuentros.rs).
     Enc(encuentros::EncCard),
+    /// Elegir qué mega (X o Y).
+    Mega(u32),
 }
 
 #[derive(Clone, Debug)]
@@ -731,6 +736,8 @@ pub struct World {
     pub offer: Option<Offer>,
     /// La habilidad del Pokémon y su estado (habilidad.rs).
     pub ab: habilidad::AbState,
+    /// Megaevolución (mega.rs): None si no lleva megapiedra.
+    pub mega: Option<mega::MegaSt>,
     /// Cambios de cartas gastados, descartes y lo descartado (levelup.js: no vuelve a salir), y si se está descartando.
     pub rerolls: u32,
     pub discards: u32,
@@ -1036,6 +1043,7 @@ impl World {
             over: false,
             offer: None,
             ab: Default::default(),
+            mega: None,
             rerolls: 0,
             discards: 0,
             banned: vec![],
@@ -1270,6 +1278,12 @@ impl World {
         if input.slot > 0 {
             self.set_active(input.slot as usize - 1);
         }
+        if input.mega {
+            self.mega_use(None);
+            if self.offer.is_some() {
+                return;
+            }
+        }
         if input.cycle != 0 {
             self.cycle_slot(input.cycle as i32);
         }
@@ -1308,6 +1322,7 @@ impl World {
         }
         self.tick_evo();
         self.tick_items();
+        self.mega_tick(DT);
         self.ab_tick();
         if !self.rift_planned {
             self.rift_planned = true;
@@ -2221,6 +2236,9 @@ impl World {
             Card::Keep => {}
             Card::Fuse(a, b) => self.fuse(a, b),
             Card::Enc(c) => self.enc_choose(c),
+            Card::Mega(id) => {
+                self.mega_use(Some(id));
+            }
             Card::Over => {
                 if self.player.can_over_fuse() {
                     self.player.over += 1;
@@ -2271,6 +2289,7 @@ impl World {
         let d = &self.datos;
         match c {
             Card::Enc(e) => self.enc_card_text(e, en),
+            Card::Mega(id) => self.mega_card_text(*id, en),
             Card::New(id) => {
                 let m = d.mv(id).unwrap();
                 (format!("{} ({})", d.tr(&m.name, en), if en { "new" } else { "nuevo" }), d.tr(&m.desc, en).to_string())

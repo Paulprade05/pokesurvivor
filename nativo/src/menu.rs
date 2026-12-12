@@ -64,6 +64,8 @@ pub struct Flags {
     pub judge: bool,
     /// `--habilidad id`: empieza con esa habilidad.
     pub ability: Option<String>,
+    /// `--mega`: empieza ya en su forma final, con sus megas y la energía llena.
+    pub mega: bool,
 }
 
 /// Resumen de la partida (game.js summary + lo del medidor).
@@ -115,6 +117,8 @@ pub struct Game {
     /// Dónde vuelve Ajustes (pausa o elegir).
     pub set_from: Scene,
     pub flags: Flags,
+    /// Aviso de la tienda (por qué no se pudo comprar), en español e inglés.
+    pub note: Option<(String, String)>,
     pub sum: Summary,
     /// Órdenes para el sonido (win.rs las vacía).
     pub cmds: Vec<Cmd>,
@@ -145,7 +149,7 @@ impl Game {
         let pick0 = datos.starters.iter().position(|&d| d == dex);
         let world = World::new(seed, datos.clone(), dex);
         let datos2 = datos.clone();
-        let mut g = Game { scene: Scene::Pick, world, datos, pick: 0, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, gacha: crate::gacha::Gacha::new(&datos2), banner: 0, tab: 0, got: vec![], grng: crate::sim::Rng::new(seed ^ 0x9e37_79b9), seed };
+        let mut g = Game { scene: Scene::Pick, world, datos, pick: 0, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, note: None, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, gacha: crate::gacha::Gacha::new(&datos2), banner: 0, tab: 0, got: vec![], grng: crate::sim::Rng::new(seed ^ 0x9e37_79b9), seed };
         if let Some(d) = &g.dir {
             if let Some(s) = Save::load(&d.join("partida.json")) {
                 g.save = s;
@@ -217,6 +221,16 @@ impl Game {
         let ab = self.flags.ability.clone().unwrap_or_else(|| self.save.ability_of(&w.datos, dex, day.is_some()));
         if !ab.is_empty() {
             w.set_ability(&ab);
+        }
+        // Megapiedras que lleva (con el Mega-Aro).
+        w.set_megas(crate::tienda::mega_worn(&self.save, &w.datos, dex));
+        if self.flags.mega {
+            let path = w.datos.evo_path(dex);
+            for &f in path.iter().skip(1) {
+                w.evolve_to(f);
+            }
+            w.set_megas(w.datos.mega_ids(dex).to_vec());
+            w.kills = crate::sim::mega::NEED as u32;
         }
         if day.is_none() {
             let perks = self.save.perks_of(dex);
@@ -536,6 +550,8 @@ impl Game {
         if self.tab == 0 {
             let mut l: Vec<String> = t::ITEMS.iter().map(|x| x.0.to_string()).collect();
             l.extend(t::daily_tms(&self.save, d, (crate::guardado::now_ms() / 1000) as i64).into_iter().map(|id| format!("tm:{id}")));
+            // Megapiedras del Pokémon elegido (si tiene mega).
+            l.extend(d.mega_ids(self.cur_dex()).iter().map(|id| format!("mg:{id}")));
             l
         } else {
             let dex = self.cur_dex();
@@ -566,6 +582,17 @@ impl Game {
         let d = self.datos.clone();
         let what = rows[self.sel].clone();
         let dex = self.cur_dex();
+        self.note = None;
+        if let Some(id) = what.strip_prefix("mg:").and_then(|x| x.parse().ok()) {
+            let r = crate::tienda::buy_stone(&mut self.save, &d, id);
+            self.sfx(if r.is_ok() { "buy" } else { "error" });
+            match r {
+                Ok(()) => self.store(),
+                Err((es, en)) if !es.is_empty() => self.note = Some((es.into(), en.into())),
+                Err(_) => {}
+            }
+            return;
+        }
         if self.tab == 0 {
             let ok = crate::tienda::buy(&mut self.save, &d, &what);
             self.sfx(if ok { "buy" } else { "error" });
