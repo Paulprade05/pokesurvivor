@@ -258,6 +258,17 @@ impl App {
         if let Some(l) = &w.ev.lost {
             self.ensure_sprite(l.dex);
         }
+        // Menús: los de la rejilla cerca del marcado y lo que acaba de salir en el gacha.
+        if game.scene == menu::Scene::Pick {
+            let r = game.roster();
+            let a = game.pick.saturating_sub(menu::COLS * 4);
+            for &d in r.iter().skip(a).take(menu::COLS * 9) {
+                self.ensure_sprite(d);
+            }
+        }
+        for r in &game.got {
+            self.ensure_sprite(r.dex);
+        }
         let (cw, ch) = self.client_size();
         let (cw, ch) = (cw as f32, ch as f32);
         // Como la web: 24 px de arte por casilla de 48 (arte ×2). Escala de arte entera para que se vea nítido;
@@ -1117,7 +1128,7 @@ impl App {
             return;
         }
         unsafe {
-            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
+            br.SetColor(&color(0.02, 0.03, 0.06, if matches!(g.scene, Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha) || (g.scene == Scene::Settings && g.set_from == Scene::Pick) { 0.9 } else { 0.7 }));
             rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
         }
         let white = (1.0, 1.0, 1.0, 1.0);
@@ -1132,14 +1143,21 @@ impl App {
         match g.scene {
             Scene::Pick => {
                 self.txt(rt, br, &l("Elige tu Pokémon", "Choose your Pokémon"), &self.text_big, rect(0.0, 24.0, cw, 70.0), white);
-                let n = d.starters.len();
-                let rows = n.div_ceil(menu::COLS);
+                let roster = g.roster();
+                let n = roster.len();
+                // (Con muchos, la rejilla se desplaza: como mucho 4 filas a la vista, la del marcado dentro.)
+                let all_rows = n.div_ceil(menu::COLS);
+                let rows = all_rows.min(4);
+                let row0 = (g.pick / menu::COLS).saturating_sub(rows.saturating_sub(1).min(1)).min(all_rows - rows);
                 let cell = ((cw - 80.0) / menu::COLS as f32).min((ch - 260.0) / rows as f32).min(130.0);
                 let x0 = (cw - cell * menu::COLS as f32) / 2.0;
                 let y0 = 90.0;
                 center(&self.text_small);
-                for (k, &dex) in d.starters.iter().enumerate() {
-                    let (cx, cy) = (x0 + (k % menu::COLS) as f32 * cell, y0 + (k / menu::COLS) as f32 * cell);
+                for (k, &dex) in roster.iter().enumerate() {
+                    if k / menu::COLS < row0 || k / menu::COLS >= row0 + rows {
+                        continue;
+                    }
+                    let (cx, cy) = (x0 + (k % menu::COLS) as f32 * cell, y0 + (k / menu::COLS - row0) as f32 * cell);
                     let sel = k == g.pick;
                     let box_ = D2D1_ROUNDED_RECT { rect: rect(cx + 4.0, cy + 4.0, cx + cell - 4.0, cy + cell - 4.0), radiusX: 10.0, radiusY: 10.0 };
                     let typ = d.poke(dex).and_then(|p| p.types.first().cloned()).unwrap_or_default();
@@ -1165,7 +1183,7 @@ impl App {
                 }
                 left(&self.text_small);
                 // Ficha del marcado: tipos y su primer ataque.
-                if let Some(&dex) = d.starters.get(g.pick) {
+                if let Some(&dex) = roster.get(g.pick) {
                     let p = d.poke(dex);
                     let types: Vec<String> = p.map(|p| p.types.iter().map(|t| sim::type_label(t, en)).collect()).unwrap_or_default();
                     let mv = d.start_move.get(&dex).and_then(|id| d.mv(id)).map(|m| d.tr(&m.name, en).to_string()).unwrap_or_default();
@@ -1192,19 +1210,20 @@ impl App {
                     } else {
                         String::new()
                     };
-                    let info2 = format!("{rec}{} {}", g.save.coins(), l("monedas", "coins"));
+                    let rar = g.gacha.rarity(dex).map(|r| { let n = crate::gacha::RARITY_NAME[r as usize]; format!("{} {} · ", "★".repeat(r as usize), if en { n.1 } else { n.0 }) }).unwrap_or_default();
+                    let info2 = format!("{rar}{rec}{} {}", g.save.coins(), l("monedas", "coins"));
                     center(&self.text_small);
                     self.txt(rt, br, &info2, &self.text_small, rect(0.0, y + 30.0, cw, y + 52.0), (1.0, 0.82, 0.25, 1.0));
                     left(&self.text);
                 }
                 center(&self.text_small);
-                hint(l("Flechas / cruceta: elegir · Intro / A: jugar · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · P / Start: settings"));
+                hint(l("Flechas / cruceta: elegir · Intro / A: jugar · R / Y: gacha · P / Start: ajustes", "Arrows / D-pad: choose · Enter / A: play · R / Y: gacha · P / Start: settings"));
                 left(&self.text_small);
             }
             Scene::Ready => {
                 use crate::modos::{self, Mode};
                 let day = (g.mode == Mode::Daily).then(|| modos::daily(&modos::today(), &d.starters));
-                let dex = day.as_ref().map(|x| x.dex).unwrap_or_else(|| d.starters.get(g.pick).copied().unwrap_or(25));
+                let dex = day.as_ref().map(|x| x.dex).unwrap_or_else(|| g.cur_dex());
                 self.txt(rt, br, &format!("{} {}", l("Jugar con", "Play with"), self.poke_name(d, dex)), &self.text_big, rect(0.0, ch * 0.18, cw, ch * 0.18 + 46.0), white);
                 // difficulty.js LV: nombre, qué hace y premios, con su color.
                 const LV: [(&str, &str, &str, &str, &str, &str, (f32, f32, f32)); 3] = [
@@ -1305,7 +1324,7 @@ impl App {
                     format!("{} · {} {}", self.poke_name(d, m.dex), l("Nv.", "Lv."), m.level),
                     format!("{} {:02}:{:02}", l("Tiempo", "Time"), m.secs / 60, m.secs % 60),
                     format!("{} {} · {} {}", m.kills, l("derrotados", "defeated"), m.bosses, l("jefes", "bosses")),
-                    format!("{} {:.0} · +{} {} ({} {})", l("Daño hecho", "Damage dealt"), m.dmg, m.coins, l("monedas", "coins"), l("tienes", "you have"), m.total),
+                    format!("{} {:.0} · +{} {} ({} {}) · +{} {}", l("Daño hecho", "Damage dealt"), m.dmg, m.coins, l("monedas", "coins"), l("tienes", "you have"), m.total, m.tickets, l("tickets", "tickets")),
                 ];
                 use crate::modos::Mode;
                 if m.record {
@@ -1336,7 +1355,7 @@ impl App {
                 self.menu_rows(rt, br, &rows, g.sel, cw, y + 20.0 + lines.len() as f32 * 28.0, None);
             }
             Scene::Upgrades => {
-                let dex = d.starters.get(g.pick).copied().unwrap_or(25);
+                let dex = g.cur_dex();
                 self.txt(rt, br, &format!("{} · {}", l("Mejoras", "Upgrades"), self.poke_name(d, dex)), &self.text_big, rect(0.0, 24.0, cw, 70.0), white);
                 center(&self.text);
                 self.txt(rt, br, &format!("{} {}", g.save.coins(), l("monedas", "coins")), &self.text, rect(0.0, 74.0, cw, 100.0), (1.0, 0.82, 0.25, 1.0));
@@ -1379,8 +1398,66 @@ impl App {
                 hint(l("Arriba / abajo: elegir · Intro / A: comprar un nivel · Esc / B: volver", "Up / down: choose · Enter / A: buy a level · Esc / B: back"));
                 left(&self.text_small);
             }
+            Scene::Gacha => {
+                use crate::gacha::{Gacha, BANNERS, RARITY_COLOR};
+                let (gn, bname) = BANNERS[g.banner];
+                self.txt(rt, br, &format!("◀ Gacha · {} ▶", d.tr(bname, en)), &self.text_big, rect(0.0, 24.0, cw, 70.0), white);
+                center(&self.text_small);
+                let (t1, t10) = g.save.tickets();
+                let pity = g.save.0["pity"][gn.to_string()].as_u64().unwrap_or(0);
+                let rates: Vec<String> = g.gacha.rates(gn).iter().map(|(r, p)| format!("{}★ {p} %", r)).collect();
+                self.txt(rt, br, &format!("{t1} {} · {t10} {} · {} {} · {} {}/{}", l("tickets", "tickets"), l("tickets ×10", "×10 tickets"), g.save.coins(), l("monedas", "coins"), l("Legendaria segura en", "Guaranteed Legendary in"), crate::gacha::PITY_5 as u64 - pity.min(69), crate::gacha::PITY_5), &self.text_small, rect(20.0, 74.0, cw - 20.0, 96.0), (1.0, 0.82, 0.25, 1.0));
+                self.txt(rt, br, &format!("{} · {}", rates.join(" · "), l("shiny 1 %", "shiny 1%")), &self.text_small, rect(20.0, 98.0, cw - 20.0, 120.0), soft);
+                left(&self.text_small);
+                let can = |n: u32, t: bool| Gacha::cost(&g.save, n, t).is_some();
+                let rows = [
+                    format!("{}{}", l("Tirar ×1 (1 ticket)", "Pull ×1 (1 ticket)"), if can(1, false) { "" } else { " ✕" }),
+                    format!("{}{}", l("Tirar ×10 (10 tickets, un 4★ seguro)", "Pull ×10 (10 tickets, one 4★ guaranteed)"), if can(10, false) { "" } else { " ✕" }),
+                    format!("{}{}", l("Tirar ×10 con un ticket ×10", "Pull ×10 with a ×10 ticket"), if can(10, true) { "" } else { " ✕" }),
+                    l("Volver", "Back"),
+                ];
+                self.menu_rows(rt, br, &rows, g.sel, cw, 130.0, None);
+                // Lo que ha salido: hasta 10 casillas con su sprite, rareza y si es nuevo.
+                if !g.got.is_empty() {
+                    let cell = ((cw - 60.0) / 5.0).min(150.0);
+                    let x0 = (cw - cell * 5.0) / 2.0;
+                    let y0 = 130.0 + 4.0 * 44.0 + 20.0;
+                    center(&self.text_small);
+                    for (k, r) in g.got.iter().enumerate() {
+                        let (cx, cy) = (x0 + (k % 5) as f32 * cell, y0 + (k / 5) as f32 * (cell + 10.0));
+                        let c = RARITY_COLOR[r.rarity as usize];
+                        let box_ = D2D1_ROUNDED_RECT { rect: rect(cx + 4.0, cy + 4.0, cx + cell - 4.0, cy + cell - 4.0), radiusX: 10.0, radiusY: 10.0 };
+                        unsafe {
+                            br.SetColor(&color(c.0 * 0.22, c.1 * 0.22, c.2 * 0.22, 0.95));
+                            rt.FillRoundedRectangle(&box_, br);
+                            br.SetColor(&color(c.0, c.1, c.2, 1.0));
+                            rt.DrawRoundedRectangle(&box_, br, if r.rarity >= 4 { 4.0 } else { 2.0 }, None);
+                        }
+                        if let Some(sp) = self.sprites.get(&r.dex) {
+                            if let Some(bmp) = &sp.bmp {
+                                let a = sp.anim;
+                                let f = (g.tick / a.dur.max(1)) % a.frames;
+                                let src = rect((f * a.w) as f32, 0.0, ((f + 1) * a.w) as f32, a.h as f32);
+                                let z = ((cell - 60.0) / a.h.max(a.w) as f32).floor().max(1.0);
+                                let (sw, sh) = (a.w as f32 * z, a.h as f32 * z);
+                                let (sx, sy) = (cx + (cell - sw) / 2.0, cy + 22.0 + (cell - 70.0 - sh) / 2.0);
+                                unsafe { rt.DrawBitmap(bmp, Some(&rect(sx, sy, sx + sw, sy + sh)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src)) };
+                            }
+                        }
+                        let top = format!("{}{}", "★".repeat(r.rarity as usize), if r.shiny { " ✦" } else { "" });
+                        self.txt(rt, br, &top, &self.text_small, rect(cx, cy + 6.0, cx + cell, cy + 26.0), (c.0, c.1, c.2, 1.0));
+                        self.txt(rt, br, &self.poke_name(d, r.dex), &self.text_small, rect(cx, cy + cell - 46.0, cx + cell, cy + cell - 26.0), white);
+                        let tag = if r.new { l("¡Nuevo!", "New!") } else { format!("+{} {}", r.refund, l("monedas", "coins")) };
+                        self.txt(rt, br, &tag, &self.text_small, rect(cx, cy + cell - 26.0, cx + cell, cy + cell - 6.0), if r.new { (0.37, 0.88, 0.54, 1.0) } else { (1.0, 0.82, 0.25, 1.0) });
+                    }
+                    left(&self.text_small);
+                }
+                center(&self.text_small);
+                hint(l("Izquierda / derecha: banner · Intro / A: tirar · Esc / B: volver", "Left / right: banner · Enter / A: pull · Esc / B: back"));
+                left(&self.text_small);
+            }
             Scene::MovePick => {
-                let dex = d.starters.get(g.pick).copied().unwrap_or(25);
+                let dex = g.cur_dex();
                 let (title, sub) = match g.mp {
                     "ban" => (l("Veto", "Ban"), format!("{} ({}/{})", l("Los vetados no salen en las cartas. El de inicio no se puede vetar.", "Banned moves never show up in your cards. The starting move can't be banned."), g.save.bans(dex).len(), g.save.up_lvl(dex, "ban").min(3))),
                     "start2" => (l("Segundo movimiento inicial", "Second starting move"), l("Elige el segundo ataque con el que empieza (lo puedes cambiar gratis).", "Choose the second move it starts with (free to change).")),

@@ -11,7 +11,7 @@ use crate::modos::{Mode, PRIZE, PRIZE_AT};
 pub const VERSION: u32 = 3;
 pub const START_COINS: u32 = 500;
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
@@ -46,6 +46,16 @@ pub struct Ended {
     pub record: bool,
     pub bonus: u32,
     pub best: u32,
+    /// Tickets del gacha de esta partida (tickets.js forRun).
+    pub tickets: u32,
+}
+
+/// Reloj de tickets (tickets.js): 1 cada 100 s hasta el minuto 30, +1 por jefe del calendario, +1 al llegar a la
+/// Sentencia; como mucho floor(1,6·min) + 1 y nunca más de 30.
+pub fn tickets_for_run(t: f32, cboss: u32, judged: bool) -> u32 {
+    let t = t.max(0.0);
+    let cap = ((1.6 * t / 60.0).floor() as u32 + 1).min(30);
+    cap.min((t.min(1800.0) / 100.0).floor() as u32 + cboss + judged as u32)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -132,7 +142,7 @@ impl Save {
         let md = self.finish_mode(r);
         let bonus = md.map(|m| m.bonus).unwrap_or(0);
         let normal = md.is_none();
-        let out = md.unwrap_or(Ended { record: r.secs > self.best_time(), bonus: 0, best: r.secs.max(self.best_time()) });
+        let out = md.unwrap_or(Ended { record: r.secs > self.best_time(), bonus: 0, best: r.secs.max(self.best_time()), tickets: 0 });
         let s = &mut self.0;
         let add = |v: &mut Value, n: f64| *v = json!((v.as_f64().unwrap_or(0.0) + n).round() as i64);
         add(&mut s["coins"], (r.coins + bonus) as f64);
@@ -181,7 +191,25 @@ impl Save {
             }
             self.0["pjudg"].as_object_mut().unwrap().entry(r.dex.to_string()).or_insert_with(|| json!(now_ms()));
         }
+        let mut out = out;
+        out.tickets = tickets_for_run(r.secs as f32, r.bosses, r.judge.is_some());
+        self.add_tickets(out.tickets as i64, 0);
         out
+    }
+
+    /// Tickets (t1 normales, t10 de ×10).
+    pub fn tickets(&self) -> (u32, u32) {
+        let t = &self.0["tickets"];
+        (t["t1"].as_u64().unwrap_or(0) as u32, t["t10"].as_u64().unwrap_or(0) as u32)
+    }
+    pub fn add_tickets(&mut self, t1: i64, t10: i64) {
+        let (a, b) = self.tickets();
+        self.0["tickets"] = json!({ "t1": (a as i64 + t1).max(0), "t10": (b as i64 + t10).max(0) });
+    }
+    pub fn owned_list(&self) -> Vec<u32> {
+        let mut l: Vec<u32> = self.0["owned"].as_object().map(|o| o.keys().filter_map(|k| k.parse().ok()).collect()).unwrap_or_default();
+        l.sort();
+        l
     }
 
     /// Récord del modo (save.modes) y premio del desafío; None en normal.
@@ -209,7 +237,7 @@ impl Save {
                 e["lv"] = json!(r.level);
                 e["at"] = json!(now_ms());
             }
-            return Some(Ended { record, bonus: 0, best: num(&e["t"]) });
+            return Some(Ended { record, bonus: 0, best: num(&e["t"]), tickets: 0 });
         }
         let d = &mut m["daily"];
         if d["d"].as_str() != Some(r.date.as_str()) {
@@ -227,7 +255,7 @@ impl Save {
             d["lv"] = json!(r.level);
         }
         d["at"] = json!(now_ms());
-        Some(Ended { record, bonus, best: num(&d["t"]) })
+        Some(Ended { record, bonus, best: num(&d["t"]), tickets: 0 })
     }
 
     /// Lo tuyo del desafío de esa fecha: (mejor tiempo, veces, premio cobrado).
@@ -471,10 +499,10 @@ mod tests {
         let mut s = Save::new("");
         let day = |secs| RunEnd { dex: 7, secs, level: 9, coins: 10, mode: Mode::Daily, date: "2026-12-12".into(), ..Default::default() };
         let a = s.end_run(&day(700));
-        assert_eq!(a, Ended { record: true, bonus: PRIZE, best: 700 });
+        assert_eq!(a, Ended { record: true, bonus: PRIZE, best: 700, tickets: 7 });
         // Premio una vez al día; el récord del día no toca el de siempre ni hace tuyo al del día.
         let b = s.end_run(&day(650));
-        assert_eq!(b, Ended { record: false, bonus: 0, best: 700 });
+        assert_eq!(b, Ended { record: false, bonus: 0, best: 700, tickets: 6 });
         assert_eq!(s.coins(), START_COINS + 10 + PRIZE + 10);
         assert_eq!(s.best_time(), 0);
         assert!(s.0["owned"]["7"].is_null());

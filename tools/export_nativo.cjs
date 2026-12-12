@@ -113,7 +113,7 @@ try { load('js/world/tiles.js'); out.BIOME_NAME = G.Tiles.BIOMES.map(b => b.name
 out.TYPE_COLOR = G.U && G.U.TYPE_COLOR; out.TYPE_NAME = G.U && G.U.TYPE_NAME;
 out.EN = EN;
 // Pokémon con sprite (el sorteo de la horda sólo usa esos) y si flotan (hv: enjambres y salir sobre paredes).
-out.SPRITES = Object.keys(G.SPRITE_META || {}).map(d => [+d, G.SPRITE_META[d] && G.SPRITE_META[d].hv ? 1 : 0]).filter(x => x[0] > 0);
+out.SPRITES = Object.keys(G.SPRITE_META || {}).map(d => [+d, G.SPRITE_META[d] && G.SPRITE_META[d].hv ? 1 : 0, G.SPRITE_META[d] && G.SPRITE_META[d].sh ? 1 : 0]).filter(x => x[0] > 0);
 const dir = path.join(ROOT, 'nativo', 'datos');
 fs.mkdirSync(dir, { recursive: true });
 const txt = JSON.stringify(out);

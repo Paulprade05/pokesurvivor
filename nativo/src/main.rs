@@ -11,6 +11,7 @@ mod audio_win;
 #[allow(dead_code)]
 mod datos;
 mod director;
+mod gacha;
 mod guardado;
 mod map;
 mod menu;

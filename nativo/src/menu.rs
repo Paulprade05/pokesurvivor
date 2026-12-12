@@ -24,6 +24,8 @@ pub enum Scene {
     Upgrades,
     /// Lista de ataques de Veto / Movimiento inicial / Segundo (`Game.mp`).
     MovePick,
+    /// Gacha: un banner por generación (gacha.rs), desde elegir.
+    Gacha,
 }
 
 /// Opciones de Ajustes (volúmenes de 0 a 10, como los deslizadores de la web en pasos de 10 %).
@@ -79,6 +81,8 @@ pub struct Summary {
     pub mode: Mode,
     pub bonus: u32,
     pub best: u32,
+    /// Tickets del gacha ganados en la partida.
+    pub tickets: u32,
 }
 
 /// Rejilla de la pantalla de elegir.
@@ -87,13 +91,14 @@ pub const PAUSE_N: usize = 4;
 pub const SET_N: usize = 5;
 pub const SUM_N: usize = 2;
 pub const READY_N: usize = 4;
+pub const GACHA_N: usize = 4;
 pub const UP_N: usize = crate::mejoras::LIST.len() + 1;
 
 pub struct Game {
     pub scene: Scene,
     pub world: World,
     pub datos: Rc<Datos>,
-    /// Elegido en la rejilla (índice de `datos.starters`).
+    /// Elegido en la rejilla (índice de `roster()`).
     pub pick: usize,
     /// Fila marcada en pausa, ajustes o resumen.
     pub sel: usize,
@@ -114,6 +119,11 @@ pub struct Game {
     /// Qué se elige en MovePick: "ban", "start" o "start2", y la fila de Mejoras a la que se vuelve.
     pub mp: &'static str,
     up_sel: usize,
+    /// Gacha: banners, el elegido (índice de BANNERS), lo último que salió y su azar.
+    pub gacha: crate::gacha::Gacha,
+    pub banner: usize,
+    pub got: Vec<crate::gacha::Got>,
+    grng: crate::sim::Rng,
     seed: u32,
 }
 
@@ -122,9 +132,10 @@ impl Game {
     pub fn new(datos: Rc<Datos>, seed: u32, flags: Flags, start: Option<u32>, dir: Option<PathBuf>) -> Self {
         let first = datos.starters.first().copied().unwrap_or(25);
         let dex = start.unwrap_or(first);
-        let pick = datos.starters.iter().position(|&d| d == dex).unwrap_or(0);
+        let pick0 = datos.starters.iter().position(|&d| d == dex);
         let world = World::new(seed, datos.clone(), dex);
-        let mut g = Game { scene: Scene::Pick, world, datos, pick, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, seed };
+        let datos2 = datos.clone();
+        let mut g = Game { scene: Scene::Pick, world, datos, pick: 0, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, gacha: crate::gacha::Gacha::new(&datos2), banner: 0, got: vec![], grng: crate::sim::Rng::new(seed ^ 0x9e37_79b9), seed };
         if let Some(d) = &g.dir {
             if let Some(s) = Save::load(&d.join("partida.json")) {
                 g.save = s;
@@ -133,10 +144,23 @@ impl Game {
                 g.set = s;
             }
         }
+        g.pick = pick0.or_else(|| g.roster().iter().position(|&d| d == dex)).unwrap_or(0);
         if let Some(d) = start {
             g.start(d);
         }
         g
+    }
+
+    /// Los que se pueden elegir: los iniciales y, detrás, los tuyos del gacha (con sprite), por número.
+    pub fn roster(&self) -> Vec<u32> {
+        let d = &self.datos;
+        let mut l = d.starters.clone();
+        l.extend(self.save.owned_list().into_iter().filter(|x| !d.starters.contains(x) && d.sprites.contains_key(x) && d.poke(*x).is_some()));
+        l
+    }
+    /// El marcado en elegir.
+    pub fn cur_dex(&self) -> u32 {
+        self.roster().get(self.pick).copied().unwrap_or(25)
     }
 
     fn sfx(&mut self, n: &'static str) {
@@ -221,7 +245,7 @@ impl Game {
             let _ = self.save.store(&d.join("partida.json"));
         }
         let w = &self.world;
-        self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record: out.record, total: self.save.coins(), judge: run.judge, mode: self.mode, bonus: out.bonus, best: out.best };
+        self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record: out.record, total: self.save.coins(), judge: run.judge, mode: self.mode, bonus: out.bonus, best: out.best, tickets: out.tickets };
         self.scene = Scene::Summary;
         self.sel = 0;
     }
@@ -230,7 +254,7 @@ impl Game {
     pub fn music(&self) -> Option<String> {
         let w = &self.world;
         match self.scene {
-            Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick => return Some("village".into()),
+            Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha => return Some("village".into()),
             Scene::Summary => return None,
             Scene::Settings if self.set_from == Scene::Pick => return Some("village".into()),
             _ => {}
@@ -273,11 +297,20 @@ impl Game {
             Scene::Summary => self.sum_step(i),
             Scene::Upgrades => self.up_step(i),
             Scene::MovePick => self.mp_step(i),
+            Scene::Gacha => self.gacha_step(i),
         }
     }
 
     fn pick_step(&mut self, i: Input) {
-        let n = self.datos.starters.len().max(1);
+        let n = self.roster().len().max(1);
+        if i.reroll {
+            // R / Y: gacha.
+            self.scene = Scene::Gacha;
+            self.sel = 0;
+            self.got.clear();
+            self.sfx("click");
+            return;
+        }
         let old = self.pick;
         if i.left {
             self.pick = (self.pick + n - 1) % n;
@@ -345,7 +378,7 @@ impl Game {
             return;
         }
         if i.confirm {
-            let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
+            let dex = self.cur_dex();
             self.sfx("confirm");
             self.start(dex);
         }
@@ -361,7 +394,7 @@ impl Game {
         }
         self.rows(i, UP_N);
         if i.confirm {
-            let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
+            let dex = self.cur_dex();
             let id = crate::mejoras::LIST[self.sel].0;
             // Veto e iniciales: comprados, se eligen gratis.
             let open = crate::mejoras::picks(id) && self.save.up_lvl(dex, id) > 0;
@@ -387,9 +420,40 @@ impl Game {
         }
     }
 
+    /// Gacha: izquierda/derecha cambia de banner; ×1, ×10, ×10 con ticket ×10, Volver.
+    fn gacha_step(&mut self, i: Input) {
+        let nb = crate::gacha::BANNERS.len();
+        if i.back || (i.confirm && self.sel == GACHA_N - 1) {
+            self.scene = Scene::Pick;
+            self.sfx("back");
+            return;
+        }
+        if i.left || i.right {
+            self.banner = (self.banner + if i.right { 1 } else { nb - 1 }) % nb;
+            self.got.clear();
+            self.sfx("hover");
+        }
+        self.rows(i, GACHA_N);
+        if !i.confirm {
+            return;
+        }
+        let (n, t10) = [(1, false), (10, false), (10, true)][self.sel.min(2)];
+        let gn = crate::gacha::BANNERS[self.banner].0;
+        let d = self.datos.clone();
+        match self.gacha.pull(&mut self.save, &d, &mut self.grng, n, gn, t10) {
+            Some(r) => {
+                let top = r.iter().map(|x| x.rarity).max().unwrap_or(1);
+                self.sfx(if r.iter().any(|x| x.shiny) { "shiny" } else if top >= 5 { "levelup" } else { "buy" });
+                self.got = r;
+                self.store();
+            }
+            None => self.sfx("error"),
+        }
+    }
+
     /// Filas de MovePick: (ataque o None para «Al azar»); la última, Volver.
     pub fn mp_rows(&self) -> Vec<Option<String>> {
-        let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
+        let dex = self.cur_dex();
         let d = &self.datos;
         let name = |id: &String| d.mv(id).map(|m| m.name.clone()).unwrap_or_default();
         let mut ids: Vec<String> = match self.mp {
@@ -426,7 +490,7 @@ impl Game {
         if !i.confirm {
             return;
         }
-        let dex = self.datos.starters.get(self.pick).copied().unwrap_or(25);
+        let dex = self.cur_dex();
         let d = self.datos.clone();
         let row = rows[self.sel].clone();
         let ok = match (self.mp, row) {
@@ -483,7 +547,7 @@ impl Game {
                 self.sfx("click");
             }
             2 => {
-                let dex = self.datos.starters.get(self.pick).copied().unwrap_or(self.world.chosen);
+                let dex = self.cur_dex();
                 self.sfx("confirm");
                 self.start(dex);
             }
@@ -541,7 +605,7 @@ impl Game {
             return;
         }
         if self.sel == 0 {
-            let dex = self.datos.starters.get(self.pick).copied().unwrap_or(self.world.chosen);
+            let dex = self.cur_dex();
             self.sfx("confirm");
             self.start(dex);
         } else {
@@ -633,6 +697,34 @@ mod tests {
         let have: Vec<&str> = g.world.player.moves.iter().map(|m| m.id.as_str()).collect();
         assert_eq!(have, vec![other.as_str(), two.as_str()]);
         assert!(g.world.banned.contains(&ban));
+    }
+
+    #[test]
+    fn gacha_desde_elegir_y_los_nuevos_se_eligen() {
+        let d = Rc::new(datos::real());
+        let mut g = Game::new(d.clone(), 7, Flags::default(), None, None);
+        let n0 = g.roster().len();
+        g.step(press(|i| i.reroll = true));
+        assert_eq!(g.scene, Scene::Gacha);
+        g.step(press(|i| i.confirm = true));
+        assert!(g.got.is_empty(), "sin tickets no tira");
+        g.save.add_tickets(10, 0);
+        g.step(press(|i| i.down = true));
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.got.len(), 10);
+        assert_eq!(g.save.tickets().0, 0);
+        let nuevos: Vec<u32> = g.got.iter().filter(|x| x.new).map(|x| x.dex).collect();
+        assert!(!nuevos.is_empty());
+        g.step(press(|i| i.back = true));
+        assert_eq!(g.scene, Scene::Pick);
+        let r = g.roster();
+        assert!(r.len() > n0);
+        // Se juega con él (empieza en su primera fase).
+        g.pick = r.iter().position(|x| *x == nuevos[0]).unwrap();
+        g.step(press(|i| i.confirm = true));
+        g.step(press(|i| i.confirm = true));
+        assert_eq!(g.scene, Scene::Play);
+        assert_eq!(g.world.chosen, nuevos[0]);
     }
 
     #[test]

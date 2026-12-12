@@ -27,6 +27,8 @@ pub struct Poke {
     pub bst: f32,
     /// Rareza en la Pokédex (1 común… 5): el Pokémon perdido sale de las 3 primeras.
     pub rarity: u32,
+    /// Generación (banner del gacha).
+    pub region: u32,
 }
 
 impl Poke {
@@ -290,6 +292,9 @@ pub struct Datos {
     /// Nombre (es, en) y texto (d, d2) de cada habilidad (G.ABIL, AbilityFX.FX).
     pub abil: HashMap<String, (String, String)>,
     pub abil_d: HashMap<String, (String, String)>,
+    /// Formas finales (G.Fam.FINALS) y los que tienen sprite shiny (SPRITE_META sh).
+    pub finals: std::collections::HashSet<u32>,
+    pub shiny: std::collections::HashSet<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -370,6 +375,7 @@ impl Datos {
                 leg: p.get("leg").and_then(Value::as_bool).unwrap_or(false),
                 bst: p.get("bst").and_then(Value::as_f64).unwrap_or(0.0) as f32,
                 rarity: p.get("rarity").and_then(Value::as_u64).unwrap_or(1) as u32,
+                region: p.get("gen").and_then(Value::as_u64).unwrap_or(1) as u32,
             })
             .collect();
         let lvls = |id: &str| -> Vec<MoveStats> {
@@ -543,7 +549,9 @@ impl Datos {
                 abil_d.insert(k.clone(), (sv(l.get("d")), sv(l.get("d2"))));
             }
         }
-        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d };
+        let finals = arr(&v, &["Fam", "FINALS"]).iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect();
+        let shiny = arr(&v, &["SPRITES"]).iter().filter(|x| x.get(2).and_then(Value::as_u64) == Some(1)).filter_map(|x| x.get(0)?.as_u64().map(|n| n as u32)).collect();
+        let d = Datos { dex, moves, cast, bosses, curve, chart, pool, start_move, tilesets, biome_names, biome_liq, type_color, en, pass_rules, extra_max, mv_mult, mv_add, arena_first, arenas, evo, music: v.get("MUSIC").cloned().unwrap_or(Value::Null), biome_music: arr(&v, &["BIOME_MUSIC"]).iter().filter_map(|x| x.as_str().map(String::from)).collect(), starters: arr(&v, &["STARTERS"]).iter().map(|x| f(x, "dex") as u32).filter(|&d| d > 0).collect(), sprites: arr(&v, &["SPRITES"]).iter().filter_map(|x| Some((x.get(0)?.as_u64()? as u32, x.get(1)?.as_u64()? == 1))).collect(), curve_end, dex_abil, abil, abil_d, finals, shiny };
         if d.dex.is_empty() || d.cast.is_empty() || d.curve.is_empty() {
             return Err("juego.json sin Pokédex o sin enemigos: ejecuta node tools/export_nativo.cjs".into());
         }
