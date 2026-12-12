@@ -32,6 +32,8 @@ pub enum Scene {
     Shop,
     /// Elegir naturaleza (Menta) o habilidad (Cápsula): `mp` = "nat", "cap" o "caph".
     Choose,
+    /// La aldea (village.rs): andar con tu Pokémon y entrar en las chozas.
+    Village,
 }
 
 /// Opciones de Ajustes (volúmenes de 0 a 10, como los deslizadores de la web en pasos de 10 %).
@@ -66,6 +68,8 @@ pub struct Flags {
     pub ability: Option<String>,
     /// `--mega`: empieza ya en su forma final, con sus megas y la energía llena.
     pub mega: bool,
+    /// Empezar en la aldea (la ventana; las pruebas, en elegir).
+    pub village: bool,
 }
 
 /// Resumen de la partida (game.js summary + lo del medidor).
@@ -139,6 +143,12 @@ pub struct Game {
     pub got: Vec<crate::gacha::Got>,
     grng: crate::sim::Rng,
     seed: u32,
+    /// La aldea, el menú al que se vuelve (aldea o elegir) y de dónde se abrió la ventana Jugar.
+    pub vil: Option<crate::village::Village>,
+    pub hub: Scene,
+    ready_from: Scene,
+    /// Aviso de la aldea (es, en) y lo que le queda.
+    pub vnote: Option<(String, String, f32)>,
 }
 
 impl Game {
@@ -149,7 +159,14 @@ impl Game {
         let pick0 = datos.starters.iter().position(|&d| d == dex);
         let world = World::new(seed, datos.clone(), dex);
         let datos2 = datos.clone();
-        let mut g = Game { scene: Scene::Pick, world, datos, pick: 0, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, note: None, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, gacha: crate::gacha::Gacha::new(&datos2), banner: 0, tab: 0, got: vec![], grng: crate::sim::Rng::new(seed ^ 0x9e37_79b9), seed };
+        let mut g = Game { scene: Scene::Pick, world, datos, pick: 0, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, note: None, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, mode: Mode::Normal, mp: "start", up_sel: 0, gacha: crate::gacha::Gacha::new(&datos2), banner: 0, tab: 0, got: vec![], grng: crate::sim::Rng::new(seed ^ 0x9e37_79b9), seed, vil: None, hub: Scene::Pick, ready_from: Scene::Pick, vnote: None };
+        if g.flags.village {
+            g.vil = crate::village::Village::new(&datos2, seed);
+            if g.vil.is_some() {
+                g.hub = Scene::Village;
+                g.scene = Scene::Village;
+            }
+        }
         if let Some(d) = &g.dir {
             if let Some(s) = Save::load(&d.join("partida.json")) {
                 g.save = s;
@@ -294,9 +311,9 @@ impl Game {
     pub fn music(&self) -> Option<String> {
         let w = &self.world;
         match self.scene {
-            Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha | Scene::Goals | Scene::Shop | Scene::Choose => return Some("village".into()),
+            Scene::Pick | Scene::Ready | Scene::Upgrades | Scene::MovePick | Scene::Gacha | Scene::Goals | Scene::Shop | Scene::Choose | Scene::Village => return Some("village".into()),
             Scene::Summary => return None,
-            Scene::Settings if self.set_from == Scene::Pick => return Some("village".into()),
+            Scene::Settings if matches!(self.set_from, Scene::Pick | Scene::Village) => return Some("village".into()),
             _ => {}
         }
         // La Sentencia: nada en la animación hasta que aterriza; luego la suya.
@@ -341,6 +358,7 @@ impl Game {
             Scene::Goals => self.goals_step(i),
             Scene::Shop => self.shop_step(i),
             Scene::Choose => self.choose_step(i),
+            Scene::Village => self.village_step(i),
         }
     }
 
@@ -397,15 +415,88 @@ impl Game {
         }
         if i.confirm {
             self.scene = Scene::Ready;
+            self.ready_from = Scene::Pick;
             self.sel = 0;
             self.sfx("click");
         }
+        if i.back && self.vil.is_some() {
+            self.scene = Scene::Village;
+            self.sfx("back");
+        }
+    }
+
+    /// La aldea: andar, hablar y entrar. Esc / B: elegir Pokémon; P / Start: ajustes; R, X y Q como en elegir.
+    fn village_step(&mut self, i: Input) {
+        if let Some(n) = &mut self.vnote {
+            n.2 -= crate::sim::DT;
+            if n.2 <= 0.0 {
+                self.vnote = None;
+            }
+        }
+        if i.back {
+            self.scene = Scene::Pick;
+            self.sfx("click");
+            return;
+        }
+        if i.pause {
+            self.set_from = Scene::Village;
+            self.scene = Scene::Settings;
+            self.sel = 0;
+            self.sfx("click");
+            return;
+        }
+        if i.cycle != 0 || i.discard || i.reroll {
+            self.pick_step(Input { left: false, right: false, up: false, down: false, confirm: false, ..i });
+            return;
+        }
+        let Some(v) = self.vil.as_mut() else {
+            self.scene = Scene::Pick;
+            return;
+        };
+        let Some(go) = v.step(&i) else { return };
+        self.open_place(&go);
+    }
+
+    /// Lo que abre cada sitio de la aldea (village.js go).
+    pub fn open_place(&mut self, go: &str) {
+        self.sel = 0;
+        match go {
+            "play" => {
+                self.scene = Scene::Ready;
+                self.ready_from = Scene::Village;
+            }
+            "dex" | "quick" => self.scene = Scene::Pick,
+            "upgrades" => self.scene = Scene::Upgrades,
+            "gacha" => {
+                self.scene = Scene::Gacha;
+                self.got.clear();
+            }
+            "shop" | "bag" => {
+                self.scene = Scene::Shop;
+                self.tab = (go == "bag") as usize;
+            }
+            "goals" | "ach" => {
+                crate::progreso::ensure(&mut self.save, (crate::guardado::now_ms() / 1000) as i64);
+                self.scene = Scene::Goals;
+                self.tab = (go == "ach") as usize;
+            }
+            "settings" => {
+                self.set_from = Scene::Village;
+                self.scene = Scene::Settings;
+            }
+            _ => {
+                self.vnote = Some(("Aún no está en la versión de Windows.".into(), "Not in the Windows version yet.".into(), 2.5));
+                self.sfx("error");
+                return;
+            }
+        }
+        self.sfx("click");
     }
 
     /// Ventana «Jugar»: dificultad (izquierda/derecha) y empezar; atrás vuelve a elegir. La dificultad se recuerda.
     fn ready_step(&mut self, i: Input) {
         if i.back {
-            self.scene = Scene::Pick;
+            self.scene = self.ready_from;
             self.sfx("back");
             return;
         }
@@ -484,7 +575,7 @@ impl Game {
     fn gacha_step(&mut self, i: Input) {
         let nb = crate::gacha::BANNERS.len();
         if i.back || (i.confirm && self.sel == GACHA_N - 1) {
-            self.scene = Scene::Pick;
+            self.scene = self.hub;
             self.sfx("back");
             return;
         }
@@ -515,7 +606,7 @@ impl Game {
     fn goals_step(&mut self, i: Input) {
         let n = if self.tab == 0 { 6 } else { crate::progreso::achievements(&self.datos).len() + 1 };
         if i.back || (i.confirm && self.sel == n - 1) {
-            self.scene = Scene::Pick;
+            self.scene = self.hub;
             self.sfx("back");
             return;
         }
@@ -571,7 +662,7 @@ impl Game {
         let rows = self.shop_rows();
         let n = rows.len() + 1;
         if i.back || (i.confirm && self.sel == n - 1) {
-            self.scene = Scene::Pick;
+            self.scene = self.hub;
             self.sfx("back");
             return;
         }
@@ -816,7 +907,7 @@ impl Game {
     fn sum_step(&mut self, i: Input) {
         self.rows(i, SUM_N);
         if i.back {
-            self.scene = Scene::Pick;
+            self.scene = self.hub;
             self.sfx("back");
             return;
         }
@@ -838,6 +929,28 @@ impl Game {
 mod tests {
     use super::*;
     use crate::datos;
+
+    #[test]
+    fn aldea_abre_las_chozas_y_vuelve() {
+        let d = Rc::new(datos::real());
+        let mut g = Game::new(d.clone(), 7, Flags { village: true, ..Default::default() }, None, None);
+        assert_eq!(g.scene, Scene::Village);
+        g.open_place("gacha");
+        assert_eq!(g.scene, Scene::Gacha);
+        g.step(press(|i| i.back = true));
+        assert_eq!(g.scene, Scene::Village);
+        g.open_place("play");
+        assert_eq!(g.scene, Scene::Ready);
+        g.step(press(|i| i.back = true));
+        assert_eq!(g.scene, Scene::Village);
+        g.step(press(|i| i.back = true));
+        assert_eq!(g.scene, Scene::Pick, "Esc: elegir Pokémon");
+        g.step(press(|i| i.back = true));
+        assert_eq!(g.scene, Scene::Village);
+        g.open_place("rank");
+        assert_eq!(g.scene, Scene::Village);
+        assert!(g.vnote.is_some());
+    }
 
     fn press(f: impl Fn(&mut Input)) -> Input {
         let mut i = Input::default();

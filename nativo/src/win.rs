@@ -115,6 +115,10 @@ fn tcol(d: &Datos, typ: &str) -> (f32, f32, f32) {
     d.type_color.get(typ).copied().unwrap_or((1.0, 1.0, 1.0))
 }
 
+fn l_(en: bool, es: &str, e: &str) -> String {
+    if en { e.to_string() } else { es.to_string() }
+}
+
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
 }
@@ -233,6 +237,15 @@ impl App {
             let (cw, ch) = self.client_size();
             if let Some(g) = &self.gpu {
                 unsafe { g.rt.Resize(&D2D_SIZE_U { width: cw, height: ch })? };
+            }
+        }
+        if game.scene == crate::menu::Scene::Village || (game.scene == crate::menu::Scene::Settings && game.set_from == crate::menu::Scene::Village) {
+            if let Some(v) = &game.vil {
+                self.ensure_sprite(game.cur_dex());
+                for n in &v.npcs {
+                    self.ensure_sprite(n.dex);
+                }
+                return self.draw_village(game, v);
             }
         }
         self.ensure_sprite(w.player.dex);
@@ -1161,6 +1174,274 @@ impl App {
         d.tr(&n, self.en).to_string()
     }
 
+    /// La aldea en 2D (village.rs): casillas del bosque, caminos, chozas, decorados, Pokémon, bocadillos y el aviso de la puerta.
+    fn draw_village(&mut self, game: &Game, v: &crate::village::Village) -> Result<()> {
+        use crate::village::{Near, TS};
+        let (cw, ch) = self.client_size();
+        let (cw, ch) = (cw as f32, ch as f32);
+        let d = &*game.datos;
+        let en = self.en;
+        let art = (ch / 360.0).round().max(1.0);
+        let zoom = art / 2.0;
+        // Cámara en tu Pokémon, sin salirse del plano.
+        let (mw, mh) = (v.w as f32 * TS, v.h as f32 * TS);
+        let (hw, hh) = (cw / 2.0 / zoom, ch / 2.0 / zoom);
+        let cam = V2::new(if mw > hw * 2.0 { v.pos.x.clamp(hw, mw - hw) } else { mw / 2.0 }, if mh > hh * 2.0 { v.pos.y.clamp(hh, mh - hh) } else { mh / 2.0 });
+        let to_screen = |p: V2| V2::new((p.x - cam.x) * zoom + cw / 2.0, (p.y - cam.y) * zoom + ch / 2.0);
+        let bi = v.biome;
+        if self.tiles.as_ref().is_none_or(|t| t.0 != bi) {
+            if let (Some(g), Some(key)) = (self.gpu.as_ref(), d.tilesets.get(bi)) {
+                let file = self.root.join(format!("assets/tiles-pmd/{key}/sheet.png"));
+                self.tiles = load_png(&self.wic, &g.rt, &file).ok().map(|b| (bi, b));
+            }
+        }
+        let g = self.gpu.as_ref().unwrap();
+        let rt = &g.rt;
+        let br = &g.brush;
+        let tick = game.tick;
+        let circ = |c: V2, rx: f32, ry: f32, col: D2D1_COLOR_F| unsafe {
+            br.SetColor(&col);
+            rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(c.x - rx, c.y - ry, c.x + rx, c.y + ry), radiusX: rx, radiusY: ry }, br);
+        };
+        unsafe {
+            rt.BeginDraw();
+            rt.Clear(Some(&color(0.05, 0.08, 0.07, 1.0)));
+            let tile = TS * zoom;
+            let (tx0, ty0) = map::Map::tile_of(cam.x - hw, cam.y - hh);
+            let (tx1, ty1) = map::Map::tile_of(cam.x + hw, cam.y + hh);
+            let at = |x: i32, y: i32| v.at(x, y);
+            for ty in ty0..=ty1 {
+                for tx in tx0..=tx1 {
+                    let p = to_screen(V2::new(tx as f32 * TS, ty as f32 * TS));
+                    let dst = rect(p.x.floor(), p.y.floor(), (p.x + tile).floor(), (p.y + tile).floor());
+                    if let Some((_, sheet)) = &self.tiles {
+                        let (c, r) = map::sheet_cell_by(&at, tx, ty);
+                        let src = rect(c as f32 * 24.0, r as f32 * 24.0, (c + 1) as f32 * 24.0, (r + 1) as f32 * 24.0);
+                        rt.DrawBitmap(sheet, Some(&dst), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src));
+                    } else {
+                        br.SetColor(&match v.at(tx, ty) {
+                            1 => color(0.08, 0.2, 0.14, 1.0),
+                            2 => color(0.15, 0.3, 0.5, 1.0),
+                            _ => color(0.16, 0.26, 0.2, 1.0),
+                        });
+                        rt.FillRectangle(&dst, br);
+                    }
+                    // Caminos de tierra oscura, la plaza de piedra y la hierba alta.
+                    if v.at(tx, ty) == 0 {
+                        let pth = v.path_at(tx, ty);
+                        if v.cell(&v.plaza, tx, ty) == 1 {
+                            br.SetColor(&color(0.55, 0.52, 0.6, 0.35));
+                            rt.FillRectangle(&dst, br);
+                        } else if pth > 0.15 {
+                            br.SetColor(&color(0.22, 0.15, 0.1, 0.55 * pth.min(1.0)));
+                            rt.FillRectangle(&dst, br);
+                        }
+                        if v.cell(&v.grass, tx, ty) == 1 {
+                            br.SetColor(&color(0.2, 0.55, 0.3, 0.55));
+                            for k in 0..3 {
+                                let gx = p.x + tile * (0.2 + 0.3 * k as f32);
+                                rt.FillRectangle(&rect(gx, p.y + tile * 0.35, gx + 3.0 * zoom, p.y + tile * 0.8), br);
+                            }
+                        }
+                    }
+                }
+            }
+            // Plaza: el manantial y los decorados (con su luz).
+            for o in &v.decor {
+                let s = to_screen(o.pos);
+                let (gr, gg, gb) = o.glow;
+                let pulse = 0.75 + 0.25 * ((tick as f32 * 0.05) + o.pos.x * 0.01).sin();
+                match o.k.as_str() {
+                    "gtree" => {
+                        circ(V2::new(s.x, s.y + o.r * zoom * 0.2), o.r * zoom * 1.1, o.r * zoom * 0.5, color(0.0, 0.0, 0.0, 0.3));
+                        circ(V2::new(s.x, s.y - o.r * zoom * 0.6), o.r * zoom * 1.25, o.r * zoom * 1.1, color(0.07, 0.24, 0.18, 1.0));
+                        circ(V2::new(s.x - o.r * zoom * 0.3, s.y - o.r * zoom * 0.9), o.r * zoom * 0.5, o.r * zoom * 0.45, color(0.12, 0.34, 0.25, 1.0));
+                        circ(V2::new(s.x + o.r * zoom * 0.4, s.y - o.r * zoom * 0.3), 4.0 * zoom, 4.0 * zoom, color(gr, gg, gb, 0.8 * pulse));
+                    }
+                    "house" => {
+                        let (w2, h2) = (TS * 0.9 * zoom, TS * 0.7 * zoom);
+                        br.SetColor(&color(0.24, 0.18, 0.13, 1.0));
+                        rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - w2, s.y - h2, s.x + w2, s.y + h2 * 0.6), radiusX: 8.0 * zoom, radiusY: 8.0 * zoom }, br);
+                        let (r, g2, b) = o.col;
+                        circ(V2::new(s.x, s.y - h2 * 0.7), w2 * 1.15, h2 * 0.75, color(r, g2, b, 1.0));
+                        circ(V2::new(s.x, s.y + h2 * 0.25), 6.0 * zoom, 7.0 * zoom, color(gr, gg, gb, 0.85 * pulse));
+                    }
+                    "spring" | "well" => {
+                        circ(s, o.r * zoom * 1.1, o.r * zoom * 0.8, color(0.3, 0.32, 0.38, 1.0));
+                        circ(s, o.r * zoom * 0.85, o.r * zoom * 0.6, color(gr * 0.6, gg * 0.6, gb * 0.8, 0.95));
+                        circ(s, o.r * zoom * 0.4 * pulse, o.r * zoom * 0.3 * pulse, color(gr, gg, gb, 0.7));
+                    }
+                    "cable" => {
+                        if let Some(b) = o.b {
+                            let e = to_screen(b);
+                            for k in 0..=12 {
+                                let f = k as f32 / 12.0;
+                                let sag = (f * std::f32::consts::PI).sin() * 10.0 * zoom;
+                                let p = V2::new(s.x + (e.x - s.x) * f, s.y + (e.y - s.y) * f - 60.0 * zoom + sag);
+                                circ(p, 1.5 * zoom, 1.5 * zoom, color(gr, gg, gb, 0.5));
+                            }
+                        }
+                    }
+                    "fence" => {
+                        if let Some(b) = o.b {
+                            let e = to_screen(b);
+                            for k in 0..=6 {
+                                let f = k as f32 / 6.0;
+                                circ(V2::new(s.x + (e.x - s.x) * f, s.y + (e.y - s.y) * f), 3.0 * zoom, 5.0 * zoom, color(0.3, 0.22, 0.15, 1.0));
+                            }
+                        }
+                    }
+                    "flowers" | "fern" | "reeds" => {
+                        let c = if o.k == "fern" { (0.18, 0.5, 0.3) } else if o.k == "reeds" { (0.35, 0.5, 0.25) } else { (gr, gg, gb) };
+                        for k in 0..5 {
+                            let a = k as f32 * 1.26;
+                            circ(V2::new(s.x + a.cos() * 9.0 * zoom, s.y + a.sin() * 5.0 * zoom), 3.0 * zoom, 3.0 * zoom, color(c.0, c.1, c.2, 0.9));
+                        }
+                    }
+                    _ => {
+                        // Setas, farol-flores, pilones, tótems, cajas, vainas, rocas y troncos: un cuerpo y su luz.
+                        let r = (o.r * zoom).max(7.0 * zoom);
+                        let body = match o.k.as_str() {
+                            "rock" => (0.32, 0.34, 0.36),
+                            "log" => (0.36, 0.24, 0.15),
+                            "crate" => (0.4, 0.3, 0.2),
+                            "pod" => (0.3, 0.45, 0.3),
+                            "shroom" => (0.85, 0.82, 0.78),
+                            _ => (0.22, 0.2, 0.26),
+                        };
+                        circ(V2::new(s.x, s.y + r * 0.3), r * 1.1, r * 0.45, color(0.0, 0.0, 0.0, 0.3));
+                        circ(V2::new(s.x, s.y - r * 0.4), r * 0.55, r * 0.9, color(body.0, body.1, body.2, 1.0));
+                        if !matches!(o.k.as_str(), "rock" | "log" | "crate") {
+                            circ(V2::new(s.x, s.y - r * 1.2), r * 1.6 * pulse, r * 1.6 * pulse, color(gr, gg, gb, 0.18));
+                            circ(V2::new(s.x, s.y - r * 1.2), r * 0.55, r * 0.55, color(gr, gg, gb, 0.95));
+                        }
+                    }
+                }
+            }
+            // Las chozas: planta, tejado de su color, su luz y la puerta.
+            for p in &v.places {
+                let c = to_screen(V2::new(p.x * TS, p.y * TS));
+                let (hw2, hh2) = (p.w * TS * 0.45 * zoom, p.h * TS * 0.45 * zoom);
+                let (r, g2, b) = p.col;
+                let (gr, gg, gb) = p.glow;
+                let pulse = 0.75 + 0.25 * (tick as f32 * 0.04 + p.x).sin();
+                circ(V2::new(c.x, c.y + hh2 * 0.9), hw2 * 1.05, hh2 * 0.35, color(0.0, 0.0, 0.0, 0.35));
+                circ(c, hw2 * 1.4 * pulse, hh2 * 1.4 * pulse, color(gr, gg, gb, 0.10));
+                match p.kind.as_str() {
+                    "altar" => {
+                        circ(c, hw2, hh2, color(0.3, 0.3, 0.36, 1.0));
+                        circ(c, hw2 * 0.6, hh2 * 0.55, color(0.9, 0.45, 0.85, 0.9 * pulse));
+                        circ(c, hw2 * 0.3, hh2 * 0.28, color(1.0, 0.9, 1.0, 0.9));
+                    }
+                    "pod" | "home" | "mush" => {
+                        br.SetColor(&color(r * 0.6, g2 * 0.6, b * 0.6, 1.0));
+                        rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(c.x - hw2 * 0.85, c.y - hh2 * 0.3, c.x + hw2 * 0.85, c.y + hh2), radiusX: 10.0 * zoom, radiusY: 10.0 * zoom }, br);
+                        circ(V2::new(c.x, c.y - hh2 * 0.35), hw2, hh2 * 0.95, color(r, g2, b, 1.0));
+                        circ(V2::new(c.x - hw2 * 0.3, c.y - hh2 * 0.6), hw2 * 0.25, hh2 * 0.2, color(1.0, 1.0, 1.0, 0.25));
+                    }
+                    _ => {
+                        br.SetColor(&color(r * 0.7, g2 * 0.7, b * 0.7, 1.0));
+                        rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(c.x - hw2, c.y - hh2, c.x + hw2, c.y + hh2), radiusX: 6.0 * zoom, radiusY: 6.0 * zoom }, br);
+                        br.SetColor(&color(gr, gg, gb, 0.8));
+                        rt.DrawRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(c.x - hw2, c.y - hh2, c.x + hw2, c.y + hh2), radiusX: 6.0 * zoom, radiusY: 6.0 * zoom }, br, 2.0 * zoom, None);
+                    }
+                }
+                // La puerta (brilla si estás delante).
+                let dsc = to_screen(p.door);
+                let here = v.near == Some(Near::Place(v.places.iter().position(|q| q.id == p.id).unwrap_or(0)));
+                circ(V2::new(dsc.x, dsc.y - 6.0 * zoom), 10.0 * zoom, 5.0 * zoom, color(gr, gg, gb, if here { 0.85 } else { 0.35 }));
+            }
+            // Pokémon (los de la aldea y tú), de arriba abajo.
+            let me = game.cur_dex();
+            let mut order: Vec<(f32, u32, V2, V2, bool, f32)> = v.npcs.iter().map(|n| (n.pos.y, n.dex, n.pos, n.face, n.moving, if n.fly { 10.0 } else { 0.0 })).collect();
+            order.push((v.pos.y, me, v.pos, v.face, v.moving, 0.0));
+            order.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let az = zoom * 2.0;
+            for (_, dex, pos, face, moving, up) in order {
+                let s = to_screen(pos);
+                circ(s, 9.0 * az, 3.0 * az, color(0.0, 0.0, 0.0, 0.3));
+                let Some(sp) = self.sprites.get(&dex) else { continue };
+                let Some(bmp) = &sp.bmp else { continue };
+                let a = sp.anim;
+                let f = if moving { (tick / a.dur.max(1)) % a.frames } else { 0 };
+                let r = meta::row_for(face.x, face.y).min(a.rows - 1);
+                let src = rect((f * a.w) as f32, (r * a.h) as f32, ((f + 1) * a.w) as f32, ((r + 1) * a.h) as f32);
+                let dx = s.x - a.ax * az;
+                let dy = s.y - up * zoom - a.ay * az;
+                rt.DrawBitmap(bmp, Some(&rect(dx, dy, dx + a.w as f32 * az, dy + a.h as f32 * az)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, Some(&src));
+            }
+            // Noche: un velo azul encima (las luces se vuelven a pintar después).
+            br.SetColor(&color(0.03, 0.05, 0.18, 0.28));
+            rt.FillRectangle(&rect(0.0, 0.0, cw, ch), br);
+            // Nombres de las chozas.
+            let _ = self.text_small.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            for p in &v.places {
+                let c = to_screen(V2::new(p.x * TS, p.y * TS - p.h * TS * 0.55));
+                let nm = d.tr(&p.name, en).to_string();
+                br.SetColor(&color(0.0, 0.0, 0.0, 0.5));
+                let wd = 7.5 * nm.chars().count() as f32 + 16.0;
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(c.x - wd / 2.0, c.y - 24.0, c.x + wd / 2.0, c.y - 2.0), radiusX: 8.0, radiusY: 8.0 }, br);
+                self.txt(rt, br, &nm, &self.text_small, rect(c.x - 160.0, c.y - 23.0, c.x + 160.0, c.y), (p.glow.0, p.glow.1, p.glow.2, 1.0));
+            }
+            // Bocadillos y símbolos.
+            for n in &v.npcs {
+                let s = to_screen(n.pos);
+                if let Some((t, left)) = &n.bubble {
+                    let txt = d.tr(t, en).to_string();
+                    let wd = (7.5 * txt.chars().count() as f32 + 20.0).min(420.0);
+                    let lines = ((7.5 * txt.chars().count() as f32 + 20.0) / 420.0).ceil().max(1.0);
+                    let hgt = 22.0 * lines + 6.0;
+                    let a = left.min(0.4) / 0.4;
+                    let y = s.y - 60.0 * zoom - hgt;
+                    br.SetColor(&color(1.0, 1.0, 1.0, 0.95 * a));
+                    rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - wd / 2.0, y, s.x + wd / 2.0, y + hgt), radiusX: 10.0, radiusY: 10.0 }, br);
+                    br.SetColor(&color(0.1, 0.1, 0.15, a));
+                    rt.DrawText(&wide(&txt), &self.text_small, &rect(s.x - wd / 2.0 + 8.0, y + 3.0, s.x + wd / 2.0 - 8.0, y + hgt), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+                } else if let Some((e, _)) = &n.emote {
+                    self.txt(rt, br, e, &self.text, rect(s.x - 30.0, s.y - 70.0 * zoom, s.x + 30.0, s.y - 40.0 * zoom), (1.0, 0.9, 0.4, 1.0));
+                }
+            }
+            // Lo que hay cerca: entrar o hablar.
+            let prompt = match v.near {
+                Some(Near::Place(k)) => {
+                    let p = &v.places[k];
+                    Some(format!("{}: {} · {} — {}", l_(en, "Intro / A", "Enter / A"), d.tr(&p.act, en), d.tr(&p.name, en), d.tr(&p.sub, en)))
+                }
+                Some(Near::Npc(k)) => Some(format!("{}: {} · {}", l_(en, "Intro / A", "Enter / A"), l_(en, "Hablar", "Talk"), self.poke_name(d, v.npcs[k].dex))),
+                None => None,
+            };
+            if let Some(t) = prompt {
+                br.SetColor(&color(0.0, 0.0, 0.0, 0.6));
+                rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(cw / 2.0 - 360.0, ch - 96.0, cw / 2.0 + 360.0, ch - 58.0), radiusX: 12.0, radiusY: 12.0 }, br);
+                self.txt(rt, br, &t, &self.text, rect(cw / 2.0 - 350.0, ch - 90.0, cw / 2.0 + 350.0, ch - 60.0), (1.0, 0.85, 0.3, 1.0));
+            }
+            if let Some((es, e, _)) = &game.vnote {
+                self.txt(rt, br, if en { e } else { es }, &self.text, rect(0.0, 20.0, cw, 50.0), (1.0, 0.5, 0.45, 1.0));
+            }
+            self.txt(
+                rt,
+                br,
+                &l_(en, "Flechas / stick: andar · Intro / A: entrar o hablar · Esc / B: elegir Pokémon · R gacha · X misiones · Q tienda · P / Start: ajustes", "Arrows / stick: walk · Enter / A: enter or talk · Esc / B: choose Pokémon · R gacha · X missions · Q shop · P / Start: settings"),
+                &self.text_small,
+                rect(0.0, ch - 40.0, cw, ch - 12.0),
+                (0.75, 0.8, 0.88, 1.0),
+            );
+            let _ = self.text_small.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            if game.scene == crate::menu::Scene::Settings {
+                self.draw_menu(rt, br, game, cw, ch);
+            }
+            let end = rt.EndDraw(None, None);
+            if let Err(e) = end {
+                if e.code() == D2DERR_RECREATE_TARGET {
+                    self.gpu = None;
+                } else {
+                    return Err(e);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Pantallas de menú encima de la partida (fase 4).
     fn draw_menu(&self, rt: &ID2D1HwndRenderTarget, br: &ID2D1SolidColorBrush, g: &Game, cw: f32, ch: f32) {
         use crate::menu::Scene;
@@ -1738,7 +2019,7 @@ impl App {
                 hint(l("Arriba / abajo: elegir · Intro / A: marcar · Esc / B: volver", "Up / down: choose · Enter / A: select · Esc / B: back"));
                 left(&self.text_small);
             }
-            Scene::Play => {}
+            Scene::Play | Scene::Village => {}
         }
     }
 }
@@ -1953,6 +2234,8 @@ pub fn run() -> Result<()> {
             moves: after("--ataques").map(|l| l.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(),
             ability: after("--habilidad"),
             mega: args.iter().any(|a| a == "--mega"),
+            // La aldea al abrir (con --clasico, la pantalla de elegir de antes).
+            village: !args.iter().any(|a| a == "--clasico"),
         };
         let direct = flags.mega || flags.ability.is_some() || flags.judge || flags.god || flags.boss_now || flags.rift || flags.enc.is_some() || !flags.moves.is_empty();
         let start = after("--pokemon").and_then(|x| x.parse().ok()).or(direct.then_some(25));

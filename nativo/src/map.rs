@@ -683,8 +683,15 @@ impl Map {
 
     /// Casilla de la hoja (columna, fila) para dibujar la casilla (tx, ty).
     pub fn sheet_cell(&self, tx: i32, ty: i32) -> (u32, u32) {
-        let t = self.at(tx, ty);
-        let same = |dx: i32, dy: i32| self.at(tx + dx, ty + dy) == t;
+        sheet_cell_by(&|x, y| self.at(x, y), tx, ty)
+    }
+}
+
+/// Lo mismo para cualquier terreno (la aldea): `at` da 0 suelo, 1 pared, 2 líquido.
+pub fn sheet_cell_by(at: &dyn Fn(i32, i32) -> u8, tx: i32, ty: i32) -> (u32, u32) {
+    {
+        let t = at(tx, ty);
+        let same = |dx: i32, dy: i32| at(tx + dx, ty + dy) == t;
         let mut mask = 0u32;
         for (dx, dy, bit) in D8 {
             let diag = dx != 0 && dy != 0;

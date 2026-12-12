@@ -21,6 +21,7 @@ mod modos;
 mod mons;
 mod progreso;
 mod tienda;
+mod village;
 mod sim;
 #[cfg(windows)]
 mod win;
