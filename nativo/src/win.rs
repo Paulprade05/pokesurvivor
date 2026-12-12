@@ -989,6 +989,8 @@ impl App {
                 let head = match (is_item, self.en) {
                     _ if w.enc.cur.is_some() => w.enc_head(self.en).unwrap_or_default(),
                     _ if is_bond => (if self.en { "Bond! Choose what to fuse" } else { "¡Vínculo! Elige qué unir" }).to_string(),
+                    _ if o.cards.iter().any(|c| matches!(c, sim::Card::Mega(_))) => (if self.en { "Mega Evolution! Choose which" } else { "¡Megaevolución! Elige cuál" }).to_string(),
+                    _ if o.cards.iter().any(|c| matches!(c, sim::Card::ZType(_))) => (if self.en { "Z-Move: choose the type" } else { "Movimiento Z: elige el tipo" }).to_string(),
                     (true, false) => "Nuevo objeto: ¿te lo pones?".to_string(),
                     (true, true) => "New item: equip it?".to_string(),
                     (false, true) => format!("Level {}! Choose one", p.level),
