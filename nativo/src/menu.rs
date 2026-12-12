@@ -3,6 +3,8 @@
 
 use crate::audio::{Cmd, Sfx};
 use crate::datos::Datos;
+use crate::guardado::{self, RunEnd, Save};
+use std::path::PathBuf;
 use crate::sim::{Input, World};
 use std::rc::Rc;
 
@@ -55,6 +57,9 @@ pub struct Summary {
     pub dmg: f32,
     /// Abandonada desde la pausa (no «has caído»).
     pub quit: bool,
+    /// Nuevo récord de tiempo y monedas que tienes ya con las de esta partida.
+    pub record: bool,
+    pub total: u32,
 }
 
 /// Rejilla de la pantalla de elegir.
@@ -80,17 +85,28 @@ pub struct Game {
     pub cmds: Vec<Cmd>,
     /// Pasos dados (para animar los menús).
     pub tick: u32,
+    /// La partida guardada (monedas, récords...) y su carpeta (sin carpeta, en las pruebas, no se escribe nada).
+    pub save: Save,
+    pub dir: Option<PathBuf>,
     seed: u32,
 }
 
 impl Game {
     /// `start`: Pokémon con que empezar ya a jugar (sin pasar por elegir).
-    pub fn new(datos: Rc<Datos>, seed: u32, flags: Flags, start: Option<u32>) -> Self {
+    pub fn new(datos: Rc<Datos>, seed: u32, flags: Flags, start: Option<u32>, dir: Option<PathBuf>) -> Self {
         let first = datos.starters.first().copied().unwrap_or(25);
         let dex = start.unwrap_or(first);
         let pick = datos.starters.iter().position(|&d| d == dex).unwrap_or(0);
         let world = World::new(seed, datos.clone(), dex);
-        let mut g = Game { scene: Scene::Pick, world, datos, pick, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, seed };
+        let mut g = Game { scene: Scene::Pick, world, datos, pick, sel: 0, set: Settings::default(), set_from: Scene::Pick, flags, sum: Summary::default(), cmds: vec![], tick: 0, save: Save::new(""), dir, seed };
+        if let Some(d) = &g.dir {
+            if let Some(s) = Save::load(&d.join("partida.json")) {
+                g.save = s;
+            }
+            if let Some(s) = guardado::load_settings(&d.join("ajustes.json")) {
+                g.set = s;
+            }
+        }
         if let Some(d) = start {
             g.start(d);
         }
@@ -133,7 +149,14 @@ impl Game {
 
     fn end(&mut self, quit: bool) {
         let w = &self.world;
-        self.sum = Summary { dex: w.player.dex, secs: w.time as u32, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: w.run_coins, dmg: w.dmg_dealt, quit };
+        // Las monedas como la web (endRun): lo de la partida menos lo gastado; se guardan al momento.
+        let run = RunEnd { dex: w.chosen, secs: w.time as u32, level: w.player.level, kills: w.kills, bosses: w.bosses_down, coins: w.purse() };
+        let record = self.save.end_run(&run);
+        if let Some(d) = &self.dir {
+            let _ = self.save.store(&d.join("partida.json"));
+        }
+        let w = &self.world;
+        self.sum = Summary { dex: w.player.dex, secs: run.secs, kills: w.kills, level: w.player.level, bosses: w.bosses_down, coins: run.coins, dmg: w.dmg_dealt, quit, record, total: self.save.coins() };
         self.scene = Scene::Summary;
         self.sel = 0;
     }
@@ -288,6 +311,9 @@ impl Game {
     }
 
     fn leave_set(&mut self) {
+        if let Some(d) = &self.dir {
+            let _ = guardado::store_settings(&d.join("ajustes.json"), &self.set);
+        }
         self.scene = self.set_from;
         self.sel = if self.set_from == Scene::Pause { 1 } else { 0 };
         self.sfx("back");
@@ -330,7 +356,7 @@ mod tests {
     fn elegir_jugar_pausar_y_volver() {
         let d = Rc::new(datos::real());
         assert!(d.starters.len() >= 20, "STARTERS: {}", d.starters.len());
-        let mut g = Game::new(d.clone(), 7, Flags::default(), None);
+        let mut g = Game::new(d.clone(), 7, Flags::default(), None, None);
         assert_eq!(g.scene, Scene::Pick);
         assert_eq!(g.music().as_deref(), Some("village"));
         g.step(press(|i| i.right = true));
@@ -375,12 +401,17 @@ mod tests {
     #[test]
     fn al_caer_sale_el_resumen_y_otra_vez() {
         let d = Rc::new(datos::real());
-        let mut g = Game::new(d, 9, Flags::default(), Some(4));
+        let mut g = Game::new(d, 9, Flags::default(), Some(4), None);
         assert_eq!(g.scene, Scene::Play);
+        for _ in 0..130 {
+            g.step(Input::default());
+        }
         g.world.player.hp = 0.0;
         g.step(Input::default());
         assert_eq!(g.scene, Scene::Summary);
         assert!(!g.sum.quit);
+        assert!(g.sum.record);
+        assert_eq!(g.save.0["stats"]["runs"], serde_json::json!(1));
         assert_eq!(g.sum.dex, g.world.player.dex);
         g.step(press(|i| i.confirm = true));
         assert_eq!(g.scene, Scene::Play);

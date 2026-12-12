@@ -1045,6 +1045,16 @@ impl App {
                     center(&self.text);
                     let info = format!("{} · {} · {} {}", self.poke_name(d, dex), types.join(" / "), l("empieza con", "starts with"), mv);
                     self.txt(rt, br, &info, &self.text, rect(0.0, y, cw, y + 28.0), soft);
+                    // Sus récords (save.prec) y tus monedas.
+                    let r = g.save.prec(dex);
+                    let rec = if r[0] > 0 {
+                        format!("{} {:02}:{:02} · {} {} · {} KO · ", l("Récord", "Best"), r[0] / 60, r[0] % 60, l("Nv.", "Lv."), r[1], r[2])
+                    } else {
+                        String::new()
+                    };
+                    let info2 = format!("{rec}{} {}", g.save.coins(), l("monedas", "coins"));
+                    center(&self.text_small);
+                    self.txt(rt, br, &info2, &self.text_small, rect(0.0, y + 30.0, cw, y + 52.0), (1.0, 0.82, 0.25, 1.0));
                     left(&self.text);
                 }
                 center(&self.text_small);
@@ -1108,8 +1118,11 @@ impl App {
                     format!("{} · {} {}", self.poke_name(d, m.dex), l("Nv.", "Lv."), m.level),
                     format!("{} {:02}:{:02}", l("Tiempo", "Time"), m.secs / 60, m.secs % 60),
                     format!("{} {} · {} {}", m.kills, l("derrotados", "defeated"), m.bosses, l("jefes", "bosses")),
-                    format!("{} {} · {} {:.0}", m.coins, l("monedas", "coins"), l("daño hecho", "damage dealt"), m.dmg),
+                    format!("{} {:.0} · +{} {} ({} {})", l("Daño hecho", "Damage dealt"), m.dmg, m.coins, l("monedas", "coins"), l("tienes", "you have"), m.total),
                 ];
+                if m.record {
+                    self.txt(rt, br, &l("¡Nuevo récord de tiempo!", "New time record!"), &self.text, rect(0.0, y - 30.0, cw, y - 4.0), (1.0, 0.82, 0.25, 1.0));
+                }
                 for (k, t) in lines.iter().enumerate() {
                     self.txt(rt, br, t, &self.text, rect(0.0, y + k as f32 * 28.0, cw, y + k as f32 * 28.0 + 26.0), soft);
                 }
@@ -1328,8 +1341,14 @@ pub fn run() -> Result<()> {
                 app.ensure_sprite(dex);
             }
         }
-        let mut game = Game::new(Rc::new(datos), 1, flags, start);
-        game.set.en = app.en;
+        // Partida y ajustes en %APPDATA%\PokeSurvivor (la primera vez, el idioma de Windows).
+        let dir = crate::guardado::dir();
+        let first = !dir.join("ajustes.json").exists();
+        let mut game = Game::new(Rc::new(datos), 1, flags, start, Some(dir));
+        if first {
+            game.set.en = app.en;
+        }
+        app.en = game.set.en;
         // Sonido (fase 3): si no hay salida de audio, se juega sin él.
         let audio = crate::audio_win::Audio::start(game.datos.music.clone());
         if let Some(au) = &audio {
