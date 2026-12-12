@@ -227,6 +227,9 @@ impl World {
         self.uq.insert("hurt_at", self.time);
         let d = self.incoming(amount, typ, physical);
         let d = self.pl3_guard(d, typ);
+        if d > 0.0 {
+            self.mech_hurt();
+        }
         self.dmg_taken += d.min(self.player.hp.max(0.0));
         self.player.hp -= d;
         self.player.hurt = 0.2;

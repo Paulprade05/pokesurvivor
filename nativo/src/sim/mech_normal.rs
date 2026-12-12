@@ -45,7 +45,7 @@ impl World {
     }
 
     /// El centro del grupo más apretado a menos de r (crowd).
-    fn crowd3(&self, p: V2, r: f32) -> Option<V2> {
+    pub(super) fn crowd3(&self, p: V2, r: f32) -> Option<V2> {
         let near = self.foes_in(p, r);
         if near.is_empty() {
             return None;

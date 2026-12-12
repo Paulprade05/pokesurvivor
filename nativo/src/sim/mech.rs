@@ -75,7 +75,7 @@ impl World {
             "toxic" => Some(self.toxic(c)),
             "toxic-spikes" => Some(self.toxic_spikes(c)),
             "cross-poison" => Some(self.cross_poison(c, target)),
-            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)).or_else(|| self.cast_siniestro(c, target)).or_else(|| self.cast_normal(c, target)).or_else(|| self.cast_fuego(c, target)).or_else(|| self.cast_agua(c, target)).or_else(|| self.cast_planta(c, target)).or_else(|| self.cast_electrico(c, target)),
+            _ => self.cast_tierra(c, target).or_else(|| self.cast_volador(c, target)).or_else(|| self.cast_bicho(c, target)).or_else(|| self.cast_lucha(c, target)).or_else(|| self.cast_roca(c, target)).or_else(|| self.cast_fantasma(c, target)).or_else(|| self.cast_dragon(c, target)).or_else(|| self.cast_hada(c, target)).or_else(|| self.cast_acero(c, target)).or_else(|| self.cast_siniestro(c, target)).or_else(|| self.cast_normal(c, target)).or_else(|| self.cast_fuego(c, target)).or_else(|| self.cast_agua(c, target)).or_else(|| self.cast_planta(c, target)).or_else(|| self.cast_electrico(c, target)).or_else(|| self.cast_hielo(c, target)),
         }
     }
 
@@ -265,6 +265,7 @@ impl World {
         self.acero_after(c, ei);
         self.siniestro_after(c, ei);
         self.electrico_after(c, ei);
+        self.hielo_after(c, ei);
     }
 
     /// Un paso de un campo propio → true: se acaba.
@@ -388,7 +389,7 @@ impl World {
             "lariat" => self.lariat_upd(f, &mut mx),
             "bhole" => self.bhole_upd(f, &mut mx),
             "portal" => self.portal_upd(f, &mut mx),
-            _ => false,
+            _ => self.hielo_field(f, &mut mx).unwrap_or(false),
         };
         f.kind = FieldKind::Mx(mx);
         out
@@ -399,6 +400,7 @@ impl World {
         match c.id.as_str() {
             "shadow-sneak" => Some(c.num("range", 200.0) + 20.0),
             "fire-spin" => Some(260.0),
+            "ice-shard" => Some(World::shard_r(c) + 10.0),
             _ => None,
         }
     }
@@ -439,6 +441,7 @@ impl World {
         self.fuego_tick(c);
         self.planta_tick(c);
         self.electrico_tick(c);
+        self.hielo_tick(c);
     }
 
     /// Un enemigo te toca (mxTouched: Cuerpo Pesado, Fortaleza...).
@@ -635,6 +638,7 @@ impl World {
                     self.agua_looks(f, mx, fade, out);
                     self.planta_looks(f, mx, fade, out);
                     self.electrico_looks(f, mx, fade, out);
+                    self.hielo_looks(f, mx, fade, out);
                     World::zone_looks(f, mx, fade, out);
                 }
             }

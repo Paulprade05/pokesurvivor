@@ -39,11 +39,14 @@ pub struct Zone {
     pub grow: Option<(f32, f32, f32)>,
     /// Lo suyo de cada paso (tickFn) o a cada enemigo (each), por nombre.
     pub hook: &'static str,
+    /// Lo suyo del gancho: un contador y los ya tocados (ids).
+    pub k: u32,
+    pub ids: Vec<u32>,
 }
 
 impl Default for Zone {
     fn default() -> Self {
-        Zone { elem: "fire", shape: ZShape::Circle, w: 20.0, every: 0.33, tk: 0.02, burn: 0.0, slow: 0.0, st: None, follow: 0, grow: None, hook: "" }
+        Zone { elem: "fire", shape: ZShape::Circle, w: 20.0, every: 0.33, tk: 0.02, burn: 0.0, slow: 0.0, st: None, follow: 0, grow: None, hook: "", k: 0, ids: vec![] }
     }
 }
 
@@ -246,10 +249,8 @@ impl World {
     }
 
     /// Lo de cada enemigo de dentro (each) → false: a ése no le hace nada.
-    fn zone_each(&mut self, _f: &Field, z: &Zone, _ei: usize) -> bool {
-        match z.hook {
-            _ => true,
-        }
+    fn zone_each(&mut self, f: &Field, z: &mut Zone, ei: usize) -> bool {
+        self.hielo_each(f, z, ei)
     }
 
     /// Lo de cada paso de la zona (tickFn) → true: se acaba.

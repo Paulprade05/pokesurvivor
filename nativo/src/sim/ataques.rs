@@ -1272,6 +1272,11 @@ impl World {
                     self.twave_zone(&c, f.pos, f.r, f.dmg);
                     return true;
                 }
+                if c.id == "freeze-dry" && !c.sub {
+                    self.fx(FxKind::Ring { r0: 4.0, r: f.r }, f.pos, 0.35, typ);
+                    self.fdry_zone(&c, f.pos, f.r, f.dmg);
+                    return true;
+                }
                 let stun = if s.stun > 0.0 { s.stun } else { 1.0 };
                 for ei in self.in_circle(f.pos, f.r) {
                     let d = self.enemies[ei].pos.sub(f.pos);

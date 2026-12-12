@@ -560,6 +560,7 @@ impl World {
 
     /// Cada golpe de la columna de Cascada: arrastra corriente abajo, interrumpe el primero y (Pulso Primigenio) rayos.
     pub(super) fn column_strike(&mut self, c: &Rc<Cast>, at: V2, w: f32, h: f32, first: bool) {
+        self.icicle_strike(c, at, w, h);
         if c.id != "waterfall" || c.sub {
             return;
         }

@@ -49,6 +49,7 @@ mod mech_fuego;
 mod mech_agua;
 mod mech_planta;
 mod mech_electrico;
+mod mech_hielo;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
 pub use firmas::{sig_name_en, PStatus, SField};
 pub use estados::Sts;
