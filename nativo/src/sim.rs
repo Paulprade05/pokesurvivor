@@ -150,6 +150,9 @@ pub struct Input {
     pub right: bool,
     pub back: bool,
     pub pause: bool,
+    /// Cartas de nivel: cambiarlas (R, Y) y descartar una (X).
+    pub reroll: bool,
+    pub discard: bool,
 }
 
 /// Generador xorshift32: partidas reproducibles con la misma semilla.
@@ -273,6 +276,8 @@ const CRIT_MUL: f32 = 1.5;
 /// Lo que agranda cada rareza (G.CardRarity.MULT, NONNUM); la tabla de rareza va con la suerte (encuentros.rs).
 pub const CARD_MULT: [f32; 4] = [1.0, 1.2, 1.5, 2.0];
 pub const CARD_NONNUM: [f32; 4] = [0.0, 0.03, 0.06, 0.10];
+/// Descartes por partida (levelup.js DISCARDS).
+pub const DISCARDS: u32 = 2;
 /// Tope de valor de una pasiva: VAL_K veces su tope de cartas (levelup.js).
 const VAL_K: f32 = 2.0;
 
@@ -672,6 +677,8 @@ pub enum Card {
 pub struct Offer {
     pub cards: Vec<Card>,
     pub sel: usize,
+    /// Cartas de subir de nivel (se pueden cambiar y descartar).
+    pub lvl: bool,
 }
 
 pub struct World {
@@ -713,6 +720,12 @@ pub struct World {
     pub over: bool,
     /// Cartas de nivel en pantalla: la partida espera.
     pub offer: Option<Offer>,
+    /// Cambios de cartas gastados, descartes y lo descartado (levelup.js: no vuelve a salir), y si se está descartando.
+    pub rerolls: u32,
+    pub discards: u32,
+    pub banned: Vec<String>,
+    pub banned_st: Vec<&'static str>,
+    pub discarding: bool,
     pending_levels: u32,
     /// Objetos cogidos mientras eliges carta: se ofrecen después.
     later_items: Vec<(usize, u8)>,
@@ -1006,6 +1019,11 @@ impl World {
             kills: 0,
             over: false,
             offer: None,
+            rerolls: 0,
+            discards: 0,
+            banned: vec![],
+            banned_st: vec![],
+            discarding: false,
             pending_levels: 0,
             later_items: vec![],
             bell_heal: 0.0,
@@ -1975,7 +1993,7 @@ impl World {
                 .pool_for(&self.player.types)
                 .into_iter()
                 .filter(|id| self.datos.mv(id).is_some_and(|m| ataques::FAMILIES.contains(&m.kind.as_str()) && !m.lvls.is_empty()))
-                .filter(|id| !self.player.moves.iter().any(|o| &o.id == id))
+                .filter(|id| !self.player.moves.iter().any(|o| &o.id == id) && !self.banned.contains(id))
                 .collect();
             for _ in 0..6 {
                 if news.is_empty() {
@@ -2003,7 +2021,9 @@ impl World {
             let n = self.player.taken(p.id);
             let has = n > 0;
             let room = self.val_room(p.id);
-            if (self.player.nocap || n < p.max) && room > 1e-6 && (has || !full) {
+            // (Réplica de Mejoras ya pone una de las 4: cardMax.)
+            let max = if p.id == "amt" { p.max.saturating_sub(self.player.amt0 as u32) } else { p.max };
+            if (self.player.nocap || n < max) && room > 1e-6 && (has || !full) && !self.banned_st.contains(&p.id) {
                 let r = self.roll_rarity();
                 let x = CARD_MULT[r as usize].min(room);
                 all.push((Card::Stat(p.id, r, x), if can_learn { 4.0 } else { 7.0 }));
@@ -2026,10 +2046,64 @@ impl World {
         if cards.is_empty() {
             cards.push(Card::Heal);
         }
-        Offer { cards, sel: 0 }
+        Offer { cards, sel: 0, lvl: true }
+    }
+
+    /// Cambios que quedan: 1 gratis + los de Mejoras (run-ui.js rerollsLeft).
+    pub fn rerolls_left(&self) -> u32 {
+        (1 + self.player.rerolls0).saturating_sub(self.rerolls)
+    }
+    pub fn discards_left(&self) -> u32 {
+        DISCARDS.saturating_sub(self.discards)
+    }
+    /// ¿Se puede descartar? Los ataques nuevos y las pasivas que aún no llevas (levelup.js canDiscard).
+    pub fn can_discard(&self, c: &Card) -> bool {
+        match c {
+            Card::New(_) => true,
+            Card::Stat(id, ..) => self.player.taken(id) == 0,
+            _ => false,
+        }
+    }
+
+    /// Cambiar las cartas y descartar (2.0, bloque 1): → true si se ha usado la pulsación.
+    fn lvl_extras(&mut self, input: Input) -> bool {
+        if input.reroll && self.rerolls_left() > 0 {
+            self.rerolls += 1;
+            self.discarding = false;
+            self.offer = Some(self.make_offer());
+            self.sounds.push(crate::audio::Sfx::new("select"));
+            return true;
+        }
+        if input.discard && self.discards_left() > 0 {
+            self.discarding = !self.discarding;
+            self.sounds.push(crate::audio::Sfx::new("select"));
+            return true;
+        }
+        if self.discarding && input.confirm {
+            let o = self.offer.as_ref().unwrap();
+            let c = o.cards[o.sel].clone();
+            if !self.can_discard(&c) {
+                self.sounds.push(crate::audio::Sfx::new("error"));
+                return true;
+            }
+            match c {
+                Card::New(id) => self.banned.push(id),
+                Card::Stat(id, ..) => self.banned_st.push(id),
+                _ => {}
+            }
+            self.discards += 1;
+            self.discarding = false;
+            self.offer = Some(self.make_offer());
+            self.sounds.push(crate::audio::Sfx::new("click"));
+            return true;
+        }
+        false
     }
 
     fn choose(&mut self, input: Input) {
+        if self.offer.as_ref().is_some_and(|o| o.lvl) && self.lvl_extras(input) {
+            return;
+        }
         let Some(o) = self.offer.as_mut() else { return };
         let n = o.cards.len();
         if input.up {
@@ -2056,7 +2130,7 @@ impl World {
             Card::Evo(i) => self.player.moves[i].evolved = true,
             Card::Stat(id, _, x) => {
                 let p = &mut self.player;
-                let v = p.n(id) + x;
+                let v = p.n(id) - if id == "amt" { p.amt0 } else { 0.0 } + x;
                 match p.pval.iter_mut().find(|(k, _)| *k == id) {
                     Some((_, n)) => *n = (v * 100.0).round() / 100.0,
                     None => p.pval.push((id, (v * 100.0).round() / 100.0)),
@@ -2488,7 +2562,7 @@ mod tests {
     fn pasiva_con_rareza_cuenta_valor() {
         let d = Rc::new(datos::real());
         let mut w = World::new(15, d, 4);
-        w.offer = Some(Offer { cards: vec![Card::Stat("atk", 3, 2.0)], sel: 0 });
+        w.offer = Some(Offer { cards: vec![Card::Stat("atk", 3, 2.0)], sel: 0, lvl: false });
         w.choose(Input { confirm: true, ..Default::default() });
         assert_eq!(w.player.taken("atk"), 1);
         assert!((w.player.atk_mul() - 1.2).abs() < 1e-4);
@@ -2545,7 +2619,7 @@ mod tests {
         w.spawn_off = true;
         // Potencia ×3 = +30 % de daño; Coraza ×2 = 12 % menos; Imán: recoge desde más lejos.
         for id in ["atk", "atk", "atk", "def", "def", "hp"] {
-            w.offer = Some(Offer { cards: vec![Card::Stat(id, 0, 1.0)], sel: 0 });
+            w.offer = Some(Offer { cards: vec![Card::Stat(id, 0, 1.0)], sel: 0, lvl: false });
             w.step(Input { confirm: true, ..quieto() });
         }
         assert!((w.player.atk_mul() - 1.3).abs() < 1e-5);
@@ -2559,7 +2633,7 @@ mod tests {
         assert!(w.gems.is_empty(), "el imán no la trajo");
         // Con 4 pasivas distintas ya no salen nuevas.
         for id in ["mag"] {
-            w.offer = Some(Offer { cards: vec![Card::Stat(id, 0, 1.0)], sel: 0 });
+            w.offer = Some(Offer { cards: vec![Card::Stat(id, 0, 1.0)], sel: 0, lvl: false });
             w.step(Input { confirm: true, ..quieto() });
         }
         for _ in 0..50 {
@@ -2572,6 +2646,34 @@ mod tests {
         }
         let (t, _) = w.card_text(&Card::Stat("atk", 0, 1.0), true);
         assert!(t.starts_with("Power") || t.contains("4/10"), "{t}");
+    }
+
+    #[test]
+    fn cambiar_y_descartar_cartas() {
+        let mut w = World::new(5, Rc::new(datos::real()), 25);
+        w.offer = Some(w.make_offer());
+        assert_eq!((w.rerolls_left(), w.discards_left()), (1, DISCARDS));
+        w.step(Input { reroll: true, ..quieto() });
+        assert!(w.offer.as_ref().is_some_and(|o| o.lvl), "sigue con cartas nuevas");
+        assert_eq!(w.rerolls_left(), 0);
+        w.step(Input { reroll: true, ..quieto() });
+        assert_eq!(w.rerolls, 1, "no quedan cambios");
+        // Descartar un ataque nuevo: no vuelve a salir.
+        let mut o = w.make_offer();
+        o.cards[0] = Card::New("ember".into());
+        o.sel = 0;
+        w.offer = Some(o);
+        w.step(Input { discard: true, ..quieto() });
+        assert!(w.discarding);
+        w.step(Input { confirm: true, ..quieto() });
+        assert_eq!(w.banned, vec!["ember".to_string()]);
+        assert!(w.offer.is_some(), "las cartas se cambian");
+        for _ in 0..40 {
+            assert!(!w.make_offer().cards.iter().any(|c| matches!(c, Card::New(id) if id == "ember")));
+        }
+        // Las Mejoras dan más cambios.
+        w.player.rerolls0 = 2;
+        assert_eq!(w.rerolls_left(), 2);
     }
 
     #[test]

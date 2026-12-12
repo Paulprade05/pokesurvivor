@@ -975,6 +975,24 @@ impl App {
                     rt.DrawText(&wide(&title), &self.text, &rect(x0 + 18.0, y + 10.0, x0 + cardw - 115.0, y + 34.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
                     br.SetColor(&color(0.85, 0.88, 0.95, 1.0));
                     rt.DrawText(&wide(&text), &self.text_small, &rect(x0 + 18.0, y + 38.0, x0 + cardw - 18.0, y + cardh - 6.0), br, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
+                    // Descartando: las que se pueden descartar, tachadas en rojo al marcarlas; las otras, apagadas.
+                    if w.discarding {
+                        let ok = w.can_discard(c);
+                        br.SetColor(&color(if ok { 1.0 } else { 0.0 }, if ok { 0.35 } else { 0.0 }, if ok { 0.3 } else { 0.0 }, if ok && sel { 0.35 } else if ok { 0.12 } else { 0.5 }));
+                        rt.FillRoundedRectangle(&box_, br);
+                    }
+                }
+                if o.lvl {
+                    let (rl, dl) = (w.rerolls_left(), w.discards_left());
+                    let t = match (w.discarding, self.en) {
+                        (true, false) => "Elige la carta que no quieres volver a ver (X: cancelar)".to_string(),
+                        (true, true) => "Choose the card you never want to see again (X: cancel)".to_string(),
+                        (false, false) => format!("R / Y: cambiar las cartas ({rl}) · X: descartar ({dl})"),
+                        (false, true) => format!("R / Y: reroll cards ({rl}) · X: discard ({dl})"),
+                    };
+                    let yb = y0 + o.cards.len() as f32 * (cardh + 14.0) + 4.0;
+                    br.SetColor(&color(0.85, 0.88, 0.95, 1.0));
+                    rt.DrawText(&wide(&t), &self.text_small, &rect(x0, yb, x0 + cardw, yb + 24.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
                 }
             }
 
@@ -1383,6 +1401,8 @@ struct Held {
     slot: u8,
     prev: bool,
     next: bool,
+    reroll: bool,
+    discard: bool,
 }
 
 /// Teclado (WASD y flechas) + mando XInput (stick izquierdo y cruceta), mezclados.
@@ -1410,6 +1430,8 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
         h.open |= key(b'F');
         h.back |= key(VK_ESCAPE.0 as u8) || key(VK_BACK.0 as u8);
         h.pause |= key(b'P');
+        h.reroll |= key(b'R');
+        h.discard |= key(b'X');
         for k in 0..4u8 {
             if key(b'1' + k) || key(VK_NUMPAD1.0 as u8 + k) {
                 h.slot = k + 1;
@@ -1454,6 +1476,8 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
         h.confirm |= b & XINPUT_GAMEPAD_A.0 != 0;
         h.pause |= b & XINPUT_GAMEPAD_START.0 != 0;
         h.back |= b & XINPUT_GAMEPAD_B.0 != 0;
+        h.reroll |= b & XINPUT_GAMEPAD_Y.0 != 0;
+        h.discard |= b & XINPUT_GAMEPAD_X.0 != 0;
         h.open |= b & (XINPUT_GAMEPAD_A.0 | XINPUT_GAMEPAD_X.0) != 0;
         // LB / RB (o LT / RT): ataque anterior / siguiente.
         h.prev |= b & XINPUT_GAMEPAD_LEFT_SHOULDER.0 != 0 || gp.bLeftTrigger > 120;
@@ -1461,7 +1485,7 @@ fn read_input(hwnd: HWND, prev: &mut Held) -> Input {
     }
     let slot = if h.slot != prev.slot { h.slot } else { 0 };
     let cycle = (h.next && !prev.next) as i8 - (h.prev && !prev.prev) as i8;
-    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open, slot, cycle, left: h.left && !prev.left, right: h.right && !prev.right, back: h.back && !prev.back, pause: h.pause && !prev.pause };
+    let input = Input { mv, up: h.up && !prev.up, down: h.down && !prev.down, confirm: h.confirm && !prev.confirm, open: h.open, slot, cycle, left: h.left && !prev.left, right: h.right && !prev.right, back: h.back && !prev.back, pause: h.pause && !prev.pause, reroll: h.reroll && !prev.reroll, discard: h.discard && !prev.discard };
     *prev = h;
     input
 }

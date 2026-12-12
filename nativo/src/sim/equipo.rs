@@ -265,7 +265,7 @@ impl World {
             None => (0..self.player.items.len()).map(|s| Card::Item(s, k, r)).collect(),
         };
         cards.push(Card::Keep);
-        self.offer = Some(Offer { cards, sel: 0 });
+        self.offer = Some(Offer { cards, sel: 0, lvl: false });
     }
 
     /// Se pone el objeto k en el hueco `slot` (el de antes se pierde con su progreso).

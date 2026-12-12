@@ -645,7 +645,7 @@ impl World {
     fn enc_open(&mut self, e: usize, scr: EncScr, mut cards: Vec<EncCard>) {
         cards.push(EncCard::Leave);
         self.enc.cur = Some((e, scr));
-        self.offer = Some(Offer { cards: cards.into_iter().map(Card::Enc).collect(), sel: 0 });
+        self.offer = Some(Offer { cards: cards.into_iter().map(Card::Enc).collect(), sel: 0, lvl: false });
     }
 
     fn enc_press(&mut self, i: usize) {

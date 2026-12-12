@@ -163,7 +163,7 @@ impl World {
         if self.player.can_over_fuse() {
             cards.push(Card::Over);
         }
-        self.offer = Some(Offer { cards, sel: 0 });
+        self.offer = Some(Offer { cards, sel: 0, lvl: false });
     }
 
     /// Junta ataques (fuse): `b` = usize::MAX añade `a` al grupo a medias; si no, une `a` y `b` en un hueco nuevo.
