@@ -163,6 +163,11 @@ impl World {
         self.map.remove_prop(k);
         let p = self.map.props[k].clone();
         let at = p.pos();
+        self.sounds.push(crate::audio::Sfx::new(match p.t {
+            PropT::Grass => "grass",
+            PropT::Chest | PropT::BigChest => "chest",
+            _ => "break",
+        }));
         match p.t {
             PropT::Grass => {
                 let r = self.rng.next_f32();

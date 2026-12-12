@@ -770,6 +770,8 @@ pub struct World {
     pub comp: Option<companero::Comp>,
     /// Horda de un tipo, hora dorada y el Pokémon perdido (eventos.rs).
     pub ev: eventos::EvState,
+    /// Sonidos de este paso (win.rs los manda al mezclador y vacía la lista).
+    pub sounds: Vec<crate::audio::Sfx>,
 }
 
 /// Lo que dice el aviso grande.
@@ -907,6 +909,7 @@ impl World {
             sig_jobs: Vec::new(),
             sfields: Vec::new(),
             sig_atk: Vec::new(),
+            sounds: Vec::new(),
             ps: PStatus::default(),
             chosen,
             evo: evo::EvoState { plan, ..Default::default() },
@@ -992,6 +995,50 @@ impl World {
 
     /// Un paso de 1/60 s.
     pub fn step(&mut self, input: Input) {
+        // Sonidos que se sacan de lo que cambia en el paso (aviso nuevo, golpes, cartas, fin).
+        let hp0: Vec<(u32, f32)> = self.enemies.iter().map(|e| (e.id, e.hp)).collect();
+        let (b0, offer0, over0, php0) = (self.banner.clone(), self.offer.is_some(), self.over, self.player.hp);
+        self.step_inner(input);
+        let hit = self.enemies.iter().any(|e| hp0.iter().any(|&(id, h)| id == e.id && e.hp < h));
+        let mut s: Vec<&'static str> = vec![];
+        if hit {
+            s.push("hit");
+        }
+        if self.player.hp < php0 - 0.01 && !self.over {
+            s.push("hurt");
+        }
+        if !offer0 && self.offer.is_some() {
+            s.push("levelup");
+        } else if offer0 && self.offer.is_none() {
+            s.push("confirm");
+        }
+        if !over0 && self.over {
+            s.push("gameover");
+        }
+        if let Some((b, t)) = &self.banner {
+            let new = match &b0 {
+                Some((ob, ot)) => ob != b || t > ot,
+                None => true,
+            };
+            if new {
+                s.extend(match b {
+                    Banner::Boss(_) | Banner::Fury(_) => Some("boss"),
+                    Banner::Rift | Banner::RiftIn => Some("rift"),
+                    Banner::RiftWon | Banner::Legends(_) | Banner::Evolved(_) | Banner::Item(..) => Some("legend"),
+                    Banner::Biome(_) | Banner::Weather(_) => Some("biome"),
+                    Banner::Magnitude(_) => Some("thud"),
+                    _ => None,
+                });
+            }
+        }
+        self.sounds.extend(s.into_iter().map(crate::audio::Sfx::new));
+        // Sin ventana (pruebas) nadie los vacía: no dejar que crezcan sin fin.
+        if self.sounds.len() > 512 {
+            self.sounds.drain(..256);
+        }
+    }
+
+    fn step_inner(&mut self, input: Input) {
         if self.over {
             if input.confirm {
                 let (god, moves) = (self.god, self.start_moves.clone());
@@ -1609,6 +1656,7 @@ impl World {
         let mut drops = vec![];
         for e in self.enemies.iter().filter(|e| e.hp <= 0.0) {
             self.gems.push(Gem { pos: e.pos, xp: e.xp, pulled: false, kind: Pick::Xp });
+            self.sounds.push(crate::audio::Sfx::new(if e.boss { "bossDown" } else { "faint" }));
             drops.push((e.pos, e.boss, e.legend, e.fa.golden, (e.fa.behavior == "thief").then_some(e.dex == 1000), e.champ));
             if e.boss && !e.legend {
                 self.bosses_down += 1;
@@ -2107,6 +2155,23 @@ mod tests {
         assert!(w.time > 45.0, "cayó a los {:.0} s", w.time);
         assert!(w.player.level >= 2, "nivel {}", w.player.level);
         assert!(w.kills > 20, "{} KO", w.kills);
+    }
+
+    #[test]
+    fn la_partida_suena() {
+        // Disparos, golpes, caídas y el aviso del bioma salen como sonidos; el juego no los vacía (lo hace win.rs).
+        let mut w = nueva(21);
+        w.god = true;
+        let mut got = std::collections::HashSet::new();
+        for k in 0..60 * 30 {
+            w.step(if k % 60 == 0 { Input { confirm: true, ..quieto() } } else { quieto() });
+            for x in w.sounds.drain(..) {
+                got.insert(x.name);
+            }
+        }
+        for n in ["shot", "hit", "faint"] {
+            assert!(got.contains(n), "no sonó {n}: {got:?}");
+        }
     }
 
     #[test]

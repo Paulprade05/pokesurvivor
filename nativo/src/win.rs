@@ -1141,6 +1141,9 @@ pub fn run() -> Result<()> {
                 world.set_moves(list.split(',').map(|x| x.trim().to_string()).collect());
             }
         }
+        // Sonido (fase 3): si no hay salida de audio, se juega sin él.
+        let audio = crate::audio_win::Audio::start(world.datos.music.clone());
+        let mut track: Option<String> = None;
         let mut held = Held::default();
         let mut acc = 0.0f32;
         let mut last = Instant::now();
@@ -1167,6 +1170,18 @@ pub fn run() -> Result<()> {
                 input.confirm = false;
                 acc -= sim::DT;
             }
+            if let Some(au) = &audio {
+                for x in world.sounds.drain(..) {
+                    au.send(crate::audio::Cmd::Sfx(x));
+                }
+                let want = music_for(&world);
+                if want != track {
+                    track = want.clone();
+                    au.send(crate::audio::Cmd::Music(want));
+                }
+            } else {
+                world.sounds.clear();
+            }
             app.draw(&world, fps)?; // EndDraw espera al vsync
             fps_n += 1;
             let el = fps_t.elapsed().as_secs_f32();
@@ -1177,6 +1192,21 @@ pub fn run() -> Result<()> {
             }
         }
     }
+}
+
+/// La canción de ahora (game.js): grieta, jefe o la del bioma; al perder, ninguna.
+fn music_for(w: &World) -> Option<String> {
+    if w.over {
+        return None;
+    }
+    if w.in_arena() {
+        return Some("rift".into());
+    }
+    if w.boss_alive() {
+        return Some("boss".into());
+    }
+    let bm = &w.datos.biome_music;
+    (!bm.is_empty()).then(|| bm[w.map.biome % bm.len()].clone())
 }
 
 /// Nombre, aviso y color de cada clima (weather.js KINDS).

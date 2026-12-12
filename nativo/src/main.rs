@@ -4,6 +4,9 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 // Ataques, jefes, tipos y textos se leen ya; los usa la fase 2 (combate).
+mod audio;
+#[cfg(windows)]
+mod audio_win;
 #[allow(dead_code)]
 mod datos;
 mod director;

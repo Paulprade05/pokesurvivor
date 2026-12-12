@@ -658,6 +658,9 @@ impl World {
             let cd = self.cooldown(&c);
             self.player.moves[i].cd = cd;
             self.orb_cost(&c.kind);
+            if let Some(k) = crate::audio::shot_kind(&c.kind) {
+                self.sounds.push(crate::audio::Sfx::shot(k, &c.typ));
+            }
             self.run(i, Rc::new(c), target, cd);
             self.player.aim = saved;
         }
