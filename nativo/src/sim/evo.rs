@@ -194,6 +194,10 @@ impl World {
         self.evo.i += 1;
         self.evo.t = 0.5;
         self.banner = Some((Banner::Evolved(new.name.clone()), 2.6));
+        // (Mineral Evolutivo: entero sólo mientras aún pueda evolucionar.)
+        if !self.player.items.is_empty() {
+            self.items_refresh();
+        }
     }
 
     /// Los que empiezan como preevolución reciben menos al principio (youngK).

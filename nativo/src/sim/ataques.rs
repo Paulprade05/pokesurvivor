@@ -427,7 +427,7 @@ impl World {
     pub fn hit(&mut self, ei: usize, dmg: f32, c: &Cast, dir: V2, knock: f32) -> f32 {
         let datos = self.datos.clone();
         let wxk = self.wx_mult(&c.typ);
-        let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit() + self.coins.len() as f32 * 0.02 + self.rainbow_crit();
+        let crit = std::mem::take(&mut self.force_crit) || self.rng.next_f32() < self.player.crit() + self.coins.len() as f32 * 0.02 + self.rainbow_crit() + self.items_crit(&c.typ);
         let cm = self.player.crit_mul();
         let now = self.time;
         let e = &mut self.enemies[ei];
@@ -471,7 +471,7 @@ impl World {
         }
         self.last_hit = Some(self.enemies[ei].id);
         // Cambio de Marcha y el crítico seguro de Maquinación.
-        k *= self.gear_k() * self.efield_k(c, ei);
+        k *= self.gear_k() * self.efield_k(c, ei) * self.items_out(&c.typ, ei);
         crit = crit || self.plan_crit(c);
         if !c.sub {
             k *= self.mech_k(c, ei, base * k);
@@ -488,6 +488,12 @@ impl World {
             e.kv = e.kv.add_scaled(dir.norm(), knock);
         }
         self.note_dmg(id, raw);
+        if !self.player.items.is_empty() {
+            self.items_bell(raw);
+            if !c.sub {
+                self.items_hit(ei);
+            }
+        }
         // Hielo sobre empapado: congela.
         if c.typ == "ice" && wet && self.enemies[ei].st_has(super::estados::K::Wet) && self.enemies[ei].hp > 0.0 {
             self.st_add(ei, super::estados::K::Freeze, 0.9, 0.0, Default::default());
@@ -628,6 +634,7 @@ impl World {
             }
             let cd = self.cooldown(&c);
             self.player.moves[i].cd = cd;
+            self.orb_cost(&c.kind);
             self.run(i, Rc::new(c), target, cd);
             self.player.aim = saved;
         }

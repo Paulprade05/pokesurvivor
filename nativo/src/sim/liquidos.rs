@@ -54,10 +54,16 @@ impl World {
 
     /// Tú en el charco: lo que frena (× a la velocidad) y si resbalas; el daño de la lava, aparte.
     pub(super) fn player_liquid(&mut self) -> (f32, bool) {
-        if !self.in_liquid(self.player.pos) {
+        // Globo Helio: flotas sobre el agua y la lava.
+        if !self.in_liquid(self.player.pos) || self.player.item("airballoon").is_some() {
             return (1.0, false);
         }
-        let le = self.liquid_effect(&self.player.types);
+        let mut le = self.liquid_effect(&self.player.types);
+        // Hierba Blanca: no te frenan el agua ni el hielo.
+        if self.player.item("whiteherb").is_some() {
+            le.slow = 0.0;
+            le.slide = false;
+        }
         if le.dmg > 0.0 {
             self.lava_t -= DT;
             if self.lava_t <= 0.0 {

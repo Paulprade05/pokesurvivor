@@ -53,6 +53,12 @@ mod mech_hielo;
 mod objetos;
 mod liquidos;
 mod clima;
+mod equipo;
+pub use equipo::{Item, ITEMS};
+/// Segundos llevando un objeto hasta que evoluciona.
+pub fn equipo_evo_t() -> f32 {
+    equipo::EVO_T
+}
 pub use clima::Weather;
 pub use objetos::Pick;
 pub use ataques::{Buff, Field, Fx, Look, Shot};
@@ -175,6 +181,10 @@ pub struct Player {
     pub pass: Vec<(&'static str, u32)>,
     /// Valor de cada pasiva con la rareza de sus cartas (`statsVal`); si falta, vale lo que sus cartas.
     pub pval: Vec<(&'static str, f32)>,
+    /// Objetos equipados (equipo.rs), lo que suman (con tope, en el orden de equipo::STATS) y la vida que dan.
+    pub items: Vec<Item>,
+    pub it_s: [f32; 13],
+    pub it_hp: f32,
     /// Radio del imán de experiencia (78 en la web).
     pub magnet: f32,
     /// Poder de una torre (Furia, Rayo, Imán, Prisa) y los s que le quedan.
@@ -190,6 +200,8 @@ pub struct Player {
 pub const MAX_MOVES: usize = 4;
 /// Pasivas distintas como mucho (huecos, levelup.js).
 pub const MAX_PASSIVES: usize = 4;
+/// Huecos de objeto (dos sólo con los 4 ataques fusionados, que aún no hay).
+pub const ITEM_SLOTS: usize = 1;
 /// Daño de un crítico (combat.js CRIT_MUL) sin las cartas de Puntería.
 const CRIT_MUL: f32 = 1.5;
 /// Rareza de las cartas (G.Rarity.W, suerte 0) y lo que agranda cada una (G.CardRarity.MULT, NONNUM).
@@ -287,7 +299,6 @@ fn passive(id: &str) -> Option<&'static PassiveDef> {
 }
 
 impl Player {
-    /// Cuántas cartas lleva de una pasiva.
     /// Valor de la pasiva `id` (cartas de valor: la rareza de cada carta la multiplica; sin rareza, las cartas).
     pub fn n(&self, id: &str) -> f32 {
         match self.pval.iter().find(|(k, _)| *k == id) {
@@ -304,20 +315,20 @@ impl Player {
         self.power.1 > 0.0 && self.power.0 == k
     }
     pub fn atk_mul(&self) -> f32 {
-        (1.0 + 0.10 * self.n("atk")) * (1.0 + self.buff_k("atk")) * if self.has_power(0) { 2.0 } else { 1.0 }
+        (1.0 + 0.10 * self.n("atk")) * (1.0 + self.it("atk")) * (1.0 + self.buff_k("atk")) * if self.has_power(0) { 2.0 } else { 1.0 }
     }
     pub fn spd_mul(&self) -> f32 {
-        (1.0 + 0.07 * self.n("spd")) * (1.0 + self.buff_k("spd")) * if self.has_power(1) { 1.45 } else { 1.0 }
+        (1.0 + 0.07 * self.n("spd")) * (1.0 + self.it("spd")) * (1.0 + self.buff_k("spd")) * if self.has_power(1) { 1.45 } else { 1.0 }
     }
     pub fn cd_mul(&self) -> f32 {
-        0.92f32.powf(self.n("cd")) * if self.has_power(3) { 0.6 } else { 1.0 }
+        0.92f32.powf(self.n("cd")) * (1.0 - self.it("cd")) * if self.has_power(3) { 0.6 } else { 1.0 }
     }
     /// Reducción de daño (Coraza; techo 0,75).
     pub fn dmg_reduce(&self) -> f32 {
-        ((0.06 * self.n("def")).min(0.75) + self.buff_k("def")).min(0.85)
+        ((0.06 * self.n("def")).min(0.75) + self.it("red") + self.buff_k("def")).min(0.85)
     }
     pub fn regen(&self) -> f32 {
-        0.9 * self.n("rgn") + self.buff_k("regen")
+        0.9 * self.n("rgn") + self.hp_max * self.it("regen") + self.buff_k("regen")
     }
     /// Persistencia y Propulsión (multiplicadores de duración y de velocidad).
     pub fn dur_k(&self) -> f32 {
@@ -327,16 +338,16 @@ impl Player {
         1.0 + 0.10 * self.n("pspd")
     }
     pub fn xp_mul(&self) -> f32 {
-        1.0 + 0.12 * self.n("xp")
+        (1.0 + 0.12 * self.n("xp")) * (1.0 + self.it("xp"))
     }
     pub fn area(&self) -> f32 {
         1.0 + 0.10 * self.n("area")
     }
     pub fn crit(&self) -> f32 {
-        0.05 * self.n("luck")
+        0.05 * self.n("luck") + self.it("crit")
     }
     pub fn crit_mul(&self) -> f32 {
-        CRIT_MUL + 0.10 * self.n("luck")
+        CRIT_MUL + 0.10 * self.n("luck") + self.it("critD")
     }
 }
 
@@ -569,6 +580,10 @@ pub enum Card {
     /// Pasiva con rareza r y lo que suma de verdad (x, recortado a su tope de valor).
     Stat(&'static str, u8, f32),
     Heal,
+    /// Ponerse el objeto (índice en ITEMS, rareza) en el hueco dado.
+    Item(usize, usize, u8),
+    /// Quedarte con el objeto que llevas.
+    Keep,
 }
 
 #[derive(Clone, Debug)]
@@ -615,6 +630,11 @@ pub struct World {
     /// Cartas de nivel en pantalla: la partida espera.
     pub offer: Option<Offer>,
     pending_levels: u32,
+    /// Objetos cogidos mientras eliges carta: se ofrecen después.
+    later_items: Vec<(usize, u8)>,
+    /// Cascabel Concha: curación pendiente y su tope por segundo.
+    bell_heal: f32,
+    bell_cap: f32,
     /// Enemigos por salir (acumulado del ritmo, como spawner.js).
     spawn_acc: f32,
     boss_idx: usize,
@@ -707,6 +727,8 @@ pub enum Banner {
     Magnitude(u32),
     /// Llega un clima (sun, rain, sand, snow, fog).
     Weather(String),
+    /// Objeto: 0 «¡Llevas X!», 1 «¡X ha evolucionado!», 2 «Ya llevas X».
+    Item(String, u8),
 }
 
 /// Cada 240 s el mapa cambia de bioma (game.js: `Math.floor(time / 240)`): el terreno es el mismo, cambia la hoja.
@@ -765,6 +787,9 @@ impl World {
                 moves: start.into_iter().map(|id| OwnedMove { id, lvl: 1, cd: 0.0, charges: 0, evolved: false, rr: vec![] }).collect(),
                 pass: vec![],
                 pval: vec![],
+                items: vec![],
+                it_s: [0.0; 13],
+                it_hp: 0.0,
                 magnet: 78.0,
                 power: (0, 0.0),
                 aim: PI / 2.0,
@@ -797,6 +822,9 @@ impl World {
             over: false,
             offer: None,
             pending_levels: 0,
+            later_items: vec![],
+            bell_heal: 0.0,
+            bell_cap: 0.0,
             spawn_acc: 0.0,
             boss_idx: 0,
             last_boss: -1e9,
@@ -890,6 +918,7 @@ impl World {
         self.collect();
         self.tick_props(input.open);
         self.tick_evo();
+        self.tick_items();
         let frac = self.player.hp / self.player.hp_max;
         self.dir.update(DT, self.time, frac, self.player.level);
         if self.player.hp <= 0.0 {
@@ -900,6 +929,9 @@ impl World {
         if self.pending_levels > 0 && self.offer.is_none() && !self.over {
             self.pending_levels -= 1;
             self.offer = Some(self.make_offer());
+        } else if self.offer.is_none() && !self.over && !self.later_items.is_empty() {
+            let (k, r) = self.later_items.remove(0);
+            self.give_item(k, r);
         }
     }
 
@@ -1313,6 +1345,9 @@ impl World {
         for id in touched {
             if let Some(i) = self.idx_of(id) {
                 self.mech_touched(i);
+                if can_hurt {
+                    self.items_contact(i);
+                }
             }
         }
         for s in &mut foe_shots {
@@ -1396,7 +1431,7 @@ impl World {
 
     fn collect(&mut self) {
         let pp = self.player.pos;
-        let mag = self.player.magnet * (1.0 + 0.30 * self.player.n("mag")) * if self.player.has_power(2) { 4.0 } else { 1.0 };
+        let mag = self.player.magnet * (1.0 + 0.30 * self.player.n("mag")) * (1.0 + self.player.it("magnet")) * if self.player.has_power(2) { 4.0 } else { 1.0 };
         let mut got = 0.0;
         let mut picks = vec![];
         // Dentro del imán, las gemas vuelan hacia el jugador; al tocarle, se cogen.
@@ -1536,7 +1571,9 @@ impl World {
                     p.hp = (p.hp + hp).min(p.hp_max);
                 }
             }
-            Card::Heal => self.player.hp = (self.player.hp + self.player.hp_max * 0.2).min(self.player.hp_max),
+            Card::Heal => self.heal_player(self.player.hp_max * 0.2),
+            Card::Item(slot, k, r) => self.equip_at(slot, k, r),
+            Card::Keep => {}
         }
     }
 
@@ -1619,6 +1656,15 @@ impl World {
                 (format!("{} → {}", d.tr(&m.name, en), d.tr(&e.name, en)), d.tr(&e.text, en).to_string())
             }
             Card::Heal => (d.tr("Curarte un poco", en).to_string(), d.tr("Recupera el 20% de tu vida ahora mismo.", en).to_string()),
+            Card::Item(slot, k, r) => {
+                let (t, x) = self.item_text(*k, *r, en);
+                let old = self.player.items.get(*slot).map(|i| d.tr(i.name(), en).to_string()).unwrap_or_default();
+                (t, if en { format!("{x}  (instead of {old})") } else { format!("{x}  (en vez de {old})") })
+            }
+            Card::Keep => {
+                let old = self.player.items.first().map(|i| d.tr(i.name(), en).to_string()).unwrap_or_default();
+                if en { (format!("Keep {old}"), "Leave the new one on the ground.".into()) } else { (format!("Quedarte con {old}"), "Dejas el nuevo en el suelo.".into()) }
+            }
         }
     }
 }

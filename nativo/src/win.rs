@@ -359,6 +359,10 @@ impl App {
                     sim::Pick::Magnet => color(1.0, 0.55, 0.85, 1.0),
                     sim::Pick::Bomb => color(0.25, 0.25, 0.3, 1.0),
                     sim::Pick::Coin(_) => color(1.0, 0.82, 0.25, 1.0),
+                    sim::Pick::Item(_, r) => {
+                        let c = RAR_COL[r as usize];
+                        color(c.0, c.1, c.2, 1.0)
+                    }
                 });
                 let r = if gm.kind == sim::Pick::Xp { r } else { r * 1.3 };
                 rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(s.x - r, s.y - r, s.x + r, s.y + r), radiusX: r * 0.4, radiusY: r * 0.4 }, br);
@@ -493,6 +497,11 @@ impl App {
                 w.run_coins,
                 fps
             );
+            for it in &p.items {
+                let left = (sim::equipo_evo_t() - it.t).max(0.0) as u32;
+                let star = if it.evo { "★".to_string() } else { format!(" {}:{:02}", left / 60, left % 60) };
+                hud += &format!("   {}{}", w.datos.tr(it.name(), self.en), star);
+            }
             if let Some(k) = w.wx() {
                 let (es, en, ..) = wx_text(k);
                 let left = w.weather.as_ref().map_or(0.0, |x| (x.dur - x.t).max(0.0));
@@ -562,6 +571,19 @@ impl App {
                         br.SetColor(&color(c.0, c.1, c.2, 1.0));
                         if self.en { format!("{en}: {hint_en}") } else { format!("{es}: {hint_es}") }
                     }
+                    sim::Banner::Item(name, k) => {
+                        br.SetColor(&color(1.0, 0.85, 0.45, 1.0));
+                        let n = w.datos.tr(name, self.en);
+                        let evo = sim::ITEMS.iter().find(|d| d.name == name.as_str()).map(|d| w.datos.tr(d.evo, self.en)).unwrap_or_default();
+                        match (k, self.en) {
+                            (0, false) => format!("¡Llevas {n}!"),
+                            (0, true) => format!("You hold {n}!"),
+                            (1, false) => format!("¡{n} ha evolucionado a {evo}!"),
+                            (1, true) => format!("{n} evolved into {evo}!"),
+                            (_, false) => format!("Ya llevas {n}"),
+                            (_, true) => format!("You already hold {n}"),
+                        }
+                    }
                     sim::Banner::Biome(b) => {
                         let n = w.datos.biome_names.get(*b).map(String::as_str).unwrap_or("");
                         format!("— {} —", w.datos.tr(n, self.en))
@@ -589,7 +611,13 @@ impl App {
                 let x0 = (cw - cardw) / 2.0;
                 let y0 = ch / 2.0 - (o.cards.len() as f32 * (cardh + 14.0)) / 2.0;
                 br.SetColor(&color(1.0, 1.0, 1.0, 1.0));
-                let head = if self.en { format!("Level {}! Choose one", p.level) } else { format!("¡Nivel {}! Elige una", p.level) };
+                let is_item = o.cards.iter().any(|c| matches!(c, sim::Card::Keep));
+                let head = match (is_item, self.en) {
+                    (true, false) => "Nuevo objeto: ¿te lo pones?".to_string(),
+                    (true, true) => "New item: equip it?".to_string(),
+                    (false, true) => format!("Level {}! Choose one", p.level),
+                    (false, false) => format!("¡Nivel {}! Elige una", p.level),
+                };
                 rt.DrawText(&wide(&head), &self.text_big, &rect(0.0, y0 - 60.0, cw, y0 - 8.0), br, D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
                 for (i, c) in o.cards.iter().enumerate() {
                     let y = y0 + i as f32 * (cardh + 14.0);
@@ -597,7 +625,7 @@ impl App {
                     let typ = match c {
                         sim::Card::New(id) => w.datos.mv(id).map(|m| m.typ.clone()),
                         sim::Card::Up(k, _) | sim::Card::Evo(k) => w.player.moves.get(*k).and_then(|om| w.datos.mv(&om.id)).map(|m| m.typ.clone()),
-                        sim::Card::Stat(..) | sim::Card::Heal => None,
+                        sim::Card::Stat(..) | sim::Card::Heal | sim::Card::Item(..) | sim::Card::Keep => None,
                     }
                     .unwrap_or_default();
                     let (r, g, b) = tcol(&w.datos, &typ);
@@ -608,7 +636,7 @@ impl App {
                     rt.DrawRoundedRectangle(&box_, br, if sel { 5.0 } else { 2.0 }, None);
                     // Rareza (G.Rarity.TIERS): una franja de su color en el borde izquierdo y su nombre arriba a la derecha.
                     let rar = match c {
-                        sim::Card::Up(_, r) | sim::Card::Stat(_, r, _) => *r,
+                        sim::Card::Up(_, r) | sim::Card::Stat(_, r, _) | sim::Card::Item(_, _, r) => *r,
                         _ => 0,
                     };
                     if rar > 0 {
@@ -647,6 +675,9 @@ impl App {
 }
 
 /// PNG → bitmap de Direct2D con alfa premultiplicado (WIC viene con Windows).
+/// Colores de rareza (G.Rarity.TIERS).
+const RAR_COL: [(f32, f32, f32); 4] = [(0.79, 0.82, 0.85), (0.35, 0.66, 1.0), (0.72, 0.48, 1.0), (1.0, 0.70, 0.25)];
+
 fn load_png(wic: &IWICImagingFactory, rt: &ID2D1HwndRenderTarget, file: &Path) -> Result<ID2D1Bitmap> {
     unsafe {
         let dec = wic.CreateDecoderFromFilename(&HSTRING::from(file.as_os_str()), None, GENERIC_READ, WICDecodeMetadataCacheOnDemand)?;

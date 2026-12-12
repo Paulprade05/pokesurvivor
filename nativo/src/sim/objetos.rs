@@ -20,6 +20,8 @@ pub enum Pick {
     Bomb,
     /// Monedas (cuántas).
     Coin(u32),
+    /// Objeto equipable (índice en ITEMS, rareza).
+    Item(usize, u8),
 }
 
 /// Cofre con candado: segundos con el botón mantenido.
@@ -66,10 +68,8 @@ impl World {
     pub(super) fn pick_up(&mut self, kind: Pick) {
         match kind {
             Pick::Xp => {}
-            Pick::Heal => {
-                let p = &mut self.player;
-                p.hp = (p.hp + p.hp_max * 0.3).min(p.hp_max);
-            }
+            Pick::Heal => self.heal_player(self.player.hp_max * 0.3),
+            Pick::Item(k, r) => self.give_item(k, r),
             Pick::Magnet => {
                 for g in &mut self.gems {
                     g.pulled = true;
@@ -90,7 +90,7 @@ impl World {
     }
 
     /// Daño sin tipos ni ganchos (e.hurt): bombas y trampas.
-    fn hurt_raw(&mut self, ei: usize, d: f32, dir: V2, knock: f32) {
+    pub(super) fn hurt_raw(&mut self, ei: usize, d: f32, dir: V2, knock: f32) {
         let now = self.time;
         let e = &mut self.enemies[ei];
         if e.hp <= 0.0 {
@@ -181,7 +181,10 @@ impl World {
                 let k = if self.rng.next_f32() < 0.5 { Pick::Heal } else { Pick::Magnet };
                 self.drop_pick(k, at);
                 self.drop_xp(at, 20.0);
-                // (8 %: un objeto equipable, cuando estén los objetos.)
+                if self.rng.next_f32() < 0.08 {
+                    let (k, r) = self.roll_item(false);
+                    self.drop_pick(Pick::Item(k, r), V2::new(at.x, at.y - 12.0));
+                }
                 self.chests += 1;
             }
             PropT::BigChest => {
@@ -194,7 +197,11 @@ impl World {
                     let q = V2::new(at.x + self.rand(-26.0, 26.0), at.y + self.rand(-16.0, 16.0));
                     self.drop_pick(Pick::Coin(5), q);
                 }
-                // Experiencia para subir un nivel (G.Game.levelXp). (50 %: un objeto de los buenos, cuando estén.)
+                // Un objeto de los buenos (50 %) y experiencia para subir un nivel (G.Game.levelXp).
+                if self.rng.next_f32() < 0.5 {
+                    let (k, r) = self.roll_item(true);
+                    self.drop_pick(Pick::Item(k, r), V2::new(at.x + 14.0, at.y - 14.0));
+                }
                 let xp = self.player.xp_next;
                 self.drop_xp(at, xp / self.player.xp_mul());
                 self.chests += 1;
