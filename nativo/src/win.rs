@@ -2236,8 +2236,8 @@ pub fn run() -> Result<()> {
             moves: after("--ataques").map(|l| l.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default(),
             ability: after("--habilidad"),
             mega: args.iter().any(|a| a == "--mega"),
-            // La aldea al abrir (con --clasico, la pantalla de elegir de antes).
-            village: !args.iter().any(|a| a == "--clasico"),
+            // Paul eligió sin aldea (12-12): se abre en elegir; la aldea 2D sólo con --aldea.
+            village: args.iter().any(|a| a == "--aldea"),
         };
         let direct = flags.mega || flags.ability.is_some() || flags.judge || flags.god || flags.boss_now || flags.rift || flags.enc.is_some() || !flags.moves.is_empty();
         let start = after("--pokemon").and_then(|x| x.parse().ok()).or(direct.then_some(25));
